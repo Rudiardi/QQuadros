@@ -29,6 +29,7 @@ class BoardCanvasView(context: Context) : View(context) {
     var darkCanvas = false
         set(value) { field=value; invalidate() }
     var onSceneChanged: (() -> Unit)? = null
+    var onSelectionChanged: ((BoardObject?) -> Unit)? = null
     var selectedId: String? = null
         private set
     private var moving: BoardObject? = null
@@ -119,7 +120,7 @@ class BoardCanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN->{lastX=x;lastY=y;pinch=false
                 val hit=objects.lastOrNull{bounds(it).contains(x,y)}
                 if(wireMode){hit?.let{if(wireStart==null)wireStart=it.id else if(wireStart!=it.id){pushHistory();wires.add(BoardWire(fromId=wireStart!!,toId=it.id));wireStart=null;changed()}};return true}
-                if(hit!=null){selectedId=hit.id;moving=hit;invalidate()}else{selectedId=null;moving=null;invalidate()}
+                if(hit!=null){selectedId=hit.id;moving=hit;onSelectionChanged?.invoke(hit);invalidate()}else{selectedId=null;moving=null;onSelectionChanged?.invoke(null);invalidate()}
                 return true}
             MotionEvent.ACTION_MOVE->{if(!pinch&&moving!=null){val dx=x-lastX;val dy=y-lastY;if(kotlin.math.abs(dx)+kotlin.math.abs(dy)>1){if(history.isEmpty()||lastX==x&&lastY==y)pushHistory();moving!!.x=((moving!!.x+dx)/MODULE_PX).roundToInt()*MODULE_PX;moving!!.y=((moving!!.y+dy)/MODULE_PX).roundToInt()*MODULE_PX;lastX=x;lastY=y;invalidate()}};return true}
             MotionEvent.ACTION_UP->{if(!pinch&&moving==null&&pendingKind!=null){pushHistory();val k=pendingKind!!;val obj=BoardObject(kind=k,x=(x/MODULE_PX).roundToInt()*MODULE_PX,y=(y/MODULE_PX).roundToInt()*MODULE_PX);objects.add(obj);selectedId=obj.id;pendingKind=null;performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);changed()}else if(moving!=null){changed()};moving=null;pinch=false;return true}

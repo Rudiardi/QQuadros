@@ -47,6 +47,11 @@ class MainActivity : ComponentActivity() {
                 var saved by remember { mutableStateOf(true) }
                 var showPalette by remember { mutableStateOf(false) }
                 var showProperties by remember { mutableStateOf(false) }
+                var selectedObject by remember { mutableStateOf<BoardObject?>(null) }
+                var editLabel by remember { mutableStateOf("") }
+                var editCurrent by remember { mutableStateOf("16") }
+                var editPoles by remember { mutableStateOf("1") }
+                var editCurve by remember { mutableStateOf(TripCurve.C) }
                 var showNewProject by remember { mutableStateOf(false) }
                 var projectName by remember { mutableStateOf("") }
                 var wireMode by remember { mutableStateOf(false) }
@@ -86,7 +91,7 @@ class MainActivity : ComponentActivity() {
                             }
                             AndroidView(factory={ctx->BoardCanvasView(ctx).also{v->
                                 canvas=v;active?.scene?.let{v.objects.addAll(decodeObjects(it));v.wires.addAll(decodeWires(it))}
-                                v.onSceneChanged={saved=false}
+                                v.onSceneChanged={saved=false};v.onSelectionChanged={obj->selectedObject=obj;if(obj!=null){editLabel=obj.label;editCurrent=obj.ratedCurrent.toString();editPoles=obj.poles.toString();editCurve=obj.tripCurve;showProperties=true}}
                             }},modifier=Modifier.weight(1f).fillMaxWidth(),update={v->canvas=v;v.pendingKind=pending;v.wireMode=wireMode})
                             Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){
                                 Text("${canvas?.objects?.size?:0} componentes • ${canvas?.wires?.size?:0} fios",style=MaterialTheme.typography.labelMedium)
@@ -123,6 +128,30 @@ class MainActivity : ComponentActivity() {
                             listOf("Projetos","Quadro","Materiais","Legenda").forEach{label->Button(onClick={if(label=="Quadro"&&active==null){projectName="Meu quadro";showNewProject=true}else screen=label},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)){Text(label)}}
                         }
                     }
+                    if(showProperties && selectedObject!=null) AlertDialog(
+                        onDismissRequest={showProperties=false},
+                        title={Text("Propriedades do componente")},
+                        text={
+                            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                Text(selectedObject!!.kind.title,style=MaterialTheme.typography.labelLarge)
+                                OutlinedTextField(value=editLabel,onValueChange={editLabel=it},label={Text("Identificação / circuito")},singleLine=true)
+                                OutlinedTextField(value=editCurrent,onValueChange={editCurrent=it.filter(Char::isDigit).take(3)},label={Text("Corrente nominal (A)")},singleLine=true)
+                                OutlinedTextField(value=editPoles,onValueChange={editPoles=it.filter(Char::isDigit).take(1)},label={Text("Polos")},singleLine=true)
+                                Text("Curva de disparo")
+                                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                    listOf(TripCurve.NONE,TripCurve.A,TripCurve.B,TripCurve.C,TripCurve.D,TripCurve.K,TripCurve.Z).forEach{curve->
+                                        FilterChip(selected=editCurve==curve,onClick={editCurve=curve},label={Text(if(curve==TripCurve.NONE)"—" else curve.name)})
+                                    }
+                                }
+                                Text("1 módulo = 17,5 mm • largura: ${selectedObject!!.kind.modules} módulo(s)",style=MaterialTheme.typography.bodySmall)
+                            }
+                        },
+                        confirmButton={TextButton(onClick={
+                            selectedObject?.let{o->o.label=editLabel;o.ratedCurrent=editCurrent.toIntOrNull()?:16;o.poles=(editPoles.toIntOrNull()?:o.kind.poles).coerceIn(1,4);o.tripCurve=editCurve}
+                            canvas?.invalidate();saved=false;showProperties=false
+                        }){Text("Aplicar")}},
+                        dismissButton={TextButton(onClick={showProperties=false}){Text("Cancelar")}}
+                    )
                     if(showPalette)ModalBottomSheet(onDismissRequest={showPalette=false}){
                         Text("Catálogo de componentes",style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=12.dp)){DeviceCategory.entries.forEach{cat->FilterChip(selected=selectedCategory==cat,onClick={selectedCategory=cat},label={Text(cat.title)},modifier=Modifier.padding(end=5.dp))}}
