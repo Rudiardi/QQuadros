@@ -1,7 +1,6 @@
 package br.com.qquadros.ui.common
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -14,8 +13,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -25,7 +26,7 @@ fun QQuadrosTopBar(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
-    actions: @Composable () -> Unit = {}
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
     TopAppBar(
         title = {
@@ -42,14 +43,8 @@ fun QQuadrosTopBar(
         actions = actions
     )
 }
-
 @Composable
-fun ConfirmDialog(
-    title: String,
-    message: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
+fun ConfirmDialog(title: String, message: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -58,48 +53,26 @@ fun ConfirmDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
-
 @Composable
-fun rememberTextInputDialogState(): MutableState<TextInputDialogData?> = remember {
-    mutableStateOf(null)
-}
-
-data class TextInputDialogData(
-    val title: String,
-    val initial: String = "",
-    val label: String = "Nome",
-    val onConfirm: (String) -> Unit
-)
-
+fun rememberTextInputDialogState(): MutableState<TextInputDialogData?> = remember { mutableStateOf(null) }
+data class TextInputDialogData(val title: String, val initial: String = "", val label: String = "Nome", val onConfirm: (String) -> Unit)
 @Composable
-fun TextInputDialog(
-    data: TextInputDialogData,
-    onDismiss: () -> Unit
-) {
+fun TextInputDialog(data: TextInputDialogData, onDismiss: () -> Unit) {
     var value by remember(data) { mutableStateOf(data.initial) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(data.title) },
         text = {
             androidx.compose.material3.OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text(data.label) },
-                singleLine = true
+                value = value, onValueChange = { value = it }, label = { Text(data.label) }, singleLine = true
             )
         },
-        confirmButton = {
-            TextButton(onClick = { if (value.isNotBlank()) { data.onConfirm(value); onDismiss() } }) { Text("Confirmar") }
-        },
+        confirmButton = { TextButton(onClick = { if (value.isNotBlank()) { data.onConfirm(value); onDismiss() } }) { Text("Confirmar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
-
 @Composable
 fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    )
+    Text(text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
 }

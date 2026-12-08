@@ -9,12 +9,8 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import br.com.qquadros.domain.model.ContactPoint
-import kotlin.math.roundToInt
 
-class ContactPointsEditorView @JvmOverloads constructor(
-    context: Context, attrs: AttributeSet? = null
-) : View(context, attrs) {
-
+class ContactPointsEditorView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     var moduleCount: Int = 1
         set(value) { field = value.coerceIn(1, 12); invalidate() }
     var contacts: MutableList<ContactPoint> = mutableListOf()
@@ -26,14 +22,14 @@ class ContactPointsEditorView @JvmOverloads constructor(
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0xFF34465C.toInt() }
     private val contactPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFFF8A00.toInt() }
     private val contactStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.WHITE }
-    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 24f; color = Color.WHITE })
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 24f; color = Color.WHITE }
 
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
         val h = height.toFloat()
         for (i in 0 until moduleCount) {
             val left = i * modulePx
-            val r = RectF(left + 4, 4, left + modulePx - 4, h - 4)
+            val r = RectF(left + 4f, 4f, left + modulePx - 4f, h - 4f)
             c.drawRoundRect(r, 8f, 8f, fillPaint)
             c.drawRoundRect(r, 8f, 8f, edgePaint)
         }
@@ -42,19 +38,18 @@ class ContactPointsEditorView @JvmOverloads constructor(
             c.drawCircle(cp.x, cp.y, 16f, contactPaint)
             c.drawCircle(cp.x, cp.y, 16f, contactStroke)
             labelPaint.color = Color.WHITE
-            c.drawText((idx + 1).toString(), cp.x, cp.y + 8, labelPaint)
+            c.drawText((idx + 1).toString(), cp.x, cp.y + 8f, labelPaint)
         }
     }
-
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val x = e.x; val y = e.y
-                val hit = contacts.indexOfFirst { kotlin.math.abs(it.x - x) < 32 && kotlin.math.abs(it.y - y) < 32 }
-                if (hit >= 0) {
-                    contacts.removeAt(hit)
-                } else {
-                    val type = if (y < height / 2) "IN" else "OUT"
+                val x = e.x
+                val y = e.y
+                val hit = contacts.indexOfFirst { kotlin.math.abs(it.x - x) < 32f && kotlin.math.abs(it.y - y) < 32f }
+                if (hit >= 0) contacts.removeAt(hit)
+                else {
+                    val type = if (y < height / 2f) "IN" else "OUT"
                     contacts.add(ContactPoint(x = x, y = y, type = type))
                 }
                 onContactsChanged?.invoke()

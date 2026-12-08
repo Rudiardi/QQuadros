@@ -17,51 +17,41 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import br.com.qquadros.data.prefs.AppPreferences
 import br.com.qquadros.ui.common.QQuadrosTopBar
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
-    prefs: AppPreferences,
-    onBack: () -> Unit
-) {
+fun SettingsScreen(prefs: AppPreferences, onBack: () -> Unit) {
     val settings by prefs.settings.collectAsState(initial = br.com.qquadros.data.prefs.AppSettings())
-    Scaffold(
-        topBar = { QQuadrosTopBar(title = "Configuracoes", onBack = onBack) }
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+    val scope = rememberCoroutineScope()
+    Scaffold(topBar = { QQuadrosTopBar(title = "Configuracoes", onBack = onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Idioma", style = MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("pt-BR" to "Portugues", "en" to "English", "es" to "Espanhol").forEach { (code, label) ->
-                    androidx.compose.material3.FilterChip(
-                        selected = settings.language == code,
-                        onClick = { prefs.setLanguage(code) },
-                        label = { Text(label) }
-                    )
+                    androidx.compose.material3.FilterChip(selected = settings.language == code,
+                        onClick = { scope.launch { prefs.setLanguage(code) } }, label = { Text(label) })
                 }
             }
             HorizontalDivider()
-            SettingRow("Mostrar grade", settings.showGrid) { prefs.setShowGrid(it) }
-            SettingRow("Encaixar na grade", settings.snapToGrid) { prefs.setSnapGrid(it) }
-            SettingRow("Encaixar no trilho", settings.snapToRail) { prefs.setSnapRail(it) }
-            SettingRow("Salvamento automatico", settings.autoSave) { prefs.setAutoSave(it) }
-            SettingRow("Vibracao/haptico", settings.hapticFeedback) { prefs.setHaptic(it) }
+            SettingRow("Mostrar grade", settings.showGrid) { v -> scope.launch { prefs.setShowGrid(v) } }
+            SettingRow("Encaixar na grade", settings.snapToGrid) { v -> scope.launch { prefs.setSnapGrid(v) } }
+            SettingRow("Encaixar no trilho", settings.snapToRail) { v -> scope.launch { prefs.setSnapRail(v) } }
+            SettingRow("Salvamento automatico", settings.autoSave) { v -> scope.launch { prefs.setAutoSave(v) } }
+            SettingRow("Vibracao/haptico", settings.hapticFeedback) { v -> scope.launch { prefs.setHaptic(v) } }
             HorizontalDivider()
             Text("Canvas padrao", style = MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("LIGHT" to "Claro", "DARK" to "Escuro", "BLUEPRINT" to "Blueprint").forEach { (code, label) ->
-                    androidx.compose.material3.FilterChip(
-                        selected = settings.canvasTheme == code,
-                        onClick = { prefs.setTheme(code) },
-                        label = { Text(label) }
-                    )
+                    androidx.compose.material3.FilterChip(selected = settings.canvasTheme == code,
+                        onClick = { scope.launch { prefs.setTheme(code) } }, label = { Text(label) })
                 }
             }
             HorizontalDivider()
@@ -73,7 +63,6 @@ fun SettingsScreen(
         }
     }
 }
-
 @Composable
 private fun SettingRow(title: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

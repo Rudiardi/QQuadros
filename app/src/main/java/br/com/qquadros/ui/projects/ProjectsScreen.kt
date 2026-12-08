@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,16 +52,9 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProjectsScreen(
-    vm: ProjectsViewModel,
-    onOpenProject: (String) -> Unit,
-    onOpenTemplates: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenCustomDevices: () -> Unit,
-    onOpenScanner: () -> Unit,
-    pendingTemplateId: String = "",
-    onTemplateConsumed: () -> Unit = {}
-) {
+fun ProjectsScreen(vm: ProjectsViewModel, onOpenProject: (String) -> Unit, onOpenTemplates: () -> Unit,
+    onOpenSettings: () -> Unit, onOpenCustomDevices: () -> Unit, onOpenScanner: () -> Unit,
+    pendingTemplateId: String = "", onTemplateConsumed: () -> Unit = {}) {
     val projects by vm.projects.collectAsState()
     val search by vm.search.collectAsState()
     var showNew by remember { mutableStateOf(false) }
@@ -71,24 +65,16 @@ fun ProjectsScreen(
     var templateName by remember { mutableStateOf("") }
 
     if (pendingTemplateId.isNotBlank() && pendingTemplateProject == null) {
-        textDialog.value = TextInputDialogData(
-            title = "Criar projeto do template",
-            label = "Nome do projeto",
-            onConfirm = { name -> vm.createFromTemplate(name, pendingTemplateId); onTemplateConsumed() }
-        )
+        textDialog.value = TextInputDialogData("Criar projeto do template", label = "Nome do projeto",
+            onConfirm = { name -> vm.createFromTemplate(name, pendingTemplateId); onTemplateConsumed() })
     }
-
     Scaffold(
         topBar = {
-            QQuadrosTopBar(
-                title = "QQuadros",
-                subtitle = "Projetos e ferramentas",
-                actions = {
-                    IconButton(onClick = onOpenScanner) { Icon(Icons.Default.QrCodeScanner, "Scanner QR") }
-                    IconButton(onClick = onOpenTemplates) { Icon(Icons.Default.ViewQuilt, "Templates") }
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Configuracoes") }
-                }
-            )
+            QQuadrosTopBar(title = "QQuadros", subtitle = "Projetos e ferramentas", actions = {
+                IconButton(onClick = onOpenScanner) { Icon(Icons.Default.QrCodeScanner, "Scanner QR") }
+                IconButton(onClick = onOpenTemplates) { Icon(Icons.Default.ViewQuilt, "Templates") }
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Configuracoes") }
+            })
         },
         floatingActionButton = { FloatingActionButton(onClick = { showNew = true }) { Icon(Icons.Default.Add, "Novo projeto") } }
     ) { padding ->
@@ -97,60 +83,54 @@ fun ProjectsScreen(
             Spacer(Modifier.height(8.dp))
             AssistChip(onClick = onOpenCustomDevices, label = { Text("Dispositivos personalizados") })
             Spacer(Modifier.height(8.dp))
-            if (projects.isEmpty()) {
-                Text("Nenhum projeto salvo ainda. Toque em + para criar seu primeiro quadro.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp))
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(projects, key = { it.id }) { project ->
-                        Card(onClick = { onOpenProject(project.id) }, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                            Column(Modifier.padding(16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(project.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                    if (project.pinned) Icon(Icons.Default.PushPin, "Fixado", tint = MaterialTheme.colorScheme.primary)
-                                }
-                                val count = br.com.qquadros.domain.model.SceneCodec.decode(project.sceneJson).elements.size
-                                Text("$count componentes - ${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(Date(project.updatedAt))}", style = MaterialTheme.typography.bodySmall)
-                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                    TextButton(onClick = { vm.togglePin(project.id) }) { Text(if (project.pinned) "Desafixar" else "Fixar") }
-                                    TextButton(onClick = { vm.duplicate(project.id) }) { Icon(Icons.Default.ContentCopy, null); Text("Duplicar") }
-                                    TextButton(onClick = { pendingRename = project.id to project.name }) { Icon(Icons.Default.Edit, null); Text("Renomear") }
-                                    TextButton(onClick = { pendingTemplateProject = project.id; templateName = project.name + " (template)" }) { Icon(Icons.Default.Save, null); Text("Template") }
-                                    TextButton(onClick = { pendingDelete = project.id }) { Icon(Icons.Default.Delete, null); Text("Excluir", color = MaterialTheme.colorScheme.error) }
-                                }
+            if (projects.isEmpty()) Text("Nenhum projeto salvo ainda. Toque em + para criar seu primeiro quadro.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp))
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(projects, key = { it.id }) { project ->
+                    Card(onClick = { onOpenProject(project.id) }, modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(project.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                if (project.pinned) Icon(Icons.Default.PushPin, "Fixado", tint = MaterialTheme.colorScheme.primary)
+                            }
+                            val count = br.com.qquadros.domain.model.SceneCodec.decode(project.sceneJson).elements.size
+                            Text("$count componentes - ${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(Date(project.updatedAt))}",
+                                style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = { vm.togglePin(project.id) }) { Text(if (project.pinned) "Desafixar" else "Fixar") }
+                                TextButton(onClick = { vm.duplicate(project.id) }) { Icon(Icons.Default.ContentCopy, null); Text("Duplicar") }
+                                TextButton(onClick = { pendingRename = project.id to project.name }) { Icon(Icons.Default.Edit, null); Text("Renomear") }
+                                TextButton(onClick = { pendingTemplateProject = project.id; templateName = project.name + " (template)" }) { Icon(Icons.Default.Save, null); Text("Template") }
+                                TextButton(onClick = { pendingDelete = project.id }) { Icon(Icons.Default.Delete, null); Text("Excluir", color = MaterialTheme.colorScheme.error) }
                             }
                         }
                     }
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Offline - projetos salvos neste aparelho - sem anuncios", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Offline - projetos salvos neste aparelho - sem anuncios", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-
     if (showNew) {
-        textDialog.value = TextInputDialogData(title = "Novo projeto", label = "Nome do projeto", onConfirm = { name -> vm.createProject(name) })
+        textDialog.value = TextInputDialogData("Novo projeto", label = "Nome do projeto", onConfirm = vm::createProject)
         showNew = false
     }
-
     pendingTemplateProject?.let { pid ->
-        textDialog.value = TextInputDialogData(
-            title = "Salvar como template",
-            initial = templateName,
-            label = "Nome do template",
-            onConfirm = { name -> vm.saveAsTemplate(pid, name, "Personalizado") }
-        )
+        textDialog.value = TextInputDialogData("Salvar como template", initial = templateName, label = "Nome do template",
+            onConfirm = { name -> vm.saveAsTemplate(pid, name, "Personalizado") })
         pendingTemplateProject = null
     }
-
     pendingRename?.let { (id, name) ->
-        textDialog.value = TextInputDialogData(title = "Renomear projeto", initial = name, label = "Nome", onConfirm = { newName -> vm.rename(id, newName) })
+        textDialog.value = TextInputDialogData("Renomear projeto", initial = name, label = "Nome",
+            onConfirm = { newName -> vm.rename(id, newName) })
         pendingRename = null
     }
-
     textDialog.value?.let { data -> TextInputDialog(data = data, onDismiss = { textDialog.value = null }) }
-
     pendingDelete?.let { id ->
-        ConfirmDialog(title = "Excluir projeto", message = "Tem certeza? Esta acao nao pode ser desfeita.", onConfirm = { vm.delete(id) }, onDismiss = { pendingDelete = null })
+        ConfirmDialog("Excluir projeto", "Tem certeza? Esta acao nao pode ser desfeita.", onConfirm = { vm.delete(id) },
+            onDismiss = { pendingDelete = null })
         pendingDelete = null
     }
 }
