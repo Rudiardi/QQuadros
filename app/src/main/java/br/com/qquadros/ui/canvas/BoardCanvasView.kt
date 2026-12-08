@@ -22,6 +22,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 class BoardCanvasView(context: Context) : View(context) {
 
@@ -55,6 +56,22 @@ class BoardCanvasView(context: Context) : View(context) {
     private var moving: BoardElement? = null
     private var movingGroup: List<BoardElement> = emptyList()
     private var dragStarted = false
+    private var downElement: BoardElement? = null
+    private var longPressRunnable: Runnable? = null
+    private var mobileElementId: String? = null
+    private var mobileCheckPressed = false
+    private var touchMoved = false
+    private val touchSlop = 12f
+    private val mobileOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0xFF1682D4.toInt()
+    }
+    private val mobileBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL; color = 0xFF1682D4.toInt()
+    }
+    private val mobileCheckPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2.8f; strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND; color = Color.WHITE
+    }
     private var lastX = 0f
     private var lastY = 0f
     private var scale = 1f
@@ -295,12 +312,30 @@ class BoardCanvasView(context: Context) : View(context) {
     private fun drawElement(c: Canvas, e: BoardElement) {
         val r = rawBounds(e)
         c.save()
-        c.rotate(e.rotation, r.centerX(), r.centerY())
+        val isMobile = e.id == mobileElementId
+        if (isMobile) {
+            val jiggle = sin(System.currentTimeMillis() / 75.0).toFloat() * 1.15f
+            c.rotate(e.rotation + jiggle, r.centerX(), r.centerY())
+            c.scale(1.035f, 1.035f, r.centerX(), r.centerY())
+        } else {
+            c.rotate(e.rotation, r.centerX(), r.centerY())
+        }
         DeviceVectorRenderer.draw(c, e, r, theme, textColor())
-        if (e.id in selectedIds) {
-            selectedPaint.color = 0xFF1682D4.toInt()
-            val rr = RectF(r).apply { inset(-5f, -5f) }
-            c.drawRoundRect(rr, 7f, 7f, selectedPaint)
+        if (e.id in selectedIds || isMobile) {
+            selectedPaint.color = if (isMobile) 0xFF1682D4.toInt() else 0xFF1682D4.toInt()
+            selectedPaint.strokeWidth = if (isMobile) 3.5f else 4f
+            val rr = RectF(r).apply { inset(if (isMobile) -7f else -5f, if (isMobile) -7f else -5f) }
+            c.drawRoundRect(rr, 8f, 8f, if (isMobile) mobileOutlinePaint else selectedPaint)
+        }
+        if (isMobile) {
+            val bx = r.right - 3f
+            val by = r.top + 3f
+            c.drawCircle(bx, by, 13f, mobileBadgePaint)
+            val check = Path().apply {
+                moveTo(bx - 5f, by); lineTo(bx - 1.5f, by + 4f); lineTo(bx + 6f, by - 4.5f)
+            }
+            c.drawPath(check, mobileCheckPaint)
+            postInvalidateOnAnimation()
         }
         if (e.locked) {
             contactPaint.color = 0xFFD32F2F.toInt()
@@ -393,16 +428,23 @@ class BoardCanvasView(context: Context) : View(context) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(e)
-        if (e.pointerCount > 1) { pinch = true; moving = null; movingGroup = emptyList(); panning = false; marqueeStart = null; marqueeEnd = null; return true }
-        val screenX = e.x; val screenY = e.y
-        val x = wx(screenX); val y = wy(screenY)
+        if (e.pointerCount > 1) {
+            cancelLongPress()
+            pinch = true; moving = null; movingGroup = emptyList(); downElement = null
+            panning = false; marqueeStart = null; marqueeEnd = null
+            return true
+        }
+        val screenX = e.x
+        val screenY = e.y
+        val x = wx(screenX)
+        val y = wy(screenY)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                lastX = x; lastY = y; lastScreenX = screenX; lastScreenY = screenY; pinch = false; panning = false
+                cancelLongPress()
+                lastX = x; lastY = y; lastScreenX = screenX; lastScreenY = screenY
+                pinch = false; panning = false; touchMoved = false; mobileCheckPressed = false
                 val hit = elements.lastOrNull { bounds(it).contains(x, y) }
                 if (wireMode) {
-                    // No modo de fiação, só aceita toques próximos de um borne real.
-                    // Evita criar conexões acidentais ao tocar no corpo do dispositivo.
                     val contact = elements.asReversed().firstNotNullOfOrNull { element ->
                         contactIndexNear(element, x, y)?.let { index -> element to index }
                     }
@@ -421,46 +463,121 @@ class BoardCanvasView(context: Context) : View(context) {
                             changed()
                         }
                     }
-                    wirePreviewEndX = x; wirePreviewEndY = y; return true
+                    wirePreviewEndX = x; wirePreviewEndY = y
+                    return true
                 }
+
+                val active = elements.firstOrNull { it.id == mobileElementId }
+                if (active != null && isMobileCheckHit(active, x, y)) {
+                    mobileCheckPressed = true
+                    downElement = active
+                    return true
+                }
+
                 if (hit != null) {
-                    if (multiSelect) { if (hit.id in selectedIds) selectedIds.remove(hit.id) else selectedIds.add(hit.id) }
-                    else { selectedIds.clear(); selectedIds.add(hit.id) }
-                    moving = hit
-                    movingGroup = elements.filter { it.id in selectedIds && !it.locked }
+                    if (multiSelect && hit.id != mobileElementId) {
+                        if (hit.id in selectedIds) selectedIds.remove(hit.id) else selectedIds.add(hit.id)
+                    } else {
+                        selectedIds.clear()
+                        selectedIds.add(hit.id)
+                    }
+                    onSelectionChanged?.invoke(selectedElements())
+                    downElement = hit
+                    if (hit.id == mobileElementId && !hit.locked) {
+                        moving = hit
+                        movingGroup = listOf(hit)
+                    } else {
+                        moving = null
+                        movingGroup = emptyList()
+                        val candidate = hit
+                        longPressRunnable = Runnable {
+                            if (downElement?.id == candidate.id && !touchMoved && !candidate.locked) {
+                                pushHistory()
+                                mobileElementId = candidate.id
+                                moving = candidate
+                                movingGroup = listOf(candidate)
+                                dragStarted = false
+                                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                                invalidate()
+                            }
+                        }
+                        postDelayed(longPressRunnable, 520L)
+                    }
                     dragStarted = false
-                    onSelectionChanged?.invoke(selectedElements()); invalidate()
+                    invalidate()
                 } else {
+                    downElement = null
                     if (!multiSelect) { selectedIds.clear(); onSelectionChanged?.invoke(emptyList()) }
-                    moving = null; movingGroup = emptyList(); marqueeStart = x to y; marqueeEnd = x to y; invalidate()
+                    moving = null; movingGroup = emptyList()
+                    marqueeStart = x to y; marqueeEnd = x to y
+                    invalidate()
                 }
                 return true
             }
+
             MotionEvent.ACTION_MOVE -> {
-                if (wireMode && wireStart != null) { wirePreviewEndX = x; wirePreviewEndY = y; invalidate(); return true }
-                if (!pinch && moving != null) {
-                    val dx = x - lastX; val dy = y - lastY
-                    if (movingGroup.isNotEmpty() && abs(dx) + abs(dy) > 1f) {
-                        if (!dragStarted) { pushHistory(); dragStarted = true }
+                if (wireMode && wireStart != null) {
+                    wirePreviewEndX = x; wirePreviewEndY = y; invalidate()
+                    return true
+                }
+                val totalDx = screenX - lastScreenX
+                val totalDy = screenY - lastScreenY
+                if (abs(totalDx) + abs(totalDy) > touchSlop) {
+                    touchMoved = true
+                    if (downElement?.id != mobileElementId) cancelLongPress()
+                }
+
+                if (!pinch && moving != null && moving?.id == mobileElementId) {
+                    val dx = x - lastX
+                    val dy = y - lastY
+                    if (abs(dx) + abs(dy) > 0.1f && movingGroup.isNotEmpty()) {
+                        if (!dragStarted) dragStarted = true
                         val primary = moving!!
-                        val moveX = if (snapToGrid) ((primary.x + dx) / MODULE_PX).roundToInt() * MODULE_PX - primary.x else dx
-                        val moveY = if (snapToRail) snapToRail(primary.y + dy) - primary.y
-                            else if (snapToGrid) ((primary.y + dy) / MODULE_PX).roundToInt() * MODULE_PX - primary.y else dy
-                        movingGroup.forEach { item -> item.x += moveX; item.y += moveY }
-                        lastX = x; lastY = y; invalidate()
+                        val targetX = primary.x + dx
+                        val targetY = primary.y + dy
+                        val snappedY = snapElementToNearestRail(primary, targetX, targetY)
+                        movingGroup.forEach { item ->
+                            item.x += dx
+                            item.y += (snappedY - primary.y)
+                        }
+                        lastX = x; lastY = y
+                        invalidate()
                     }
-                } else if (!pinch && moving == null && pendingKind == null && pendingElementType == null) {
-                    val sdx = screenX - lastScreenX; val sdy = screenY - lastScreenY
-                    if (abs(sdx) + abs(sdy) > 2f) {
+                } else if (!pinch && downElement == null && moving == null &&
+                    pendingKind == null && pendingElementType == null) {
+                    if (abs(totalDx) + abs(totalDy) > 2f) {
                         panning = true; marqueeStart = null; marqueeEnd = null
-                        offsetX += sdx; offsetY += sdy; lastScreenX = screenX; lastScreenY = screenY; invalidate()
-                    } else if (marqueeStart != null && !panning) { marqueeEnd = x to y; invalidate() }
-                } else if (marqueeStart != null && !panning) { marqueeEnd = x to y; invalidate() }
+                        offsetX += totalDx; offsetY += totalDy
+                        lastScreenX = screenX; lastScreenY = screenY
+                        invalidate()
+                    } else if (marqueeStart != null && !panning) {
+                        marqueeEnd = x to y; invalidate()
+                    }
+                } else if (marqueeStart != null && !panning && downElement == null) {
+                    marqueeEnd = x to y; invalidate()
+                }
                 return true
             }
+
             MotionEvent.ACTION_UP -> {
-                if (wireMode) { wirePreviewEndX = x; wirePreviewEndY = y; invalidate(); return true }
-                if (!panning) {
+                cancelLongPress()
+                if (wireMode) {
+                    wirePreviewEndX = x; wirePreviewEndY = y; invalidate()
+                    return true
+                }
+                if (mobileCheckPressed) {
+                    val active = downElement
+                    if (active != null && isMobileCheckHit(active, x, y)) {
+                        mobileElementId = null
+                        moving = null; movingGroup = emptyList(); dragStarted = false
+                        performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+                        changed()
+                    }
+                    mobileCheckPressed = false; downElement = null
+                    invalidate()
+                    return true
+                }
+                if (downElement == null && !panning) {
                     marqueeEnd?.let { end ->
                         marqueeStart?.let { start ->
                             val left = min(start.first, end.first); val top = min(start.second, end.second)
@@ -474,7 +591,7 @@ class BoardCanvasView(context: Context) : View(context) {
                     }
                 }
                 marqueeStart = null; marqueeEnd = null
-                if (!pinch && !panning && moving == null && pendingKind != null) {
+                if (!pinch && !panning && downElement == null && moving == null && pendingKind != null) {
                     pushHistory()
                     val obj = BoardElement(
                         type = ElementType.DEVICE, kind = pendingKind,
@@ -486,7 +603,8 @@ class BoardCanvasView(context: Context) : View(context) {
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingKind = null
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements()); changed()
-                } else if (!pinch && !panning && pendingElementType != null && pendingKind == null) {
+                } else if (!pinch && !panning && downElement == null && moving == null &&
+                    pendingElementType != null && pendingKind == null) {
                     pushHistory()
                     val obj = BoardElement(
                         type = pendingElementType!!,
@@ -497,13 +615,65 @@ class BoardCanvasView(context: Context) : View(context) {
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingElementType = null
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements()); changed()
-                } else if (moving != null && dragStarted) changed()
-                moving = null; movingGroup = emptyList(); dragStarted = false; pinch = false; panning = false; invalidate()
+                } else if (moving != null && dragStarted) {
+                    changed()
+                }
+                moving = null; movingGroup = emptyList(); downElement = null
+                dragStarted = false; pinch = false; panning = false
+                invalidate()
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> { moving = null; movingGroup = emptyList(); pinch = false; panning = false; marqueeStart = null; marqueeEnd = null; return true }
+
+            MotionEvent.ACTION_CANCEL -> {
+                cancelLongPress()
+                moving = null; movingGroup = emptyList(); downElement = null
+                mobileCheckPressed = false; pinch = false; panning = false
+                marqueeStart = null; marqueeEnd = null
+                invalidate()
+                return true
+            }
         }
         return true
+    }
+
+    private fun cancelLongPress() {
+        longPressRunnable?.let { removeCallbacks(it) }
+        longPressRunnable = null
+    }
+
+    private fun isMobileCheckHit(element: BoardElement, x: Float, y: Float): Boolean {
+        val r = rawBounds(element)
+        val dx = x - r.centerX()
+        val dy = y - r.centerY()
+        val radians = Math.toRadians(-element.rotation.toDouble())
+        val localX = r.centerX() + (dx * kotlin.math.cos(radians) - dy * kotlin.math.sin(radians)).toFloat()
+        val localY = r.centerY() + (dx * kotlin.math.sin(radians) + dy * kotlin.math.cos(radians)).toFloat()
+        val bx = r.right - 3f
+        val by = r.top + 3f
+        val hitRadius = 19f / scale.coerceAtLeast(.25f)
+        return (localX - bx) * (localX - bx) + (localY - by) * (localY - by) <= hitRadius * hitRadius
+    }
+
+    private fun snapElementToNearestRail(element: BoardElement, targetX: Float, targetY: Float): Float {
+        if (element.type != ElementType.DEVICE) return targetY
+        val deviceWidth = max(1, element.modules) * MODULE_PX
+        val centerY = targetY + DEVICE_HEIGHT_PX / 2f
+        val threshold = 42f / scale.coerceAtLeast(.25f)
+        val nearest = elements.asSequence()
+            .filter { it.type == ElementType.RAIL && it.id != element.id }
+            .map { rail ->
+                val railBounds = rawBounds(rail)
+                val overlaps = targetX < railBounds.right && targetX + deviceWidth > railBounds.left
+                val railCenterY = railBounds.centerY()
+                Triple(rail, abs(centerY - railCenterY), overlaps)
+            }
+            .filter { it.third && it.second <= threshold }
+            .minByOrNull { it.second }
+        if (nearest != null) {
+            val rail = rawBounds(nearest.first)
+            return rail.centerY() - DEVICE_HEIGHT_PX / 2f
+        }
+        return targetY
     }
 
     private fun snapToRail(y: Float): Float {
