@@ -1,0 +1,214 @@
+package br.com.qquadros.ui.designer
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import br.com.qquadros.data.prefs.AppPreferences
+import br.com.qquadros.data.repo.ProjectRepository
+import br.com.qquadros.domain.model.BoardElement
+import br.com.qquadros.domain.model.BoardScene
+import br.com.qquadros.domain.model.CanvasTheme
+import br.com.qquadros.domain.model.DeviceKind
+import br.com.qquadros.domain.model.ElementType
+import br.com.qquadros.domain.model.ProjectLockState
+import br.com.qquadros.ui.canvas.BoardCanvasView
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class BoardDesignerViewModel(
+    private val repository: ProjectRepository,
+    private val preferences: AppPreferences,
+    private val projectId: String
+) : ViewModel() {
+
+    private var canvasView: BoardCanvasView? = null
+
+    val projectName = MutableStateFlow("")
+    val isLocked = MutableStateFlow(false)
+    val saved = MutableStateFlow(true)
+
+    val wireMode = MutableStateFlow(false)
+    val wireColor = MutableStateFlow("#2875C7")
+    val wireSection = MutableStateFlow("2,5")
+    val pendingKind = MutableStateFlow<DeviceKind?>(null)
+    val pendingElementType = MutableStateFlow<ElementType?>(null)
+    val showPalette = MutableStateFlow(false)
+    val showProperties = MutableStateFlow(false)
+    val selectedElement = MutableStateFlow<BoardElement?>(null)
+    val multiSelect = MutableStateFlow(false)
+    val showContacts = MutableStateFlow(false)
+    val canvasTheme = MutableStateFlow(CanvasTheme.LIGHT)
+    val showGrid = MutableStateFlow(true)
+    val snapToGrid = MutableStateFlow(true)
+    val snapToRail = MutableStateFlow(true)
+    val showExportSheet = MutableStateFlow(false)
+    val showSettingsSheet = MutableStateFlow(false)
+    val showNotesSheet = MutableStateFlow(false)
+    val showWireStartDialog = MutableStateFlow(false)
+
+    private val _elementCount = MutableStateFlow(0)
+    private val _wireCount = MutableStateFlow(0)
+    val stats: StateFlow<Pair<Int, Int>> = combine(_elementCount, _wireCount) { a, b -> a to b }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0 to 0)
+
+    init {
+        loadProject()
+        viewModelScope.launch {
+            preferences.settings.collect { s ->
+                wireColor.value = s.defaultWireColor
+                wireSection.value = s.defaultWireSection
+                showGrid.value = s.showGrid
+                snapToGrid.value = s.snapToGrid
+                snapToRail.value = s.snapToRail
+            }
+        }
+    }
+
+    private fun loadProject() {
+        viewModelScope.launch {
+            val project = repository.getProject(projectId) ?: return@launch
+            projectName.value = project.name
+            isLocked.value = project.isLocked
+            val scene = br.com.qquadros.domain.model.SceneCodec.decode(project.sceneJson)
+            canvasTheme.value = scene.theme
+            canvasView?.loadElements(scene.elements, scene.wires)
+            updateStats()
+        }
+    }
+
+    fun attachCanvas(view: BoardCanvasView) {
+        canvasView = view
+        view.onSceneChanged = { markDirty() }
+        view.onSelectionChanged = { list ->
+            selectedElement.value = list.lastOrNull()
+            showProperties.value = list.isNotEmpty() && !wireMode.value
+        }
+        viewModelScope.launch {
+            val project = repository.getProject(projectId)
+            project?.let {
+                val scene = br.com.qquadros.domain.model.SceneCodec.decode(it.sceneJson)
+                view.loadElements(scene.elements, scene.wires)
+                updateStats()
+            }
+        }
+    }
+
+    fun detachCanvas() { canvasView = null }
+
+    fun markDirty() {
+        saved.value = false
+        updateStats()
+        scheduleAutoSave()
+    }
+
+    private var autoSaveJob: kotlinx.coroutines.Job? = null
+    private fun scheduleAutoSave() {
+        autoSaveJob?.cancel()
+        autoSaveJob = viewModelScope.launch {
+            delay(800)
+            saveScene()
+        }
+    }
+
+    fun saveScene() {
+        val view = canvasView ?: return
+        val scene = BoardScene(
+            elements = view.elements.toList(),
+            wires = view.wires.toList(),
+            theme = canvasTheme.value,
+            showGrid = showGrid.value
+        )
+        viewModelScope.launch {
+            repository.saveScene(projectId, scene)
+            saved.value = true
+        }
+    }
+
+    private fun updateStats() {
+        _elementCount.value = canvasView?.elements?.size ?: 0
+        _wireCount.value = canvasView?.wires?.size ?: 0
+    }
+
+    fun toggleWireMode() {
+        wireMode.value = !wireMode.value
+        pendingKind.value = null
+        pendingElementType.value = null
+        canvasView?.wireMode = wireMode.value
+        canvasView?.wireColor = wireColor.value
+        canvasView?.wireSection = wireSection.value
+    }
+
+    fun setWireColor(color: String) {
+        wireColor.value = color
+        canvasView?.wireColor = color
+    }
+
+    fun setWireSection(section: String) {
+        wireSection.value = section
+        canvasView?.wireSection = section
+    }
+
+    fun setPendingKind(kind: DeviceKind?) {
+        pendingKind.value = kind
+        pendingElementType.value = null
+        canvasView?.pendingKind = kind
+        wireMode.value = false
+        canvasView?.wireMode = false
+    }
+
+    fun setPendingElementType(type: ElementType?) {
+        pendingElementType.value = type
+        pendingKind.value = null
+        canvasView?.pendingElementType = type
+    }
+
+    fun toggleMultiSelect() {
+        multiSelect.value = !multiSelect.value
+        canvasView?.multiSelect = multiSelect.value
+    }
+
+    fun toggleContacts() {
+        showContacts.value = !showContacts.value
+        canvasView?.showContacts = showContacts.value
+    }
+
+    fun setTheme(theme: CanvasTheme) {
+        canvasTheme.value = theme
+        canvasView?.theme = theme
+        markDirty()
+    }
+
+    fun toggleGrid() {
+        showGrid.value = !showGrid.value
+        canvasView?.showGrid = showGrid.value
+    }
+
+    fun undo() { canvasView?.undo(); updateStats() }
+    fun redo() { canvasView?.redo(); updateStats() }
+    fun deleteSelected() { canvasView?.deleteSelected(); updateStats() }
+    fun duplicateSelected() { canvasView?.duplicateSelected(); updateStats() }
+    fun rotateSelected() { canvasView?.rotateSelected(); markDirty() }
+    fun selectAll() { canvasView?.selectAll() }
+    fun fitView() { canvasView?.fitView() }
+
+    fun updateSelectedElement(block: (BoardElement) -> Unit) {
+        selectedElement.value?.let { el ->
+            block(el)
+            canvasView?.invalidate()
+            markDirty()
+        }
+    }
+
+    fun toggleLock() {
+        viewModelScope.launch {
+            val newState = if (isLocked.value) ProjectLockState.UNLOCKED else ProjectLockState.LOCKED
+            repository.setLockState(projectId, newState)
+            isLocked.value = newState == ProjectLockState.LOCKED
+        }
+    }
+}

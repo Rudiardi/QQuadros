@@ -1,0 +1,170 @@
+package br.com.qquadros.ui.projects
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ViewQuilt
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import br.com.qquadros.ui.common.ConfirmDialog
+import br.com.qquadros.ui.common.QQuadrosTopBar
+import br.com.qquadros.ui.common.TextInputDialog
+import br.com.qquadros.ui.common.TextInputDialogData
+import br.com.qquadros.ui.common.rememberTextInputDialogState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProjectsScreen(
+    vm: ProjectsViewModel,
+    onOpenProject: (String) -> Unit,
+    onOpenTemplates: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenCustomDevices: () -> Unit,
+    onOpenScanner: () -> Unit
+) {
+    val projects by vm.projects.collectAsState()
+    val search by vm.search.collectAsState()
+    var showNew by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var pendingRename by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val textDialog = rememberTextInputDialogState()
+
+    Scaffold(
+        topBar = {
+            QQuadrosTopBar(
+                title = "QQuadros",
+                subtitle = "Projetos e ferramentas",
+                actions = {
+                    IconButton(onClick = onOpenScanner) { Icon(Icons.Default.QrCodeScanner, "Scanner QR") }
+                    IconButton(onClick = onOpenTemplates) { Icon(Icons.Default.ViewQuilt, "Templates") }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Configuracoes") }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showNew = true }) { Icon(Icons.Default.Add, "Novo projeto") }
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = vm::setSearch,
+                label = { Text("Buscar projeto") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            AssistChip(onClick = onOpenCustomDevices, label = { Text("Dispositivos personalizados") })
+            Spacer(Modifier.height(8.dp))
+            if (projects.isEmpty()) {
+                Text(
+                    "Nenhum projeto salvo ainda. Toque em + para criar seu primeiro quadro.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(projects, key = { it.id }) { project ->
+                        Card(
+                            onClick = { onOpenProject(project.id) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(project.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                    if (project.pinned) Icon(Icons.Default.PushPin, "Fixado", tint = MaterialTheme.colorScheme.primary)
+                                }
+                                val count = br.com.qquadros.domain.model.SceneCodec.decode(project.sceneJson).elements.size
+                                Text(
+                                    "$count componentes - atualizado em ${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(Date(project.updatedAt))}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                    TextButton(onClick = { vm.togglePin(project.id) }) { Text(if (project.pinned) "Desafixar" else "Fixar") }
+                                    TextButton(onClick = { vm.duplicate(project.id) }) { Icon(Icons.Default.ContentCopy, null); Text("Duplicar") }
+                                    TextButton(onClick = { pendingRename = project.id to project.name }) { Icon(Icons.Default.Edit, null); Text("Renomear") }
+                                    TextButton(onClick = { pendingDelete = project.id }) { Icon(Icons.Default.Delete, null); Text("Excluir", color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Offline - projetos salvos neste aparelho - sem anuncios",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    if (showNew) {
+        textDialog.value = TextInputDialogData(
+            title = "Novo projeto",
+            label = "Nome do projeto",
+            onConfirm = { name -> vm.createProject(name) { } }
+        )
+        showNew = false
+    }
+
+    pendingRename?.let { (id, name) ->
+        textDialog.value = TextInputDialogData(
+            title = "Renomear projeto",
+            initial = name,
+            label = "Nome",
+            onConfirm = { newName -> vm.rename(id, newName) }
+        )
+        pendingRename = null
+    }
+
+    textDialog.value?.let { data ->
+        TextInputDialog(data = data, onDismiss = { textDialog.value = null })
+    }
+
+    pendingDelete?.let { id ->
+        ConfirmDialog(
+            title = "Excluir projeto",
+            message = "Tem certeza? Esta acao nao pode ser desfeita.",
+            onConfirm = { vm.delete(id) },
+            onDismiss = { pendingDelete = null }
+        )
+        pendingDelete = null
+    }
+}
