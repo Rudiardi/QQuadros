@@ -35,6 +35,8 @@ class BoardDesignerViewModel(
     val wireMode = MutableStateFlow(false)
     val wireColor = MutableStateFlow("#2875C7")
     val wireSection = MutableStateFlow("2,5")
+    val selectedWire = MutableStateFlow<br.com.qquadros.domain.model.BoardWire?>(null)
+    val wirePathEditMode = MutableStateFlow(false)
     val pendingKind = MutableStateFlow<DeviceKind?>(null)
     val pendingElementType = MutableStateFlow<ElementType?>(null)
     val showPalette = MutableStateFlow(false)
@@ -86,6 +88,13 @@ class BoardDesignerViewModel(
     fun attachCanvas(view: BoardCanvasView) {
         canvasView = view
         view.onSceneChanged = { markDirty() }
+        view.onWireLongPress = { wire ->
+            selectedWire.value = wire.copy()
+            wireColor.value = wire.color
+            wireSection.value = wire.section
+            wirePathEditMode.value = false
+            view.selectedWireId = wire.id
+        }
         view.onSelectionChanged = { list ->
             selectedElement.value = list.lastOrNull()
             selectedCount.value = list.size
@@ -142,6 +151,11 @@ class BoardDesignerViewModel(
     }
     fun setWireColor(color: String) { wireColor.value = color; canvasView?.wireColor = color }
     fun setWireSection(section: String) { wireSection.value = section; canvasView?.wireSection = section }
+    fun updateSelectedWireColor(color: String) { selectedWire.value?.let { w -> canvasView?.wires?.firstOrNull { it.id == w.id }?.let { it.color = color }; selectedWire.value = w.copy(color = color); markDirty() } }
+    fun updateSelectedWireSection(section: String) { selectedWire.value?.let { w -> canvasView?.wires?.firstOrNull { it.id == w.id }?.let { it.section = section }; selectedWire.value = w.copy(section = section); markDirty() } }
+    fun deleteSelectedWire() { val id = selectedWire.value?.id ?: return; canvasView?.wires?.removeAll { it.id == id }; selectedWire.value = null; wirePathEditMode.value = false; canvasView?.selectedWireId = null; canvasView?.invalidate(); markDirty() }
+    fun toggleWirePathEdit() { wirePathEditMode.value = !wirePathEditMode.value; canvasView?.wirePathEditMode = wirePathEditMode.value; canvasView?.selectedWireId = selectedWire.value?.id; canvasView?.invalidate() }
+    fun clearSelectedWire() { selectedWire.value = null; wirePathEditMode.value = false; canvasView?.selectedWireId = null; canvasView?.wirePathEditMode = false; canvasView?.invalidate() }
     fun setPendingKind(kind: DeviceKind?) { pendingKind.value = kind; pendingElementType.value = null; canvasView?.pendingKind = kind; wireMode.value = false; canvasView?.wireMode = false }
     fun setPendingElementType(type: ElementType?) { pendingElementType.value = type; pendingKind.value = null; canvasView?.pendingElementType = type }
     fun toggleMultiSelect() { multiSelect.value = !multiSelect.value; canvasView?.multiSelect = multiSelect.value }
