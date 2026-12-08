@@ -1,6 +1,7 @@
 package br.com.qquadros.ui.designer
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,6 +127,10 @@ fun WireControlsBar(
     onColor: (String) -> Unit,
     section: String,
     onSection: (String) -> Unit,
+    selected: Boolean = false,
+    pathEditMode: Boolean = false,
+    onEditPath: () -> Unit = {},
+    onDelete: () -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -136,8 +141,12 @@ fun WireControlsBar(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Fiação", style = MaterialTheme.typography.labelMedium)
+            Text(if (selected) "Editar fio" else "Fiação", style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.width(8.dp))
+            if (selected) {
+                CircleIconButton(Icons.Default.Edit, if (pathEditMode) "Concluir trajeto" else "Editar trajeto", onEditPath, size = 30, tint = if (pathEditMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                CircleIconButton(Icons.Default.Delete, "Excluir fio", onDelete, size = 30, tint = MaterialTheme.colorScheme.error)
+            }
             CircleIconButton(Icons.Default.Close, "Fechar", onClose, size = 30)
         }
         Spacer(Modifier.height(6.dp))
@@ -148,9 +157,9 @@ fun WireControlsBar(
                 Box(
                     Modifier.size(if (selected) 26.dp else 22.dp).background(
                         Color(android.graphics.Color.parseColor(hex)),
-                        if (selected) CircleShape else androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
-                    )
-                ) { if (selected) Box(Modifier.size(8.dp).background(Color.White, CircleShape)) }
+                        if (color == hex) CircleShape else androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+                    ).clickable { onColor(hex) }
+                ) { if (color == hex) Box(Modifier.size(8.dp).background(Color.White, CircleShape)) }
                 Spacer(Modifier.width(2.dp))
             }
         }
@@ -161,10 +170,10 @@ fun WireControlsBar(
                 val selected = section == s
                 Box(
                     Modifier.background(
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        if (section == s) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                         androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
-                    ).padding(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text(s, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 11.sp) }
+                    ).clickable { onSection(s) }.padding(horizontal = 8.dp, vertical = 4.dp)
+                ) { Text(s, color = if (section == s) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 11.sp) }
             }
         }
     }
