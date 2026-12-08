@@ -17,6 +17,12 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,8 +78,8 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     topBar={TopAppBar(
                         title={Column{Text("QQuadros",style=MaterialTheme.typography.titleLarge);Text(if(screen=="Quadro") active?.name?: "Novo quadro" else "Projetos e ferramentas",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}},
-                        navigationIcon={if(screen=="Quadro")IconButton(onClick={persist();screen="Projetos"}){Icon(Icons.Default.ArrowBack,"Voltar")}},
-                        actions={if(screen=="Quadro"){Text(if(saved)"Salvo" else "Salvando…",style=MaterialTheme.typography.labelSmall);Spacer(Modifier.width(8.dp));TextButton(onClick={persist}){Text("Salvar")}}}
+                        navigationIcon={if(screen=="Quadro")IconButton(onClick={ { persist(); screen="Projetos" } }){Icon(Icons.Default.ArrowBack,"Voltar")}},
+                        actions={if(screen=="Quadro"){Text(if(saved)"Salvo" else "Salvando…",style=MaterialTheme.typography.labelSmall);Spacer(Modifier.width(8.dp));TextButton(onClick={ { persist() } }){Text("Salvar")}}}
                     )}
                 ){padding->
                     when(screen){
@@ -108,7 +114,7 @@ class MainActivity : ComponentActivity() {
                             }},modifier=Modifier.weight(1f).fillMaxWidth(),update={v->canvas=v;v.pendingKind=pending;v.wireMode=wireMode;v.wireColor=wireColor;v.wireSection=wireSection})
                             Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){
                                 Text("${canvas?.objects?.size?:0} componentes • ${canvas?.wires?.size?:0} fios",style=MaterialTheme.typography.labelMedium)
-                                Button(onClick=::persist){Text("Salvar projeto")}
+                                Button(onClick={persist()}){Text("Salvar projeto")}
                             }
                         }
                         "Materiais"->MaterialsScreen(canvas)
@@ -175,9 +181,51 @@ class MainActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.height(20.dp))
                     }
-                    if(showNewProject)AlertDialog(onDismissRequest={showNewProject=false},title={Text(if(active==null)"Novo projeto" else "Nome do projeto")},text={OutlinedTextField(value=projectName,onValueChange={projectName=it},label={Text("Nome")})},confirmButton={TextButton(onClick={
-                        if(projectName.isNotBlank()){if(active!=null&&projects.any{it.id==active!!.id}){active=active!!.copy(name=projectName);projects=projects.map{if(it.id==active!!.id)active!! else it}}else{active=LocalProject(name=projectName);projects=projects+active!!};val a=org.json.JSONArray();projects.forEach{q->a.put(org.json.JSONObject().put("id",q.id).put("name",q.name).put("scene",q.scene).put("updated",q.updated))};prefs.edit().putString("projects",a.toString()).apply();screen="Quadro";saved=true};showNewProject=false
-                    }){Text("Confirmar")},dismissButton={TextButton(onClick={showNewProject=false}){Text("Cancelar")}})
+                    if (showNewProject) {
+                        AlertDialog(
+                            onDismissRequest = { showNewProject = false },
+                            title = { Text(if (active == null) "Novo projeto" else "Nome do projeto") },
+                            text = {
+                                OutlinedTextField(
+                                    value = projectName,
+                                    onValueChange = { projectName = it },
+                                    label = { Text("Nome") },
+                                    singleLine = true
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    if (projectName.isNotBlank()) {
+                                        val existing = active?.let { current -> projects.any { it.id == current.id } } == true
+                                        if (existing) {
+                                            val renamed = active!!.copy(name = projectName)
+                                            active = renamed
+                                            projects = projects.map { if (it.id == renamed.id) renamed else it }
+                                        } else {
+                                            val created = LocalProject(name = projectName)
+                                            active = created
+                                            projects = projects + created
+                                        }
+                                        val json = org.json.JSONArray()
+                                        projects.forEach { project ->
+                                            json.put(org.json.JSONObject()
+                                                .put("id", project.id)
+                                                .put("name", project.name)
+                                                .put("scene", project.scene)
+                                                .put("updated", project.updated))
+                                        }
+                                        prefs.edit().putString("projects", json.toString()).apply()
+                                        screen = "Quadro"
+                                        saved = true
+                                    }
+                                    showNewProject = false
+                                }) { Text("Confirmar") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showNewProject = false }) { Text("Cancelar") }
+                            }
+                        )
+                    }
                 }
             }
         }
