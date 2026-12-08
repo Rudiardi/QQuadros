@@ -174,7 +174,10 @@ class BoardCanvasView(context: Context) : View(context) {
 
     private fun wx(x: Float) = (x - offsetX) / scale
     private fun wy(y: Float) = (y - offsetY) / scale
-    private fun rawBounds(e: BoardElement) = RectF(e.x, e.y, e.x + max(1, e.modules) * MODULE_PX, e.y + HEIGHT_PX)
+    private fun rawBounds(e: BoardElement): RectF {
+        val h = if (e.type == ElementType.DEVICE) DEVICE_HEIGHT_PX else NON_DEVICE_HEIGHT_PX
+        return RectF(e.x, e.y, e.x + max(1, e.modules) * MODULE_PX, e.y + h)
+    }
 
     private fun bounds(e: BoardElement): RectF {
         val base = rawBounds(e)
@@ -276,10 +279,11 @@ class BoardCanvasView(context: Context) : View(context) {
         for (i in 0 until count) {
             val cx = r.left + (i + .5f) * (r.width() / count)
             contactPaint.color = if (e.id in selectedIds) 0xFF1682D4.toInt() else 0xFFFF8A00.toInt()
-            c.drawCircle(cx, r.top + 8f, 6f, contactPaint)
-            c.drawCircle(cx, r.top + 8f, 6f, contactStrokePaint)
-            c.drawCircle(cx, r.bottom - 8f, 6f, contactPaint)
-            c.drawCircle(cx, r.bottom - 8f, 6f, contactStrokePaint)
+            val terminalMargin = r.height() * (8f / 82f)
+            c.drawCircle(cx, r.top + terminalMargin, 6f, contactPaint)
+            c.drawCircle(cx, r.top + terminalMargin, 6f, contactStrokePaint)
+            c.drawCircle(cx, r.bottom - terminalMargin, 6f, contactPaint)
+            c.drawCircle(cx, r.bottom - terminalMargin, 6f, contactStrokePaint)
         }
         c.restore()
     }
@@ -289,7 +293,8 @@ class BoardCanvasView(context: Context) : View(context) {
         val poles = element.poles.coerceIn(1, 8)
         val pole = (contactIndex / 2).coerceIn(0, poles - 1)
         val x = r.left + (pole + .5f) * (r.width() / poles)
-        val y = if (contactIndex % 2 == 0) r.top + 8f else r.bottom - 8f
+        val terminalMargin = r.height() * (8f / 82f)
+        val y = if (contactIndex % 2 == 0) r.top + terminalMargin else r.bottom - terminalMargin
         val radians = Math.toRadians(element.rotation.toDouble())
         val dx = x - r.centerX()
         val dy = y - r.centerY()
@@ -464,12 +469,14 @@ class BoardCanvasView(context: Context) : View(context) {
     }
 
     private fun snapToRail(y: Float): Float {
-        val railGap = HEIGHT_PX + 18f
+        val railGap = DEVICE_HEIGHT_PX + 18f
         return (y / railGap).roundToInt() * railGap
     }
 
     companion object {
-        const val MODULE_PX = 52f
-        const val HEIGHT_PX = 82f
+        const val MODULE_PX = 40f
+        const val HEIGHT_PX = 184f
+        const val DEVICE_HEIGHT_PX = 184f
+        const val NON_DEVICE_HEIGHT_PX = 82f
     }
 }
