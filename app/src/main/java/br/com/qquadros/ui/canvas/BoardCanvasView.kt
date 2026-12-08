@@ -116,6 +116,16 @@ class BoardCanvasView(context: Context) : View(context) {
     private val marqueePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0xFF1682D4.toInt() }
     private val marqueeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0x221682D4 }
     private val previewWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 4f; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = 0x882875C7.toInt() }
+    private val behindWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 5f; strokeCap = Paint.Cap.ROUND
+        color = 0x88787586.toInt(); pathEffect = android.graphics.DashPathEffect(floatArrayOf(9f, 7f), 0f)
+    }
+    private val contactGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 3f; color = 0xFF27A7FF.toInt()
+    }
+    private val contactPulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL; color = 0x3327A7FF
+    }
 
     fun undo() { if (history.isNotEmpty()) { redoStack.addLast(snapshot()); restore(history.removeLast()); changed() } }
     fun redo() { if (redoStack.isNotEmpty()) { history.addLast(snapshot()); restore(redoStack.removeLast()); changed() } }
@@ -280,17 +290,23 @@ class BoardCanvasView(context: Context) : View(context) {
             while (y < height / scale + step) { c.drawLine(0f, y, width / scale, y, gridPaint); y += step }
         }
         val byId = elements.associateBy { it.id }
+        val routedWires = mutableMapOf<String, WireRoute>()
         wires.forEach { w ->
             val a = byId[w.fromId]; val b = byId[w.toId]
             if (a != null && b != null) {
                 val start = terminalPoint(a, w.fromContactIndex)
                 val end = terminalPoint(b, w.toContactIndex)
-                val startX = start.first
-                val startY = start.second
-                val endX = end.first
-                val endY = end.second
+                val obstacles = elements.filter { it.id != a.id && it.id != b.id }
+                    .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
+                val route = WireRouter.route(
+                    android.graphics.PointF(start.first, start.second),
+                    android.graphics.PointF(end.first, end.second),
+                    obstacles,
+                    routedWires.values.map { it.points }
+                )
+                routedWires[w.id] = route
                 wirePaint.color = runCatching { Color.parseColor(w.color) }.getOrDefault(0xFF2875C7.toInt())
-                c.drawPath(wirePath(startX, startY, endX, endY, w.bendX, w.bendY, w.bendStyle), wirePaint)
+                drawWireRoute(c, route, wirePaint)
             }
         }
         snapRailId?.let { railId ->
@@ -305,7 +321,15 @@ class BoardCanvasView(context: Context) : View(context) {
             val start = byId[wireStart]
             if (start != null) {
                 val origin = terminalPoint(start, wireStartContactIndex)
-                c.drawPath(wirePath(origin.first, origin.second, wirePreviewEndX, wirePreviewEndY, null, null, WireBendStyle.ORTHOGONAL), previewWirePaint)
+                val obstacles = elements.filter { it.id != start.id }
+                    .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
+                val preview = WireRouter.route(
+                    android.graphics.PointF(origin.first, origin.second),
+                    android.graphics.PointF(wirePreviewEndX, wirePreviewEndY),
+                    obstacles,
+                    routedWires.values.map { it.points }
+                )
+                drawWireRoute(c, preview, previewWirePaint)
             }
         }
         marqueeStart?.let { start ->
@@ -361,12 +385,28 @@ class BoardCanvasView(context: Context) : View(context) {
         c.rotate(e.rotation, r.centerX(), r.centerY())
         for (i in 0 until count) {
             val cx = r.left + (i + .5f) * (r.width() / count)
-            contactPaint.color = if (e.id in selectedIds) 0xFF1682D4.toInt() else 0xFFFF8A00.toInt()
             val terminalMargin = r.height() * (8f / 82f)
-            c.drawCircle(cx, r.top + terminalMargin, 6f, contactPaint)
-            c.drawCircle(cx, r.top + terminalMargin, 6f, contactStrokePaint)
-            c.drawCircle(cx, r.bottom - terminalMargin, 6f, contactPaint)
-            c.drawCircle(cx, r.bottom - terminalMargin, 6f, contactStrokePaint)
+            val topY = r.top + terminalMargin
+            val bottomY = r.bottom - terminalMargin
+            if (wireMode) {
+                val pulse = (0.72f + 0.28f * sin(System.currentTimeMillis() / 180.0).toFloat())
+                contactGlowPaint.alpha = (150 + 105 * pulse).toInt().coerceIn(0, 255)
+                contactPulsePaint.alpha = (35 + 35 * pulse).toInt().coerceIn(0, 90)
+                listOf(topY, bottomY).forEach { cy ->
+                    c.drawCircle(cx, cy, 12f, contactPulsePaint)
+                    c.drawCircle(cx, cy, 9f, contactGlowPaint)
+                    contactPaint.color = 0xFFFFB300.toInt()
+                    c.drawCircle(cx, cy, 5.5f, contactPaint)
+                    c.drawCircle(cx, cy, 5.5f, contactStrokePaint)
+                }
+                postInvalidateOnAnimation()
+            } else {
+                contactPaint.color = if (e.id in selectedIds) 0xFF1682D4.toInt() else 0xFFFF8A00.toInt()
+                c.drawCircle(cx, topY, 6f, contactPaint)
+                c.drawCircle(cx, topY, 6f, contactStrokePaint)
+                c.drawCircle(cx, bottomY, 6f, contactPaint)
+                c.drawCircle(cx, bottomY, 6f, contactStrokePaint)
+            }
         }
         c.restore()
     }
@@ -419,6 +459,23 @@ class BoardCanvasView(context: Context) : View(context) {
         return pole * 2 + if (bottom) 1 else 0
     }
 
+    private fun drawWireRoute(canvas: Canvas, route: WireRoute, foreground: Paint) {
+        if (route.points.size < 2) return
+        for (index in 0 until route.points.lastIndex) {
+            val a = route.points[index]
+            val b = route.points[index + 1]
+            val path = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y) }
+            if (index in route.behindSegments) {
+                canvas.drawPath(path, behindWirePaint)
+                // Halo discreto nas extremidades identifica que o condutor continua atrás do obstáculo.
+                contactGlowPaint.alpha = 150
+                canvas.drawCircle((a.x + b.x) / 2f, (a.y + b.y) / 2f, 4f, contactGlowPaint)
+            } else {
+                canvas.drawPath(path, foreground)
+            }
+        }
+    }
+
     private fun wirePath(sx0: Float, sy0: Float, ex0: Float, ey0: Float, bendX: Float?, bendY: Float?, style: WireBendStyle): Path {
         val mid = bendX ?: ((sx0 + ex0) / 2)
         return when (style) {
@@ -439,7 +496,7 @@ class BoardCanvasView(context: Context) : View(context) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(e)
         if (e.pointerCount > 1) {
-            cancelLongPress()
+            cancelPendingLongPress()
             pinch = true; moving = null; movingGroup = emptyList(); downElement = null
             panning = false; marqueeStart = null; marqueeEnd = null
             return true
@@ -450,7 +507,7 @@ class BoardCanvasView(context: Context) : View(context) {
         val y = wy(screenY)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                cancelLongPress()
+                cancelPendingLongPress()
                 lastX = x; lastY = y; lastScreenX = screenX; lastScreenY = screenY
                 pinch = false; panning = false; touchMoved = false; mobileCheckPressed = false
                 val hit = elements.lastOrNull { bounds(it).contains(x, y) }
@@ -534,7 +591,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 val totalDy = screenY - lastScreenY
                 if (abs(totalDx) + abs(totalDy) > touchSlop) {
                     touchMoved = true
-                    if (downElement?.id != mobileElementId) cancelLongPress()
+                    if (downElement?.id != mobileElementId) cancelPendingLongPress()
                 }
 
                 if (!pinch && moving != null && moving?.id == mobileElementId) {
@@ -574,7 +631,7 @@ class BoardCanvasView(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_UP -> {
-                cancelLongPress()
+                cancelPendingLongPress()
                 if (wireMode) {
                     wirePreviewEndX = x; wirePreviewEndY = y; invalidate()
                     return true
@@ -640,7 +697,7 @@ class BoardCanvasView(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_CANCEL -> {
-                cancelLongPress()
+                cancelPendingLongPress()
                 moving = null; movingGroup = emptyList(); downElement = null
                 mobileCheckPressed = false; pinch = false; panning = false
                 marqueeStart = null; marqueeEnd = null
@@ -651,7 +708,7 @@ class BoardCanvasView(context: Context) : View(context) {
         return true
     }
 
-    private fun cancelLongPress() {
+    private fun cancelPendingLongPress() {
         longPressRunnable?.let { removeCallbacks(it) }
         longPressRunnable = null
     }
