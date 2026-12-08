@@ -2,6 +2,7 @@ package br.com.qquadros.ui.designer
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,8 @@ import br.com.qquadros.data.repo.ProjectRepository
 import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
+import br.com.qquadros.ui.canvas.DeviceVectorRenderer
+import androidx.compose.ui.graphics.asImageBitmap
 import br.com.qquadros.domain.model.ProjectNote
 import br.com.qquadros.domain.model.ProjectPhoto
 import coil.compose.AsyncImage
@@ -80,7 +83,10 @@ fun PaletteSheetContent(
             ListItem(
                 headlineContent = { Text(kind.title) },
                 supportingContent = { Text("${kind.modules} modulo(s) - ${kind.poles} polo(s)") },
-                leadingContent = { Text("|") },
+                leadingContent = {
+                    val preview = remember(kind) { DeviceVectorRenderer.previewBitmap(kind) }
+                    Image(bitmap = preview.asImageBitmap(), contentDescription = kind.title, modifier = Modifier.size(42.dp, 58.dp))
+                },
                 trailingContent = { Button(onClick = { onPickKind(kind) }) { Text("Inserir") } }
             )
         }

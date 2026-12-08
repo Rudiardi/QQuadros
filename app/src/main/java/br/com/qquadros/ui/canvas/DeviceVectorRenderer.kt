@@ -1,0 +1,395 @@
+package br.com.qquadros.ui.canvas
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import br.com.qquadros.domain.model.BoardElement
+import br.com.qquadros.domain.model.CanvasTheme
+import br.com.qquadros.domain.model.DeviceCategory
+import br.com.qquadros.domain.model.DeviceKind
+import br.com.qquadros.domain.model.ElementType
+import kotlin.math.max
+
+/** Desenhos vetoriais individuais para os componentes elétricos do quadro. */
+object DeviceVectorRenderer {
+        private const val RED = 0xFFD52B36.toInt()
+    private const val INK = 0xFF202A33.toInt()
+
+    fun previewBitmap(kind: DeviceKind): Bitmap {
+        val width = max(1, kind.modules) * 52
+        val bitmap = Bitmap.createBitmap(width, 112, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.scale(1f, 1.22f)
+        draw(canvas, BoardElement(kind = kind, poles = kind.poles, ratedCurrent = kind.ratedCurrent),
+            RectF(0f, 0f, width.toFloat(), 82f), CanvasTheme.LIGHT, INK)
+        return bitmap
+    }
+
+    fun draw(canvas: Canvas, e: BoardElement, r: RectF, theme: CanvasTheme, textColor: Int) {
+        when (e.type) {
+            ElementType.RAIL -> drawRail(canvas, r)
+            ElementType.MARKING -> drawMarking(canvas, e, r)
+            ElementType.TEXT_LABEL -> drawTextLabel(canvas, e, r, textColor)
+            ElementType.CUSTOM_DEVICE -> drawCustom(canvas, e, r)
+            ElementType.DISTRIBUTION_BLOCK -> drawDistributionBlock(canvas, e, r)
+            ElementType.BUSBAR -> drawBusbar(canvas, e, r)
+            ElementType.DEVICE -> when (e.category) {
+                DeviceCategory.BREAKERS -> if (e.kind?.name?.startsWith("SWITCH_DISC") == true) drawSwitchDisconnector(canvas, e, r) else drawBreaker(canvas, e, r)
+                DeviceCategory.RESIDUAL -> drawResidual(canvas, e, r)
+                DeviceCategory.SURGE -> drawSurge(canvas, e, r)
+                DeviceCategory.CONTACTORS -> drawContactor(canvas, e, r)
+                DeviceCategory.METERS -> drawMeter(canvas, e, r)
+                DeviceCategory.INDICATORS -> if (e.kind?.name == "VOLTMETER" || e.kind?.name == "AMMETER") drawMeter(canvas, e, r) else drawIndicator(canvas, e, r)
+                DeviceCategory.BUSBARS -> if (e.kind?.name == "DISTRIBUTION_BLOCK") drawDistributionBlock(canvas, e, r) else drawBusbar(canvas, e, r)
+                DeviceCategory.RAILS -> drawRail(canvas, r)
+                else -> drawAccessory(canvas, e, r, textColor)
+            }
+        }
+    }
+
+    private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }
+    private fun stroke(color: Int, width: Float = 1.5f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = width; this.color = color
+    }
+
+    private fun body(canvas: Canvas, r: RectF, radius: Float = 4f, baseColor: Int = Color.WHITE) {
+        val p = fill(Color.WHITE)
+        p.shader = LinearGradient(r.left, r.top, r.right, r.bottom,
+            intArrayOf(lighten(baseColor, .18f), baseColor, darken(baseColor, .10f)), null, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(r, radius, radius, p)
+        p.shader = null
+        canvas.drawRoundRect(r, radius, radius, stroke(0xFF65717B.toInt(), 1.8f))
+        canvas.drawLine(r.left + 3f, r.top + 2f, r.right - 3f, r.top + 2f, stroke(Color.WHITE, 1f))
+    }
+
+    private fun lighten(color: Int, amount: Float): Int = Color.rgb(
+        (Color.red(color) + (255 - Color.red(color)) * amount).toInt().coerceIn(0, 255),
+        (Color.green(color) + (255 - Color.green(color)) * amount).toInt().coerceIn(0, 255),
+        (Color.blue(color) + (255 - Color.blue(color)) * amount).toInt().coerceIn(0, 255)
+    )
+
+    private fun darken(color: Int, amount: Float): Int = Color.rgb(
+        (Color.red(color) * (1f - amount)).toInt().coerceIn(0, 255),
+        (Color.green(color) * (1f - amount)).toInt().coerceIn(0, 255),
+        (Color.blue(color) * (1f - amount)).toInt().coerceIn(0, 255)
+    )
+
+    private fun deviceColor(e: BoardElement, fallback: Int): Int =
+        runCatching { Color.parseColor(e.color) }.getOrDefault(fallback)
+
+    private fun screw(canvas: Canvas, x: Float, y: Float, radius: Float = 5f) {
+        canvas.drawCircle(x, y, radius, fill(0xFF66727C.toInt()))
+        canvas.drawCircle(x, y, radius - 1f, fill(0xFFCAD0D5.toInt()))
+        canvas.drawCircle(x, y, radius - 1f, stroke(0xFF59636B.toInt(), .9f))
+        val d = radius * .52f
+        val p = stroke(0xFF46515A.toInt(), 1.3f)
+        canvas.drawLine(x - d, y - d, x + d, y + d, p)
+        canvas.drawLine(x - d, y + d, x + d, y - d, p)
+        canvas.drawCircle(x, y, 1f, fill(0xFF66727C.toInt()))
+    }
+
+    private fun terminal(canvas: Canvas, x: Float, y: Float, radius: Float = 5.3f) {
+        canvas.drawCircle(x, y, radius + 1f, fill(0xFF626D75.toInt()))
+        canvas.drawCircle(x, y, radius, fill(0xFF222A30.toInt()))
+        canvas.drawCircle(x, y, radius - 1.4f, fill(0xFF89949C.toInt()))
+        canvas.drawLine(x - radius * .48f, y, x + radius * .48f, y, stroke(0xFF303940.toInt(), 1.2f))
+    }
+
+    private fun label(canvas: Canvas, value: String, x: Float, y: Float, size: Float, color: Int = INK, bold: Boolean = true) {
+        if (value.isBlank()) return
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color; textSize = size; textAlign = Paint.Align.CENTER
+            typeface = if (bold) Typeface.create("sans-serif-condensed", Typeface.BOLD) else Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        canvas.drawText(value.take(22), x, y, p)
+    }
+
+    private fun drawRail(canvas: Canvas, r: RectF) {
+        val metal = fill(0xFF9EA8B0.toInt())
+        metal.shader = LinearGradient(r.left, r.top, r.left, r.bottom,
+            intArrayOf(0xFFE6E9EC.toInt(), 0xFF8B969F.toInt(), 0xFFBEC5CA.toInt()), null, Shader.TileMode.CLAMP)
+        val body = RectF(r.left, r.centerY() - 11f, r.right, r.centerY() + 11f)
+        canvas.drawRoundRect(body, 2f, 2f, metal)
+        canvas.drawRect(r.left, r.centerY() - 15f, r.right, r.centerY() - 10f, metal)
+        canvas.drawRect(r.left, r.centerY() + 10f, r.right, r.centerY() + 15f, metal)
+        metal.shader = null
+        var x = r.left + 5f
+        while (x + 28f < r.right) {
+            val hole = RectF(x, r.centerY() - 5f, x + 28f, r.centerY() + 5f)
+            canvas.drawRoundRect(hole, 4f, 4f, fill(0xFF252B30.toInt()))
+            canvas.drawRoundRect(RectF(hole.left + 2f, hole.top + 1f, hole.right - 2f, hole.bottom - 1f), 3f, 3f, fill(0xFF4C555C.toInt()))
+            x += 52f
+        }
+        canvas.drawLine(r.left, r.centerY() - 14f, r.right, r.centerY() - 14f, stroke(0xFFE9ECEF.toInt(), 1f))
+    }
+
+    private fun drawBreaker(canvas: Canvas, e: BoardElement, r: RectF) {
+        val poles = e.poles.coerceIn(1, 4)
+        val cell = r.width() / poles
+        body(canvas, r, baseColor = deviceColor(e, 0xFFF4F6F8.toInt()))
+        for (i in 0 until poles) {
+            val left = r.left + i * cell
+            val right = left + cell
+            val cx = (left + right) / 2f
+            if (i > 0) {
+                canvas.drawLine(left, r.top + 4f, left, r.bottom - 4f, stroke(0xFFB7C0C7.toInt(), 1.1f))
+                canvas.drawLine(left + 2f, r.top + 5f, left + 2f, r.bottom - 5f, stroke(Color.WHITE, .8f))
+            }
+            terminal(canvas, cx, r.top + 8f, 5f)
+            terminal(canvas, cx, r.bottom - 8f, 5f)
+            canvas.drawRect(left + 3f, r.top + 18f, right - 3f, r.top + 27f, fill(RED))
+            label(canvas, if (i == 0) "MCB" else if (i == 1 && e.kind?.name?.contains("1PN") == true) "N" else "L" + (i + 1),
+                cx, r.top + 25f, 6.2f, Color.WHITE)
+            label(canvas, e.tripCurve.name + e.ratedCurrent, cx, r.top + 39f, if (cell < 48f) 8f else 10f)
+            val leverW = (cell * .38f).coerceAtLeast(13f)
+            val lever = RectF(cx - leverW / 2f, r.top + 43f, cx + leverW / 2f, r.top + 65f)
+            canvas.drawRoundRect(RectF(lever.left - 2f, lever.top - 2f, lever.right + 2f, lever.bottom + 1f), 4f, 4f, fill(0xFF343C43.toInt()))
+            canvas.drawRoundRect(lever, 3f, 3f, fill(0xFF20272D.toInt()))
+            canvas.drawRoundRect(RectF(lever.left + 2f, lever.top + 2f, lever.right - 2f, lever.top + 8f), 2f, 2f, fill(0xFF69747D.toInt()))
+            canvas.drawLine(lever.left + 3f, lever.top + 10f, lever.right - 3f, lever.top + 10f, stroke(0xFF8D979E.toInt(), .8f))
+            label(canvas, "I  ON", cx, r.bottom - 1.5f, 5.5f, 0xFF45515A.toInt(), false)
+            if (cell > 45f) label(canvas, "230/400V", cx, r.top + 34f, 5.2f, 0xFF66727B.toInt(), false)
+        }
+        canvas.drawRoundRect(RectF(r.left + 2f, r.top + 2f, r.right - 2f, r.bottom - 2f), 3f, 3f, stroke(0xFF87919A.toInt(), .7f))
+    }
+
+    private fun drawSwitchDisconnector(canvas: Canvas, e: BoardElement, r: RectF) {
+        body(canvas, r, 4f, deviceColor(e, 0xFFF2F4F5.toInt()))
+        val poles = e.poles.coerceIn(1, 4)
+        val cell = r.width() / poles
+        for (i in 0 until poles) {
+            val cx = r.left + (i + .5f) * cell
+            terminal(canvas, cx, r.top + 8f, 5f)
+            terminal(canvas, cx, r.bottom - 8f, 5f)
+            canvas.drawRoundRect(RectF(cx - 10f, r.top + 25f, cx + 10f, r.bottom - 19f), 4f, 4f, fill(0xFF303941.toInt()))
+            canvas.drawRoundRect(RectF(cx - 7f, r.top + 29f, cx + 7f, r.centerY() + 8f), 3f, 3f, fill(0xFFDA3038.toInt()))
+            label(canvas, if (i == 0) "I" else "O", cx, r.top + 19f, 7f, 0xFF3E4951.toInt())
+            if (i > 0) canvas.drawLine(r.left + i * cell, r.top + 4f, r.left + i * cell, r.bottom - 4f, stroke(0xFFBBC3C9.toInt(), 1f))
+        }
+        label(canvas, "SECCIONADOR", r.centerX(), r.bottom - 2f, 6f, 0xFF4B5760.toInt())
+    }
+
+    private fun drawResidual(canvas: Canvas, e: BoardElement, r: RectF) {
+        body(canvas, r, 4f, deviceColor(e, 0xFFF4F6F8.toInt()))
+        val poles = e.poles.coerceIn(2, 4)
+        val cell = r.width() / poles
+        for (i in 0 until poles) {
+            val cx = r.left + (i + .5f) * cell
+            terminal(canvas, cx, r.top + 8f, 5f)
+            terminal(canvas, cx, r.bottom - 8f, 5f)
+            if (i > 0) canvas.drawLine(r.left + i * cell, r.top + 4f, r.left + i * cell, r.bottom - 4f, stroke(0xFFBBC3C9.toInt(), 1f))
+        }
+        canvas.drawRect(r.left + 3f, r.top + 18f, r.right - 3f, r.top + 27f, fill(RED))
+        label(canvas, if (e.kind?.name?.startsWith("RCBO") == true) "RCBO" else "RCCB", r.centerX(), r.top + 25f, 7f, Color.WHITE)
+        label(canvas, e.ratedCurrent.toString() + "A  " + e.rcdType.name, r.centerX(), r.top + 37f, 8f)
+        if (e.kind?.name?.startsWith("AFDD") == true) {
+            val ax = r.centerX()
+            canvas.drawCircle(ax, r.centerY() + 5f, 10f, stroke(0xFFB56B24.toInt(), 1.5f))
+            canvas.drawLine(ax - 7f, r.centerY() - 2f, ax + 7f, r.centerY() + 12f, stroke(0xFFB56B24.toInt(), 1.5f))
+            label(canvas, "ARC", ax, r.bottom - 16f, 6f, 0xFF8A561F.toInt())
+        }
+        val bx = r.left + 17f
+        canvas.drawCircle(bx, r.centerY() + 7f, 8f, fill(0xFF1769AA.toInt()))
+        canvas.drawCircle(bx, r.centerY() + 7f, 8f, stroke(0xFF0D4779.toInt(), 1f))
+        label(canvas, "T", bx, r.centerY() + 10f, 9f, Color.WHITE)
+        label(canvas, "TEST", bx + 20f, r.centerY() + 10f, 6f, 0xFF53616B.toInt())
+        val cx = r.right - 17f
+        canvas.drawRoundRect(RectF(cx - 7f, r.centerY() - 2f, cx + 7f, r.centerY() + 20f), 3f, 3f, fill(0xFF25313A.toInt()))
+        canvas.drawRoundRect(RectF(cx - 5f, r.centerY() - 1f, cx + 5f, r.centerY() + 6f), 2f, 2f, fill(0xFF89949C.toInt()))
+        label(canvas, e.sensitivityMa.toString() + "mA", r.centerX(), r.bottom - 16f, 7f, 0xFF4A5660.toInt())
+    }
+
+    private fun drawSurge(canvas: Canvas, e: BoardElement, r: RectF) {
+        val poles = e.poles.coerceIn(1, 4)
+        val cell = r.width() / poles
+        body(canvas, r, 3f)
+        for (i in 0 until poles) {
+            val left = r.left + i * cell
+            val cx = left + cell / 2f
+            if (i > 0) canvas.drawLine(left, r.top + 3f, left, r.bottom - 3f, stroke(0xFFB6C0C7.toInt(), 1f))
+            terminal(canvas, cx, r.top + 8f, 4.7f)
+            terminal(canvas, cx, r.bottom - 8f, 4.7f)
+            val capColor = when (i) { 0 -> 0xFFB9A36A.toInt(); 1 -> 0xFF66717A.toInt(); 2 -> 0xFF4D657D.toInt(); else -> 0xFF4A8BA6.toInt() }
+            val cap = RectF(left + 4f, r.top + 19f, left + cell - 4f, r.bottom - 17f)
+            canvas.drawRoundRect(cap, 3f, 3f, fill(capColor))
+            canvas.drawRoundRect(cap, 3f, 3f, stroke(0xFF39444D.toInt(), 1f))
+            canvas.drawRoundRect(RectF(cap.left + 3f, cap.top + 5f, cap.right - 3f, cap.top + 15f), 2f, 2f, fill(0xFF242B30.toInt()))
+            canvas.drawRoundRect(RectF(cap.left + 4f, cap.top + 6f, cap.right - 4f, cap.top + 13f), 1f, 1f, fill(if (i == 0) 0xFF25864A.toInt() else 0xFFCCB64B.toInt()))
+            label(canvas, if (i == poles - 1 && poles > 1) "N" else "L" + (i + 1), cx, r.bottom - 19f, 6f, Color.WHITE)
+        }
+        label(canvas, "DPS", r.centerX(), r.top + 15f, 7f, INK)
+        label(canvas, "Up " + e.upVoltage + "V", r.centerX(), r.bottom - 2f, 6f, INK, false)
+    }
+
+    private fun drawContactor(canvas: Canvas, e: BoardElement, r: RectF) {
+        body(canvas, r, 3f)
+        val poles = e.poles.coerceIn(1, 4)
+        val cell = r.width() / poles
+        label(canvas, "CONTACTOR", r.centerX(), r.top + 11f, 7f)
+        for (i in 0 until poles) {
+            val cx = r.left + (i + .5f) * cell
+            terminal(canvas, cx, r.top + 8f, 4.6f)
+            terminal(canvas, cx, r.bottom - 8f, 4.6f)
+            label(canvas, "L" + (i + 1), cx, r.top + 19f, 5.5f, 0xFF59656E.toInt(), false)
+            label(canvas, "T" + (i + 1), cx, r.bottom - 17f, 5.5f, 0xFF59656E.toInt(), false)
+            val path = Path().apply {
+                moveTo(cx - 7f, r.top + 27f); lineTo(cx - 7f, r.centerY() - 4f)
+                lineTo(cx + 7f, r.centerY() + 4f); lineTo(cx + 7f, r.bottom - 27f)
+            }
+            canvas.drawPath(path, stroke(0xFF37434C.toInt(), 1.2f))
+            canvas.drawCircle(cx - 7f, r.top + 27f, 2f, fill(0xFF37434C.toInt()))
+            canvas.drawCircle(cx + 7f, r.bottom - 27f, 2f, fill(0xFF37434C.toInt()))
+        }
+        canvas.drawRoundRect(RectF(r.centerX() - 13f, r.centerY() - 11f, r.centerX() + 13f, r.centerY() + 11f), 3f, 3f, fill(0xFFE2E6E9.toInt()))
+        canvas.drawRoundRect(RectF(r.centerX() - 13f, r.centerY() - 11f, r.centerX() + 13f, r.centerY() + 11f), 3f, 3f, stroke(0xFF6C7780.toInt()))
+        label(canvas, "A1", r.left + 9f, r.top + 17f, 5.5f)
+        label(canvas, "A2", r.right - 9f, r.bottom - 17f, 5.5f)
+    }
+
+    private fun drawMeter(canvas: Canvas, e: BoardElement, r: RectF) {
+        body(canvas, r, 4f)
+        val poles = e.poles.coerceIn(1, 4)
+        for (i in 0 until poles) {
+            val cx = r.left + (i + .5f) * (r.width() / poles)
+            terminal(canvas, cx, r.top + 7f, 4.2f)
+            terminal(canvas, cx, r.bottom - 7f, 4.2f)
+        }
+        val screen = RectF(r.left + 7f, r.top + 19f, r.right - 7f, r.top + 48f)
+        canvas.drawRoundRect(screen, 3f, 3f, fill(0xFF243C3A.toInt()))
+        canvas.drawRoundRect(RectF(screen.left + 2f, screen.top + 2f, screen.right - 2f, screen.bottom - 2f), 2f, 2f, fill(0xFFB9D0B6.toInt()))
+        val display = when { e.kind?.name?.contains("VOLT") == true -> "230.0 V"; e.kind?.name?.contains("AMM") == true -> "016.0 A"; e.kind?.name == "PHASE_RELAY" -> "L1 L2 L3"; e.kind?.name?.contains("GUARDMOTOR") == true -> "MOTOR"; e.kind?.name == "TIMER" -> "00:30"; else -> "888.88" }
+        label(canvas, display, screen.centerX(), screen.centerY() + 4f, if (r.width() < 130f) 8f else 11f, 0xFF1E352C.toInt())
+        label(canvas, if (e.kind?.name?.contains("VOLT") == true) "VOLT" else if (e.kind?.name?.contains("AMM") == true) "AMP" else "kWh",
+            r.centerX(), r.top + 15f, 7f)
+        for (i in 0..1) canvas.drawCircle(r.centerX() - 7f + i * 14f, r.bottom - 20f, 3f, fill(0xFF65717A.toInt()))
+        label(canvas, if (e.voltageSystem.name == "TRIPHASE") "3~" else "1~", r.centerX(), r.bottom - 9f, 6f)
+    }
+
+    private fun drawIndicator(canvas: Canvas, e: BoardElement, r: RectF) {
+        body(canvas, r, 4f)
+        val colors = when (e.kind) {
+            DeviceKind.INDICATOR_BLUE -> listOf(0xFF1688D4.toInt())
+            DeviceKind.INDICATOR_RED -> listOf(0xFFD93442.toInt())
+            DeviceKind.INDICATOR_GREEN -> listOf(0xFF2C9A57.toInt())
+            DeviceKind.INDICATOR_WHITE -> listOf(0xFFF7F7F0.toInt())
+            DeviceKind.INDICATOR_YELLOW -> listOf(0xFFFFC928.toInt())
+            DeviceKind.INDICATOR_2_RG -> listOf(0xFF2C9A57.toInt(), 0xFFD93442.toInt())
+            DeviceKind.INDICATOR_3PH, DeviceKind.INDICATOR_3 -> listOf(0xFFD93442.toInt(), 0xFFFFC928.toInt(), 0xFF2C9A57.toInt())
+            else -> listOf(0xFFD93442.toInt(), 0xFF2C9A57.toInt(), 0xFF1688D4.toInt())
+        }
+        val kindCount = when { e.kind?.name?.startsWith("INDICATOR_3") == true -> 3; e.kind?.name?.startsWith("INDICATOR_2") == true -> 2; else -> e.indicatorCount }
+        val count = kindCount.coerceIn(1, 3).coerceAtMost(colors.size)
+        val spacing = r.width() / (count + 1)
+        for (i in 0 until count) {
+            val cx = r.left + spacing * (i + 1)
+            val cy = r.centerY() + 2f
+            canvas.drawCircle(cx, cy + 1f, 12f, fill(0xFF3B454D.toInt()))
+            canvas.drawCircle(cx, cy, 10f, fill(colors[i]))
+            canvas.drawCircle(cx - 2f, cy - 3f, 3f, fill(0x88FFFFFF.toInt()))
+            canvas.drawCircle(cx, cy, 10f, stroke(0xFF4E5961.toInt(), 1f))
+        }
+        label(canvas, e.label.ifBlank { "INDICADOR" }, r.centerX(), r.bottom - 3f, 5.5f, 0xFF5A6670.toInt())
+    }
+
+    private fun drawBusbar(canvas: Canvas, e: BoardElement, r: RectF) {
+        val name = e.kind?.name.orEmpty()
+        when {
+            name.contains("COMB") -> {
+                canvas.drawRoundRect(RectF(r.left + 2f, r.centerY() - 5f, r.right - 2f, r.centerY() + 5f), 2f, 2f, fill(0xFFC18A2C.toInt()))
+                val teeth = max(2, e.modules * 2)
+                val step = r.width() / teeth
+                for (i in 0 until teeth) {
+                    val x = r.left + step * (i + .5f)
+                    canvas.drawRoundRect(RectF(x - 2f, r.centerY() - 15f, x + 2f, r.centerY() - 2f), 1f, 1f, fill(0xFFD5A33D.toInt()))
+                }
+                label(canvas, "L1  N  L2  N", r.centerX(), r.bottom - 2f, 6f, INK, false)
+            }
+            name.contains("CLAMP") -> {
+                canvas.drawRoundRect(r, 4f, 4f, fill(0xFF286B9A.toInt()))
+                val count = max(4, e.contactCount.coerceIn(2, 26))
+                val step = r.width() / count
+                for (i in 0 until count) {
+                    val cx = r.left + step * (i + .5f)
+                    canvas.drawRoundRect(RectF(cx - 3f, r.top + 8f, cx + 3f, r.bottom - 8f), 2f, 2f, fill(0xFFDAE0E4.toInt()))
+                    screw(canvas, cx, r.centerY(), 2.5f)
+                }
+            }
+            else -> {
+                canvas.drawRoundRect(r, 3f, 3f, fill(0xFFB7C0C6.toInt()))
+                val count = max(2, e.contactCount.coerceIn(2, 26))
+                val step = r.width() / count
+                for (i in 0 until count) {
+                    val cx = r.left + step * (i + .5f)
+                    canvas.drawCircle(cx, r.centerY(), 4f, fill(0xFF3A454D.toInt()))
+                    screw(canvas, cx, r.centerY(), 3f)
+                }
+            }
+        }
+    }
+
+    private fun drawDistributionBlock(canvas: Canvas, e: BoardElement, r: RectF) {
+        canvas.drawRoundRect(r, 5f, 5f, fill(0xFF344B5B.toInt()))
+        canvas.drawRoundRect(r, 5f, 5f, stroke(0xFF1E303D.toInt(), 1.8f))
+        val count = e.contactCount.coerceIn(2, 12)
+        val step = r.width() / count
+        for (i in 0 until count) {
+            val cx = r.left + step * (i + .5f)
+            terminal(canvas, cx, r.top + 8f, 3.5f)
+            terminal(canvas, cx, r.bottom - 8f, 3.5f)
+        }
+        label(canvas, "DISTRIBUIÇÃO", r.centerX(), r.centerY() + 3f, 7f, Color.WHITE)
+    }
+
+    private fun drawMarking(canvas: Canvas, e: BoardElement, r: RectF) {
+        canvas.drawRoundRect(r, 3f, 3f, fill(0xFFFFF3C4.toInt()))
+        canvas.drawRoundRect(r, 3f, 3f, stroke(0xFFD39A28.toInt(), 1.2f))
+        canvas.drawRect(r.left + 3f, r.top + 3f, r.left + 7f, r.bottom - 3f, fill(0xFFD39A28.toInt()))
+        label(canvas, e.label.ifBlank { "CIRCUITO" }, r.centerX() + 2f, r.centerY() + 4f, 9f, 0xFF3C3423.toInt())
+    }
+
+    private fun drawTextLabel(canvas: Canvas, e: BoardElement, r: RectF, textColor: Int) {
+        val background = runCatching { Color.parseColor(e.color) }.getOrDefault(0xFFF7F9FC.toInt())
+        canvas.drawRoundRect(r, 3f, 3f, fill(background))
+        when (e.labelStyle.name) {
+            "GRID" -> { var x = r.left + 8f; while (x < r.right) { canvas.drawLine(x, r.top, x, r.bottom, stroke(0x55708090, .6f)); x += 12f } }
+            "STRIPES" -> { var y = r.top + 7f; while (y < r.bottom) { canvas.drawLine(r.left + 3f, y, r.right - 3f, y, stroke(0x55708090, .8f)); y += 8f } }
+            else -> Unit
+        }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (background == Color.WHITE || background == 0xFFF7F9FC.toInt()) textColor else INK
+            textSize = e.textSize.coerceIn(7f, 28f); textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        canvas.drawText(e.label.take(36), r.centerX(), r.centerY() + p.textSize / 3f, p)
+    }
+
+    private fun drawCustom(canvas: Canvas, e: BoardElement, r: RectF) {
+        body(canvas, r, 4f)
+        val inset = RectF(r.left + 5f, r.top + 17f, r.right - 5f, r.bottom - 17f)
+        canvas.drawRoundRect(inset, 3f, 3f, fill(0xFFE6E9EC.toInt()))
+        canvas.drawRoundRect(inset, 3f, 3f, stroke(0xFF87929B.toInt(), 1f))
+        canvas.drawLine(inset.left + 5f, inset.centerY(), inset.right - 5f, inset.centerY(), stroke(0xFF6A7780.toInt(), 1.5f))
+        label(canvas, e.label.ifBlank { "CUSTOM" }, r.centerX(), r.top + 12f, 7f)
+        val count = e.contactCount.coerceIn(1, 8)
+        for (i in 0 until count) {
+            val cx = r.left + (i + .5f) * (r.width() / count)
+            terminal(canvas, cx, r.top + 7f, 3.8f); terminal(canvas, cx, r.bottom - 7f, 3.8f)
+        }
+    }
+
+    private fun drawAccessory(canvas: Canvas, e: BoardElement, r: RectF, textColor: Int) {
+        body(canvas, r, 4f)
+        label(canvas, e.label.ifBlank { e.kind?.title ?: e.category.title }, r.centerX(), r.centerY() + 3f, 8f, textColor)
+        val poles = e.poles.coerceIn(1, 4)
+        for (i in 0 until poles) {
+            val cx = r.left + (i + .5f) * (r.width() / poles)
+            terminal(canvas, cx, r.top + 8f, 4f); terminal(canvas, cx, r.bottom - 8f, 4f)
+        }
+    }
+}

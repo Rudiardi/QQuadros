@@ -33,7 +33,7 @@ class BoardCanvasView(context: Context) : View(context) {
     var pendingElementType: ElementType? = null
         set(value) { field = value; invalidate() }
     var wireMode = false
-        set(value) { field = value; wireStart = null; selectedIds.clear(); invalidate() }
+        set(value) { field = value; wireStart = null; wireStartContactIndex = 0; selectedIds.clear(); invalidate() }
     var showGrid = true
         set(value) { field = value; invalidate() }
     var snapToGrid = true
@@ -53,6 +53,7 @@ class BoardCanvasView(context: Context) : View(context) {
 
     val selectedIds = mutableSetOf<String>()
     private var moving: BoardElement? = null
+    private var movingGroup: List<BoardElement> = emptyList()
     private var dragStarted = false
     private var lastX = 0f
     private var lastY = 0f
@@ -61,6 +62,7 @@ class BoardCanvasView(context: Context) : View(context) {
     private var offsetY = 0f
     private var pinch = false
     private var wireStart: String? = null
+    private var wireStartContactIndex: Int = 0
     private var wirePreviewEndX = 0f
     private var wirePreviewEndY = 0f
     private var marqueeStart: Pair<Float, Float>? = null
@@ -98,18 +100,22 @@ class BoardCanvasView(context: Context) : View(context) {
 
     fun deleteSelected() {
         if (selectedIds.isEmpty()) return
+        val deletableIds = elements.filter { it.id in selectedIds && !it.locked }.map { it.id }.toSet()
+        if (deletableIds.isEmpty()) return
         pushHistory()
-        elements.removeAll { it.id in selectedIds }
-        wires.removeAll { w -> w.fromId in selectedIds || w.toId in selectedIds }
-        selectedIds.clear()
-        onSelectionChanged?.invoke(emptyList())
+        elements.removeAll { it.id in deletableIds }
+        wires.removeAll { w -> w.fromId in deletableIds || w.toId in deletableIds }
+        selectedIds.removeAll(deletableIds)
+        onSelectionChanged?.invoke(selectedElements())
         changed()
     }
 
     fun duplicateSelected() {
         if (selectedIds.isEmpty()) return
+        val originals = elements.filter { it.id in selectedIds && !it.locked }
+        if (originals.isEmpty()) return
         pushHistory()
-        val copies = elements.filter { it.id in selectedIds }.map {
+        val copies = originals.map {
             it.copy(id = java.util.UUID.randomUUID().toString(), x = it.x + MODULE_PX, y = it.y + MODULE_PX)
         }
         elements.addAll(copies)
@@ -119,9 +125,10 @@ class BoardCanvasView(context: Context) : View(context) {
     }
 
     fun rotateSelected(angle: Float = 90f) {
-        if (selectedIds.isEmpty()) return
+        val movable = elements.filter { it.id in selectedIds && !it.locked }
+        if (movable.isEmpty()) return
         pushHistory()
-        elements.filter { it.id in selectedIds }.forEach { it.rotation = (it.rotation + angle) % 360f }
+        movable.forEach { it.rotation = (it.rotation + angle) % 360f }
         changed()
     }
 
@@ -167,7 +174,15 @@ class BoardCanvasView(context: Context) : View(context) {
 
     private fun wx(x: Float) = (x - offsetX) / scale
     private fun wy(y: Float) = (y - offsetY) / scale
-    private fun bounds(e: BoardElement) = RectF(e.x, e.y, e.x + max(1, e.modules) * MODULE_PX, e.y + HEIGHT_PX)
+    private fun rawBounds(e: BoardElement) = RectF(e.x, e.y, e.x + max(1, e.modules) * MODULE_PX, e.y + HEIGHT_PX)
+
+    private fun bounds(e: BoardElement): RectF {
+        val base = rawBounds(e)
+        val radians = Math.toRadians((e.rotation % 180f).toDouble())
+        val w = base.width() * kotlin.math.abs(kotlin.math.cos(radians)) + base.height() * kotlin.math.abs(kotlin.math.sin(radians))
+        val h = base.width() * kotlin.math.abs(kotlin.math.sin(radians)) + base.height() * kotlin.math.abs(kotlin.math.cos(radians))
+        return RectF(base.centerX() - w / 2f, base.centerY() - h / 2f, base.centerX() + w / 2f, base.centerY() + h / 2f)
+    }
 
     private fun bgColor(): Int = when (theme) {
         CanvasTheme.LIGHT -> Color.WHITE
@@ -206,10 +221,12 @@ class BoardCanvasView(context: Context) : View(context) {
         wires.forEach { w ->
             val a = byId[w.fromId]; val b = byId[w.toId]
             if (a != null && b != null) {
-                val startX = a.x + a.modules * MODULE_PX / 2
-                val startY = a.y + HEIGHT_PX
-                val endX = b.x + b.modules * MODULE_PX / 2
-                val endY = b.y + HEIGHT_PX
+                val start = terminalPoint(a, w.fromContactIndex)
+                val end = terminalPoint(b, w.toContactIndex)
+                val startX = start.first
+                val startY = start.second
+                val endX = end.first
+                val endY = end.second
                 wirePaint.color = runCatching { Color.parseColor(w.color) }.getOrDefault(0xFF2875C7.toInt())
                 c.drawPath(wirePath(startX, startY, endX, endY, w.bendX, w.bendY, w.bendStyle), wirePaint)
             }
@@ -219,9 +236,8 @@ class BoardCanvasView(context: Context) : View(context) {
         if (wireMode && wireStart != null) {
             val start = byId[wireStart]
             if (start != null) {
-                val sx0 = start.x + start.modules * MODULE_PX / 2
-                val sy0 = start.y + HEIGHT_PX
-                c.drawPath(wirePath(sx0, sy0, wirePreviewEndX, wirePreviewEndY, null, null, WireBendStyle.ORTHOGONAL), previewWirePaint)
+                val origin = terminalPoint(start, wireStartContactIndex)
+                c.drawPath(wirePath(origin.first, origin.second, wirePreviewEndX, wirePreviewEndY, null, null, WireBendStyle.ORTHOGONAL), previewWirePaint)
             }
         }
         marqueeStart?.let { start ->
@@ -236,188 +252,86 @@ class BoardCanvasView(context: Context) : View(context) {
     }
 
     private fun drawElement(c: Canvas, e: BoardElement) {
-        val r = bounds(e)
-        when (e.type) {
-            ElementType.RAIL -> drawDinRail(c, r)
-            ElementType.TEXT_LABEL -> {
-                bodyPaint.color = runCatching { Color.parseColor(e.color) }.getOrDefault(0xFFF7F9FC.toInt())
-                c.drawRoundRect(r, 6f, 6f, bodyPaint)
-                textPaint.color = textColor(); textPaint.textSize = e.textSize
-                c.drawText(e.label.take(40), r.centerX(), r.centerY() + e.textSize / 3, textPaint)
-            }
-            ElementType.MARKING -> {
-                bodyPaint.color = runCatching { Color.parseColor(e.color) }.getOrDefault(0xFFFFF9C4.toInt())
-                c.drawRoundRect(r, 4f, 4f, bodyPaint)
-                edgePaint.color = 0xFFF9A825.toInt(); c.drawRoundRect(r, 4f, 4f, edgePaint)
-                textPaint.color = textColor(); textPaint.textSize = 13f
-                c.drawText(e.label.take(20), r.centerX(), r.centerY() + 4f, textPaint)
-            }
-            else -> when (e.category) {
-                DeviceCategory.BREAKERS -> drawBreaker(c, e, r)
-                DeviceCategory.RESIDUAL -> drawResidual(c, e, r)
-                DeviceCategory.SURGE -> drawSpd(c, e, r)
-                DeviceCategory.BUSBARS -> drawBusbar(c, e, r)
-                DeviceCategory.RAILS -> drawDinRail(c, r)
-                else -> drawGeneric(c, e, r)
-            }
-        }
+        val r = rawBounds(e)
+        c.save()
+        c.rotate(e.rotation, r.centerX(), r.centerY())
+        DeviceVectorRenderer.draw(c, e, r, theme, textColor())
         if (e.id in selectedIds) {
             selectedPaint.color = 0xFF1682D4.toInt()
             val rr = RectF(r).apply { inset(-5f, -5f) }
-            c.drawRoundRect(rr, 11f, 11f, selectedPaint)
+            c.drawRoundRect(rr, 7f, 7f, selectedPaint)
         }
         if (e.locked) {
             contactPaint.color = 0xFFD32F2F.toInt()
             c.drawCircle(r.right - 10f, r.top + 10f, 6f, contactPaint)
         }
-    }
-
-    private fun drawDinRail(c: Canvas, r: RectF) {
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFADB5BD.toInt() }
-        val hole = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFF212529.toInt() }
-        val body = RectF(r.left, r.centerY() - 11f, r.right, r.centerY() + 11f)
-        c.drawRoundRect(body, 2f, 2f, fill)
-        c.drawRect(r.left, r.centerY() - 15f, r.right, r.centerY() - 11f, fill)
-        c.drawRect(r.left, r.centerY() + 11f, r.right, r.centerY() + 15f, fill)
-        var hx = r.left + 6f
-        while (hx + 28f < r.right) {
-            c.drawRoundRect(RectF(hx, r.centerY() - 5f, hx + 28f, r.centerY() + 5f), 5f, 5f, hole)
-            hx += MODULE_PX
-        }
-    }
-
-    private fun drawBreaker(c: Canvas, e: BoardElement, r: RectF) {
-        val poles = e.poles.coerceIn(1, 4)
-        val modW = r.width() / poles
-        bodyPaint.color = 0xFFF4F6F8.toInt()
-        c.drawRoundRect(r, 5f, 5f, bodyPaint)
-        edgePaint.color = 0xFF343A40.toInt(); edgePaint.strokeWidth = 2f
-        c.drawRoundRect(r, 5f, 5f, edgePaint)
-        for (i in 0 until poles) {
-            val left = r.left + i * modW
-            val midX = left + modW / 2
-            if (i > 0) {
-                edgePaint.strokeWidth = 1.2f; edgePaint.color = 0xFFCED4DA.toInt()
-                c.drawLine(left, r.top + 8f, left, r.bottom - 8f, edgePaint)
-            }
-            drawScrewX(c, midX, r.top + 14f, 7f)
-            contactPaint.color = 0xFFDC3545.toInt()
-            c.drawRect(left + 6f, r.top + 28f, left + modW - 6f, r.top + 36f, contactPaint)
-            val lever = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFF343A40.toInt() }
-            val leverTop = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFF495057.toInt() }
-            c.drawRoundRect(RectF(midX - modW * 0.22f, r.centerY() - 2f, midX + modW * 0.22f, r.centerY() + 22f), 5f, 5f, lever)
-            c.drawRoundRect(RectF(midX - modW * 0.18f, r.centerY() - 10f, midX + modW * 0.18f, r.centerY() + 2f), 4f, 4f, leverTop)
-            contactPaint.color = 0xFF28A745.toInt()
-            c.drawRoundRect(RectF(midX - 7f, r.centerY() + 30f, midX + 7f, r.centerY() + 40f), 2f, 2f, contactPaint)
-            drawScrewX(c, midX, r.bottom - 14f, 7f)
-        }
-    }
-
-    private fun drawResidual(c: Canvas, e: BoardElement, r: RectF) {
-        val poles = e.poles.coerceIn(1, 4)
-        bodyPaint.color = 0xFFF4F6F8.toInt()
-        c.drawRoundRect(r, 5f, 5f, bodyPaint)
-        edgePaint.color = 0xFF343A40.toInt(); edgePaint.strokeWidth = 2f
-        c.drawRoundRect(r, 5f, 5f, edgePaint)
-        for (i in 0 until poles) {
-            val mid = r.left + (i + 0.5f) * (r.width() / poles)
-            if (poles == 1) drawScrewX(c, mid, r.top + 14f, 7f)
-            else { drawScrewX(c, mid - 10f, r.top + 14f, 6.5f); drawScrewX(c, mid + 10f, r.top + 14f, 6.5f) }
-        }
-        contactPaint.color = 0xFFDC3545.toInt()
-        c.drawRect(r.left + 6f, r.top + 28f, r.right - 6f, r.top + 36f, contactPaint)
-        edgePaint.color = 0xFF6C757D.toInt(); edgePaint.strokeWidth = 1.6f
-        c.drawCircle(r.left + 18f, r.top + 52f, 9f, edgePaint)
-        textPaint.color = 0xFF495057.toInt(); textPaint.textSize = 10f
-        c.drawText("T", r.left + 18f, r.top + 56f, textPaint)
-        textPaint.textSize = 9f; c.drawText("TEST", r.left + 42f, r.top + 56f, textPaint)
-        contactPaint.color = 0xFF28A745.toInt()
-        c.drawRoundRect(RectF(r.right - 28f, r.top + 46f, r.right - 12f, r.top + 56f), 2f, 2f, contactPaint)
-        val blue = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFF0D6EFD.toInt() }
-        val blueTop = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFF3D8BFD.toInt() }
-        val cx = r.centerX()
-        c.drawRoundRect(RectF(cx - 20f, r.centerY() + 2f, cx + 20f, r.centerY() + 28f), 6f, 6f, blue)
-        c.drawRoundRect(RectF(cx - 16f, r.centerY() - 8f, cx + 16f, r.centerY() + 6f), 5f, 5f, blueTop)
-        for (i in 0 until poles) {
-            val mid = r.left + (i + 0.5f) * (r.width() / poles)
-            if (poles == 1) drawScrewX(c, mid, r.bottom - 14f, 7f)
-            else { drawScrewX(c, mid - 10f, r.bottom - 14f, 6.5f); drawScrewX(c, mid + 10f, r.bottom - 14f, 6.5f) }
-        }
-    }
-
-    private fun drawSpd(c: Canvas, e: BoardElement, r: RectF) {
-        bodyPaint.color = 0xFFFFF8E1.toInt()
-        c.drawRoundRect(r, 6f, 6f, bodyPaint)
-        edgePaint.color = 0xFFF9A825.toInt(); edgePaint.strokeWidth = 2.2f
-        c.drawRoundRect(r, 6f, 6f, edgePaint)
-        contactPaint.color = 0xFFFF6F00.toInt()
-        c.drawRect(r.left + 4f, r.top + 4f, r.right - 4f, r.top + 14f, contactPaint)
-        textPaint.color = 0xFF1A2330.toInt(); textPaint.textSize = 12f
-        c.drawText(e.label.ifBlank { "DPS" }, r.centerX(), r.centerY() + 4f, textPaint)
-    }
-
-    private fun drawBusbar(c: Canvas, e: BoardElement, r: RectF) {
-        if (e.kind?.name?.contains("COMB") == true) {
-            bodyPaint.color = 0xFFD4A017.toInt()
-            c.drawRoundRect(r, 3f, 3f, bodyPaint)
-            val poles = e.poles.coerceIn(1, 4)
-            val step = r.width() / poles
-            for (i in 0 until poles) {
-                val tx = r.left + step * i + step * 0.35f
-                c.drawRect(tx, r.top - 6f, tx + step * 0.3f, r.top + 2f, bodyPaint)
-            }
-        } else {
-            bodyPaint.color = 0xFF37474F.toInt()
-            c.drawRoundRect(r, 4f, 4f, bodyPaint)
-            textPaint.color = Color.WHITE; textPaint.textSize = 11f
-            c.drawText(e.label.ifBlank { e.kind?.title ?: "Barramento" }.take(14), r.centerX(), r.centerY() + 4f, textPaint)
-        }
-    }
-
-    private fun drawGeneric(c: Canvas, e: BoardElement, r: RectF) {
-        bodyPaint.color = runCatching { Color.parseColor(e.color) }.getOrDefault(0xFFF7F9FC.toInt())
-        c.drawRoundRect(r, 9f, 9f, bodyPaint)
-        edgePaint.color = 0xFF34465C.toInt(); c.drawRoundRect(r, 9f, 9f, edgePaint)
-        textPaint.color = textColor(); textPaint.textSize = 14f
-        c.drawText(e.label.ifBlank { e.kind?.title ?: e.category.title }.take(20), r.centerX(), r.centerY() + 4f, textPaint)
-    }
-
-    private fun drawScrewX(c: Canvas, cx: Float, cy: Float, radius: Float) {
-        contactPaint.color = 0xFFADB5BD.toInt()
-        c.drawCircle(cx, cy, radius, contactPaint)
-        edgePaint.color = 0xFF6C757D.toInt(); edgePaint.strokeWidth = 1.4f
-        c.drawCircle(cx, cy, radius, edgePaint)
-        edgePaint.strokeWidth = 1.8f; edgePaint.color = 0xFF495057.toInt()
-        val d = radius * 0.5f
-        c.drawLine(cx - d, cy - d, cx + d, cy + d, edgePaint)
-        c.drawLine(cx + d, cy - d, cx - d, cy + d, edgePaint)
+        c.restore()
     }
 
     private fun drawContacts(c: Canvas, e: BoardElement) {
-        val r = bounds(e)
+        val r = rawBounds(e)
         val count = e.poles.coerceIn(1, 8)
+        c.save()
+        c.rotate(e.rotation, r.centerX(), r.centerY())
         for (i in 0 until count) {
-            val cx = r.left + 14f + i * 18f
+            val cx = r.left + (i + .5f) * (r.width() / count)
             contactPaint.color = if (e.id in selectedIds) 0xFF1682D4.toInt() else 0xFFFF8A00.toInt()
-            c.drawCircle(cx, r.top + 13f, 6f, contactPaint)
-            c.drawCircle(cx, r.top + 13f, 6f, contactStrokePaint)
+            c.drawCircle(cx, r.top + 8f, 6f, contactPaint)
+            c.drawCircle(cx, r.top + 8f, 6f, contactStrokePaint)
             c.drawCircle(cx, r.bottom - 8f, 6f, contactPaint)
             c.drawCircle(cx, r.bottom - 8f, 6f, contactStrokePaint)
         }
+        c.restore()
+    }
+
+    private fun terminalPoint(element: BoardElement, contactIndex: Int): Pair<Float, Float> {
+        val r = rawBounds(element)
+        val poles = element.poles.coerceIn(1, 8)
+        val pole = (contactIndex / 2).coerceIn(0, poles - 1)
+        val x = r.left + (pole + .5f) * (r.width() / poles)
+        val y = if (contactIndex % 2 == 0) r.top + 8f else r.bottom - 8f
+        val radians = Math.toRadians(element.rotation.toDouble())
+        val dx = x - r.centerX()
+        val dy = y - r.centerY()
+        return Pair(
+            r.centerX() + (dx * kotlin.math.cos(radians) - dy * kotlin.math.sin(radians)).toFloat(),
+            r.centerY() + (dx * kotlin.math.sin(radians) + dy * kotlin.math.cos(radians)).toFloat()
+        )
+    }
+
+    private fun contactIndexAt(element: BoardElement, x: Float, y: Float): Int {
+        val r = rawBounds(element)
+        val radians = Math.toRadians(-element.rotation.toDouble())
+        val dx = x - r.centerX()
+        val dy = y - r.centerY()
+        val localX = r.centerX() + (dx * kotlin.math.cos(radians) - dy * kotlin.math.sin(radians)).toFloat()
+        val localY = r.centerY() + (dx * kotlin.math.sin(radians) + dy * kotlin.math.cos(radians)).toFloat()
+        val poles = element.poles.coerceIn(1, 8)
+        val pole = (((localX - r.left) / r.width()) * poles).toInt().coerceIn(0, poles - 1)
+        val bottom = kotlin.math.abs(localY - r.bottom) < kotlin.math.abs(localY - r.top)
+        return pole * 2 + if (bottom) 1 else 0
     }
 
     private fun wirePath(sx0: Float, sy0: Float, ex0: Float, ey0: Float, bendX: Float?, bendY: Float?, style: WireBendStyle): Path {
         val mid = bendX ?: ((sx0 + ex0) / 2)
         return when (style) {
             WireBendStyle.DIRECT -> Path().apply { moveTo(sx0, sy0); lineTo(ex0, ey0) }
-            WireBendStyle.CURVED -> Path().apply { moveTo(sx0, sy0); cubicTo(mid, sy0, mid, ey0, ex0, ey0) }
-            WireBendStyle.ORTHOGONAL -> Path().apply { moveTo(sx0, sy0); lineTo(mid, sy0); lineTo(mid, ey0); lineTo(ex0, ey0) }
+            WireBendStyle.CURVED -> Path().apply { moveTo(sx0, sy0); cubicTo(bendX ?: mid, bendY ?: sy0, bendX ?: mid, bendY ?: ey0, ex0, ey0) }
+            WireBendStyle.ORTHOGONAL -> Path().apply {
+                moveTo(sx0, sy0)
+                if (bendX != null && bendY != null) {
+                    lineTo(bendX, sy0); lineTo(bendX, bendY); lineTo(ex0, bendY)
+                } else {
+                    lineTo(mid, sy0); lineTo(mid, ey0)
+                }
+                lineTo(ex0, ey0)
+            }
         }
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(e)
-        if (e.pointerCount > 1) { pinch = true; moving = null; panning = false; marqueeStart = null; marqueeEnd = null; return true }
+        if (e.pointerCount > 1) { pinch = true; moving = null; movingGroup = emptyList(); panning = false; marqueeStart = null; marqueeEnd = null; return true }
         val screenX = e.x; val screenY = e.y
         val x = wx(screenX); val y = wy(screenY)
         when (e.actionMasked) {
@@ -426,11 +340,19 @@ class BoardCanvasView(context: Context) : View(context) {
                 val hit = elements.lastOrNull { bounds(it).contains(x, y) }
                 if (wireMode) {
                     hit?.let {
-                        if (wireStart == null) wireStart = it.id
-                        else if (wireStart != it.id) {
+                        val contactIndex = contactIndexAt(it, x, y)
+                        if (wireStart == null) {
+                            wireStart = it.id
+                            wireStartContactIndex = contactIndex
+                        } else if (wireStart != it.id) {
                             pushHistory()
-                            wires.add(BoardWire(fromId = wireStart!!, toId = it.id, color = wireColor, section = wireSection))
-                            wireStart = null; changed()
+                            wires.add(BoardWire(
+                                fromId = wireStart!!, toId = it.id, color = wireColor, section = wireSection,
+                                fromContactIndex = wireStartContactIndex, toContactIndex = contactIndex
+                            ))
+                            wireStart = null
+                            wireStartContactIndex = 0
+                            changed()
                         }
                     }
                     wirePreviewEndX = x; wirePreviewEndY = y; return true
@@ -438,11 +360,13 @@ class BoardCanvasView(context: Context) : View(context) {
                 if (hit != null) {
                     if (multiSelect) { if (hit.id in selectedIds) selectedIds.remove(hit.id) else selectedIds.add(hit.id) }
                     else { selectedIds.clear(); selectedIds.add(hit.id) }
-                    moving = hit; dragStarted = false
+                    moving = hit
+                    movingGroup = elements.filter { it.id in selectedIds && !it.locked }
+                    dragStarted = false
                     onSelectionChanged?.invoke(selectedElements()); invalidate()
                 } else {
                     if (!multiSelect) { selectedIds.clear(); onSelectionChanged?.invoke(emptyList()) }
-                    moving = null; marqueeStart = x to y; marqueeEnd = x to y; invalidate()
+                    moving = null; movingGroup = emptyList(); marqueeStart = x to y; marqueeEnd = x to y; invalidate()
                 }
                 return true
             }
@@ -450,10 +374,13 @@ class BoardCanvasView(context: Context) : View(context) {
                 if (wireMode && wireStart != null) { wirePreviewEndX = x; wirePreviewEndY = y; invalidate(); return true }
                 if (!pinch && moving != null) {
                     val dx = x - lastX; val dy = y - lastY
-                    if (abs(dx) + abs(dy) > 1f) {
+                    if (movingGroup.isNotEmpty() && abs(dx) + abs(dy) > 1f) {
                         if (!dragStarted) { pushHistory(); dragStarted = true }
-                        moving!!.x = if (snapToGrid) ((moving!!.x + dx) / MODULE_PX).roundToInt() * MODULE_PX else moving!!.x + dx
-                        moving!!.y = if (snapToRail) snapToRail(moving!!.y + dy) else if (snapToGrid) ((moving!!.y + dy) / MODULE_PX).roundToInt() * MODULE_PX else moving!!.y + dy
+                        val primary = moving!!
+                        val moveX = if (snapToGrid) ((primary.x + dx) / MODULE_PX).roundToInt() * MODULE_PX - primary.x else dx
+                        val moveY = if (snapToRail) snapToRail(primary.y + dy) - primary.y
+                            else if (snapToGrid) ((primary.y + dy) / MODULE_PX).roundToInt() * MODULE_PX - primary.y else dy
+                        movingGroup.forEach { item -> item.x += moveX; item.y += moveY }
                         lastX = x; lastY = y; invalidate()
                     }
                 } else if (!pinch && moving == null && pendingKind == null && pendingElementType == null) {
@@ -505,10 +432,10 @@ class BoardCanvasView(context: Context) : View(context) {
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements()); changed()
                 } else if (moving != null && dragStarted) changed()
-                moving = null; dragStarted = false; pinch = false; panning = false; invalidate()
+                moving = null; movingGroup = emptyList(); dragStarted = false; pinch = false; panning = false; invalidate()
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> { moving = null; pinch = false; panning = false; marqueeStart = null; marqueeEnd = null; return true }
+            MotionEvent.ACTION_CANCEL -> { moving = null; movingGroup = emptyList(); pinch = false; panning = false; marqueeStart = null; marqueeEnd = null; return true }
         }
         return true
     }
