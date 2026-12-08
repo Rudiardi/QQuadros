@@ -22,35 +22,42 @@ object DeviceVectorRenderer {
     private const val INK = 0xFF202A33.toInt()
 
     fun previewBitmap(kind: DeviceKind): Bitmap {
-        val width = max(1, kind.modules) * 52
-        val bitmap = Bitmap.createBitmap(width, 112, Bitmap.Config.ARGB_8888)
+        val width = max(1, kind.modules) * 40
+        val bitmap = Bitmap.createBitmap(width, 184, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.scale(1f, 1.22f)
         draw(canvas, BoardElement(kind = kind, poles = kind.poles, ratedCurrent = kind.ratedCurrent),
-            RectF(0f, 0f, width.toFloat(), 82f), CanvasTheme.LIGHT, INK)
+            RectF(0f, 0f, width.toFloat(), 184f), CanvasTheme.LIGHT, INK)
         return bitmap
     }
 
     fun draw(canvas: Canvas, e: BoardElement, r: RectF, theme: CanvasTheme, textColor: Int) {
+        // Grade interna normalizada; a caixa externa usa 40x184 px por módulo DIN.
+        val logicalWidth = max(1, e.modules) * 52f
+        val logicalHeight = 82f
+        canvas.save()
+        canvas.translate(r.left, r.top)
+        canvas.scale(r.width() / logicalWidth, r.height() / logicalHeight)
+        val local = RectF(0f, 0f, logicalWidth, logicalHeight)
         when (e.type) {
-            ElementType.RAIL -> drawRail(canvas, r)
-            ElementType.MARKING -> drawMarking(canvas, e, r)
-            ElementType.TEXT_LABEL -> drawTextLabel(canvas, e, r, textColor)
-            ElementType.CUSTOM_DEVICE -> drawCustom(canvas, e, r)
-            ElementType.DISTRIBUTION_BLOCK -> drawDistributionBlock(canvas, e, r)
-            ElementType.BUSBAR -> drawBusbar(canvas, e, r)
+            ElementType.RAIL -> drawRail(canvas, local)
+            ElementType.MARKING -> drawMarking(canvas, e, local)
+            ElementType.TEXT_LABEL -> drawTextLabel(canvas, e, local, textColor)
+            ElementType.CUSTOM_DEVICE -> drawCustom(canvas, e, local)
+            ElementType.DISTRIBUTION_BLOCK -> drawDistributionBlock(canvas, e, local)
+            ElementType.BUSBAR -> drawBusbar(canvas, e, local)
             ElementType.DEVICE -> when (e.category) {
-                DeviceCategory.BREAKERS -> if (e.kind?.name?.startsWith("SWITCH_DISC") == true) drawSwitchDisconnector(canvas, e, r) else drawBreaker(canvas, e, r)
-                DeviceCategory.RESIDUAL -> drawResidual(canvas, e, r)
-                DeviceCategory.SURGE -> drawSurge(canvas, e, r)
-                DeviceCategory.CONTACTORS -> drawContactor(canvas, e, r)
-                DeviceCategory.METERS -> drawMeter(canvas, e, r)
+                DeviceCategory.BREAKERS -> if (e.kind?.name?.startsWith("SWITCH_DISC") == true) drawSwitchDisconnector(canvas, e, local) else drawBreaker(canvas, e, local)
+                DeviceCategory.RESIDUAL -> drawResidual(canvas, e, local)
+                DeviceCategory.SURGE -> drawSurge(canvas, e, local)
+                DeviceCategory.CONTACTORS -> drawContactor(canvas, e, local)
+                DeviceCategory.METERS -> drawMeter(canvas, e, local)
                 DeviceCategory.INDICATORS -> if (e.kind?.name == "VOLTMETER" || e.kind?.name == "AMMETER") drawMeter(canvas, e, r) else drawIndicator(canvas, e, r)
                 DeviceCategory.BUSBARS -> if (e.kind?.name == "DISTRIBUTION_BLOCK") drawDistributionBlock(canvas, e, r) else drawBusbar(canvas, e, r)
-                DeviceCategory.RAILS -> drawRail(canvas, r)
-                else -> drawAccessory(canvas, e, r, textColor)
+                DeviceCategory.RAILS -> drawRail(canvas, local)
+                else -> drawAccessory(canvas, e, local, textColor)
             }
         }
+        canvas.restore()
     }
 
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }
