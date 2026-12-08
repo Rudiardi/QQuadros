@@ -299,6 +299,25 @@ class BoardCanvasView(context: Context) : View(context) {
         )
     }
 
+    private fun contactIndexNear(element: BoardElement, x: Float, y: Float): Int? {
+        val contactCount = element.poles.coerceIn(1, 8) * 2
+        val hitRadius = 18f / scale.coerceAtLeast(0.25f)
+        val maxDistanceSquared = hitRadius * hitRadius
+        var nearestIndex: Int? = null
+        var nearestDistance = maxDistanceSquared
+        for (index in 0 until contactCount) {
+            val point = terminalPoint(element, index)
+            val dx = point.first - x
+            val dy = point.second - y
+            val distance = dx * dx + dy * dy
+            if (distance <= nearestDistance) {
+                nearestDistance = distance
+                nearestIndex = index
+            }
+        }
+        return nearestIndex
+    }
+
     private fun contactIndexAt(element: BoardElement, x: Float, y: Float): Int {
         val r = rawBounds(element)
         val radians = Math.toRadians(-element.rotation.toDouble())
@@ -339,15 +358,19 @@ class BoardCanvasView(context: Context) : View(context) {
                 lastX = x; lastY = y; lastScreenX = screenX; lastScreenY = screenY; pinch = false; panning = false
                 val hit = elements.lastOrNull { bounds(it).contains(x, y) }
                 if (wireMode) {
-                    hit?.let {
-                        val contactIndex = contactIndexAt(it, x, y)
+                    // No modo de fiação, só aceita toques próximos de um borne real.
+                    // Evita criar conexões acidentais ao tocar no corpo do dispositivo.
+                    val contact = elements.asReversed().firstNotNullOfOrNull { element ->
+                        contactIndexNear(element, x, y)?.let { index -> element to index }
+                    }
+                    contact?.let { (target, contactIndex) ->
                         if (wireStart == null) {
-                            wireStart = it.id
+                            wireStart = target.id
                             wireStartContactIndex = contactIndex
-                        } else if (wireStart != it.id) {
+                        } else if (wireStart != target.id) {
                             pushHistory()
                             wires.add(BoardWire(
-                                fromId = wireStart!!, toId = it.id, color = wireColor, section = wireSection,
+                                fromId = wireStart!!, toId = target.id, color = wireColor, section = wireSection,
                                 fromContactIndex = wireStartContactIndex, toContactIndex = contactIndex
                             ))
                             wireStart = null
