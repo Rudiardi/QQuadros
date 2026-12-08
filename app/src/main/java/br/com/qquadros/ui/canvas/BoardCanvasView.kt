@@ -23,6 +23,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 class BoardCanvasView(context: Context) : View(context) {
 
@@ -318,6 +319,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 )
                 routedWires[w.id] = route
                 wirePaint.color = runCatching { Color.parseColor(w.color) }.getOrDefault(0xFF2875C7.toInt())
+                wirePaint.strokeWidth = wireStrokeWidth(w.section)
                 drawWireRoute(c, route, wirePaint)
             }
         }
@@ -356,6 +358,7 @@ class BoardCanvasView(context: Context) : View(context) {
                     obstacles,
                     routedWires.values.map { it.points }
                 )
+                previewWirePaint.strokeWidth = wireStrokeWidth(wireSection)
                 drawWireRoute(c, preview, previewWirePaint)
             }
         }
@@ -484,6 +487,11 @@ class BoardCanvasView(context: Context) : View(context) {
         val pole = (((localX - r.left) / r.width()) * poles).toInt().coerceIn(0, poles - 1)
         val bottom = kotlin.math.abs(localY - r.bottom) < kotlin.math.abs(localY - r.top)
         return pole * 2 + if (bottom) 1 else 0
+    }
+
+    private fun wireStrokeWidth(section: String): Float {
+        val mm2 = section.replace(',', '.').toFloatOrNull()?.coerceIn(0.5f, 120f) ?: 2.5f
+        return (2.2f + sqrt(mm2) * 1.25f).coerceIn(3.0f, 16f)
     }
 
     private fun drawCableConnector(canvas: Canvas, x: Float, y: Float) {
