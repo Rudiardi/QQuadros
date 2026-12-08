@@ -61,8 +61,10 @@ internal object WireRouter {
             score(points, obstacles, existingRoutes)
         } ?: listOf(start, PointF(end.x, start.y), end)
 
-        val behind = best.indices.dropLast(1).filter { index ->
-            obstacles.any { segmentIntersectsRect(best[index], best[index + 1], it) }
+        val behind = (0 until best.lastIndex).filter { segmentIndex ->
+            obstacles.any {
+                segmentIntersectsRect(best[segmentIndex], best[segmentIndex + 1], it)
+            }
         }.toSet()
         return WireRoute(best, behind)
     }
