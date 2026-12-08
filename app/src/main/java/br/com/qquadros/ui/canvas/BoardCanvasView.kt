@@ -65,6 +65,9 @@ class BoardCanvasView(context: Context) : View(context) {
     private var wirePreviewEndY = 0f
     private var marqueeStart: Pair<Float, Float>? = null
     private var marqueeEnd: Pair<Float, Float>? = null
+    private var panning = false
+    private var lastScreenX = 0f
+    private var lastScreenY = 0f
 
     private val history = ArrayDeque<String>()
     private val redoStack = ArrayDeque<String>()
@@ -365,11 +368,26 @@ class BoardCanvasView(context: Context) : View(context) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(e)
-        if (e.pointerCount > 1) { pinch = true; moving = null; return true }
-        val x = wx(e.x); val y = wy(e.y)
+        if (e.pointerCount > 1) {
+            pinch = true
+            moving = null
+            panning = false
+            marqueeStart = null
+            marqueeEnd = null
+            return true
+        }
+        val screenX = e.x
+        val screenY = e.y
+        val x = wx(screenX)
+        val y = wy(screenY)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                lastX = x; lastY = y; pinch = false
+                lastX = x
+                lastY = y
+                lastScreenX = screenX
+                lastScreenY = screenY
+                pinch = false
+                panning = false
                 val hit = elements.lastOrNull { bounds(it).contains(x, y) }
                 if (wireMode) {
                     hit?.let {
@@ -377,25 +395,38 @@ class BoardCanvasView(context: Context) : View(context) {
                             wireStart = it.id
                         } else if (wireStart != it.id) {
                             pushHistory()
-                            wires.add(BoardWire(fromId = wireStart!!, toId = it.id, color = wireColor, section = wireSection))
+                            wires.add(
+                                BoardWire(
+                                    fromId = wireStart!!,
+                                    toId = it.id,
+                                    color = wireColor,
+                                    section = wireSection
+                                )
+                            )
                             wireStart = null
                             changed()
                         }
                     }
-                    wirePreviewEndX = x; wirePreviewEndY = y
+                    wirePreviewEndX = x
+                    wirePreviewEndY = y
                     return true
                 }
                 if (hit != null) {
                     if (multiSelect) {
                         if (hit.id in selectedIds) selectedIds.remove(hit.id) else selectedIds.add(hit.id)
                     } else {
-                        selectedIds.clear(); selectedIds.add(hit.id)
+                        selectedIds.clear()
+                        selectedIds.add(hit.id)
                     }
-                    moving = hit; dragStarted = false
+                    moving = hit
+                    dragStarted = false
                     onSelectionChanged?.invoke(selectedElements())
                     invalidate()
                 } else {
-                    if (!multiSelect) { selectedIds.clear(); onSelectionChanged?.invoke(emptyList()) }
+                    if (!multiSelect) {
+                        selectedIds.clear()
+                        onSelectionChanged?.invoke(emptyList())
+                    }
                     moving = null
                     marqueeStart = x to y
                     marqueeEnd = x to y
@@ -405,40 +436,85 @@ class BoardCanvasView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_MOVE -> {
                 if (wireMode && wireStart != null) {
-                    wirePreviewEndX = x; wirePreviewEndY = y; invalidate(); return true
+                    wirePreviewEndX = x
+                    wirePreviewEndY = y
+                    invalidate()
+                    return true
                 }
                 if (!pinch && moving != null) {
-                    val dx = x - lastX; val dy = y - lastY
-                    if (abs(dx) + abs(dy) > 1) {
-                        if (!dragStarted) { pushHistory(); dragStarted = true }
-                        moving!!.x = if (snapToGrid) ((moving!!.x + dx) / MODULE_PX).roundToInt() * MODULE_PX else moving!!.x + dx
-                        moving!!.y = if (snapToRail) snapToRail(moving!!.y + dy) else if (snapToGrid) ((moving!!.y + dy) / MODULE_PX).roundToInt() * MODULE_PX else moving!!.y + dy
-                        lastX = x; lastY = y
+                    val dx = x - lastX
+                    val dy = y - lastY
+                    if (abs(dx) + abs(dy) > 1f) {
+                        if (!dragStarted) {
+                            pushHistory()
+                            dragStarted = true
+                        }
+                        moving!!.x = if (snapToGrid) {
+                            ((moving!!.x + dx) / MODULE_PX).roundToInt() * MODULE_PX
+                        } else {
+                            moving!!.x + dx
+                        }
+                        moving!!.y = if (snapToRail) {
+                            snapToRail(moving!!.y + dy)
+                        } else if (snapToGrid) {
+                            ((moving!!.y + dy) / MODULE_PX).roundToInt() * MODULE_PX
+                        } else {
+                            moving!!.y + dy
+                        }
+                        lastX = x
+                        lastY = y
                         invalidate()
                     }
-                } else if (marqueeStart != null) {
+                } else if (!pinch && moving == null && pendingKind == null && pendingElementType == null) {
+                    val sdx = screenX - lastScreenX
+                    val sdy = screenY - lastScreenY
+                    if (abs(sdx) + abs(sdy) > 2f) {
+                        panning = true
+                        marqueeStart = null
+                        marqueeEnd = null
+                        offsetX += sdx
+                        offsetY += sdy
+                        lastScreenX = screenX
+                        lastScreenY = screenY
+                        invalidate()
+                    } else if (marqueeStart != null && !panning) {
+                        marqueeEnd = x to y
+                        invalidate()
+                    }
+                } else if (marqueeStart != null && !panning) {
                     marqueeEnd = x to y
                     invalidate()
                 }
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                if (wireMode) { wirePreviewEndX = x; wirePreviewEndY = y; invalidate(); return true }
-                marqueeEnd?.let { end ->
-                    marqueeStart?.let { start ->
-                        val left = min(start.first, end.first)
-                        val top = min(start.second, end.second)
-                        val right = max(start.first, end.first)
-                        val bottom = max(start.second, end.second)
-                        if (abs(right - left) > 10 || abs(bottom - top) > 10) {
-                            selectedIds.clear()
-                            selectedIds.addAll(elements.filter { bounds(it).intersect(left, top, right, bottom) }.map { it.id })
-                            onSelectionChanged?.invoke(selectedElements())
+                if (wireMode) {
+                    wirePreviewEndX = x
+                    wirePreviewEndY = y
+                    invalidate()
+                    return true
+                }
+                if (!panning) {
+                    marqueeEnd?.let { end ->
+                        marqueeStart?.let { start ->
+                            val left = min(start.first, end.first)
+                            val top = min(start.second, end.second)
+                            val right = max(start.first, end.first)
+                            val bottom = max(start.second, end.second)
+                            if (abs(right - left) > 10 || abs(bottom - top) > 10) {
+                                selectedIds.clear()
+                                selectedIds.addAll(
+                                    elements.filter { bounds(it).intersect(left, top, right, bottom) }
+                                        .map { it.id }
+                                )
+                                onSelectionChanged?.invoke(selectedElements())
+                            }
                         }
                     }
                 }
-                marqueeStart = null; marqueeEnd = null
-                if (!pinch && moving == null && pendingKind != null) {
+                marqueeStart = null
+                marqueeEnd = null
+                if (!pinch && !panning && moving == null && pendingKind != null) {
                     pushHistory()
                     val obj = BoardElement(
                         type = ElementType.DEVICE,
@@ -450,12 +526,13 @@ class BoardCanvasView(context: Context) : View(context) {
                         tripCurve = if (pendingKind!!.category == DeviceCategory.BREAKERS) TripCurve.C else TripCurve.NONE
                     )
                     elements.add(obj)
-                    selectedIds.clear(); selectedIds.add(obj.id)
+                    selectedIds.clear()
+                    selectedIds.add(obj.id)
                     pendingKind = null
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements())
                     changed()
-                } else if (pendingElementType != null && pendingKind == null) {
+                } else if (!pinch && !panning && pendingElementType != null && pendingKind == null) {
                     pushHistory()
                     val obj = BoardElement(
                         type = pendingElementType!!,
@@ -464,7 +541,8 @@ class BoardCanvasView(context: Context) : View(context) {
                         moduleCount = if (pendingElementType == ElementType.RAIL) 12 else 1
                     )
                     elements.add(obj)
-                    selectedIds.clear(); selectedIds.add(obj.id)
+                    selectedIds.clear()
+                    selectedIds.add(obj.id)
                     pendingElementType = null
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements())
@@ -472,11 +550,21 @@ class BoardCanvasView(context: Context) : View(context) {
                 } else if (moving != null && dragStarted) {
                     changed()
                 }
-                moving = null; dragStarted = false; pinch = false
+                moving = null
+                dragStarted = false
+                pinch = false
+                panning = false
                 invalidate()
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> { moving = null; pinch = false; marqueeStart = null; marqueeEnd = null; return true }
+            MotionEvent.ACTION_CANCEL -> {
+                moving = null
+                pinch = false
+                panning = false
+                marqueeStart = null
+                marqueeEnd = null
+                return true
+            }
         }
         return true
     }
