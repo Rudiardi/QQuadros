@@ -1,6 +1,9 @@
 package br.com.qquadros.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -52,6 +55,13 @@ fun QQuadrosNavGraph(
         ) { entry ->
             val pid = entry.arguments?.getString("projectId").orEmpty()
             val vm = remember(pid) { BoardDesignerViewModel(app.repository, app.preferences, pid) }
+            val qrResult by entry.savedStateHandle.getStateFlow<String>("qr_result", "").collectAsState()
+            LaunchedEffect(qrResult) {
+                if (qrResult.isNotBlank()) {
+                    vm.importSceneFromJson(qrResult)
+                    entry.savedStateHandle["qr_result"] = ""
+                }
+            }
             BoardDesignerScreen(
                 vm = vm,
                 onBack = { navController.popBackStack() },
@@ -94,7 +104,7 @@ fun QQuadrosNavGraph(
         composable(
             Routes.ICON_PICKER,
             arguments = listOf(navArgument("target") { type = NavType.StringType })
-        ) { entry ->
+        ) {
             IconPickerScreen(
                 onBack = { navController.popBackStack() },
                 onPick = { icon ->

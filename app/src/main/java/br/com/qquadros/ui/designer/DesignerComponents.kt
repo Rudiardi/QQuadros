@@ -1,5 +1,7 @@
 package br.com.qquadros.ui.designer
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -7,23 +9,46 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import br.com.qquadros.data.repo.ProjectRepository
 import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
+import br.com.qquadros.domain.model.ProjectNote
+import br.com.qquadros.domain.model.ProjectPhoto
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -157,6 +182,7 @@ fun PropertiesDialog(
 fun ExportSheetContent(
     onShareImage: () -> Unit,
     onShareJson: () -> Unit,
+    onGenerateQr: () -> Unit,
     onScanner: () -> Unit
 ) {
     Column(Modifier.padding(16.dp)) {
@@ -164,7 +190,8 @@ fun ExportSheetContent(
         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
         Button(onClick = onShareImage, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Exportar como imagem") }
         Button(onClick = onShareJson, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Compartilhar JSON") }
-        Button(onClick = onScanner, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Escanear QR (backup)") }
+        Button(onClick = onGenerateQr, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Icon(Icons.Default.QrCode, null); Text("Gerar QR do projeto") }
+        Button(onClick = onScanner, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Escanear QR (importar)") }
     }
 }
 
@@ -187,13 +214,87 @@ fun CanvasSettingsSheet(
 }
 
 @Composable
-fun NotesSheetContent(projectId: String) {
+fun NotesSheetContent(projectId: String, repository: ProjectRepository) {
+    val notes by repository.observeNotes(projectId).collectAsState(initial = emptyList())
+    var text by remember { mutableStateOf("") }
+    var color by remember { mutableStateOf("#FFF9C4") }
+    val scope = rememberCoroutineScope()
     Column(Modifier.padding(16.dp)) {
         Text("Notas do projeto", style = MaterialTheme.typography.titleLarge)
         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
-        androidx.compose.material3.Text(
-            "Adicione notas textuais ao projeto. Persistencia via Room ProjectNoteEntity.",
-            style = MaterialTheme.typography.bodyMedium
-        )
+        OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Nova nota") }, modifier = Modifier.fillMaxWidth())
+        FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            listOf("#FFF9C4", "#C8E6C9", "#BBDEFB", "#FFCCBC", "#F8BBD0", "#D7CCC8").forEach { hex ->
+                FilterChip(
+                    selected = color == hex,
+                    onClick = { color = hex },
+                    label = { Text("-", color = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex))) }
+                )
+            }
+        }
+        Button(onClick = {
+            if (text.isNotBlank()) {
+                scope.launch { repository.upsertNote(ProjectNote(projectId = projectId, text = text, color = color)) }
+                text = ""
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Adicionar nota") }
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
+        LazyColumn(Modifier.heightIn(max = 400.dp)) {
+            items(notes, key = { it.id }) { note ->
+                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Box(Modifier.size(12.dp).background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(note.color))))
+                        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
+                        Text(note.text, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { scope.launch { repository.deleteNote(note.id) } }) {
+                            Icon(Icons.Default.Delete, "Excluir")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PhotosSheetContent(projectId: String, repository: ProjectRepository) {
+    val context = LocalContext.current
+    val photos by repository.observePhotos(projectId).collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                val dir = File(context.filesDir, "project_photos").apply { mkdirs() }
+                val dest = File(dir, "${projectId}_${System.currentTimeMillis()}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                dest
+            }
+            repository.upsertPhoto(ProjectPhoto(projectId = projectId, path = file.absolutePath))
+        }
+    }
+    Column(Modifier.padding(16.dp)) {
+        Text("Fotos do projeto", style = MaterialTheme.typography.titleLarge)
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
+        Button(onClick = { launcher.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Adicionar foto") }
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
+        if (photos.isEmpty()) {
+            Text("Nenhuma foto.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.heightIn(max = 400.dp)) {
+            gridItems(photos, key = { it.id }) { photo ->
+                Card(modifier = Modifier.padding(4.dp)) {
+                    Column {
+                        AsyncImage(model = File(photo.path), contentDescription = photo.caption, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().size(120.dp))
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(photo.caption.ifBlank { "Foto" }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f).padding(4.dp))
+                            IconButton(onClick = { scope.launch { repository.deletePhoto(photo.id) } }) { Icon(Icons.Default.Delete, "Excluir") }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
