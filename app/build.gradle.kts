@@ -14,8 +14,8 @@ android {
         applicationId = "br.com.qquadros"
         minSdk = 28
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.1"
+        versionCode = 5
+        versionName = "0.1.12"
         vectorDrawables { useSupportLibrary = true }
     }
 
