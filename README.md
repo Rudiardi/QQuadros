@@ -29,10 +29,10 @@ br.com.qquadros
 ├── ui/theme/                   # QQuadrosTheme (Material3 light/dark)
 ├── ui/common/                  # Components reutilizáveis (QQuadrosTopBar, dialogs)
 ├── ui/projects/                # ProjectsViewModel + ProjectsScreen
-├── ui/designer/                # BoardDesignerViewModel + BoardDesignerScreen + DesignerComponents
+├── ui/designer/                # BoardDesignerViewModel + BoardDesignerScreen + DesignerComponents + FloatingControls
 ├── ui/specifications/          # SpecificationsViewModel + List + Editor + IconPicker
 ├── ui/legend/                  # LegendsViewModel + List + Editor
-├── ui/customdevice/            # AddCustomDeviceViewModel + Screen + ContactPointsEditorView + List
+├── ui/customdevice/            # AddCustomDeviceViewModel + Screen + ContactPointsEditorView + PhotoEditorView + ContactLoupeView + List
 ├── ui/scanner/                 # QRScannerScreen (CameraX + ZXing)
 ├── ui/settings/                # SettingsScreen (DataStore)
 ├── ui/templates/               # TemplatesViewModel + Screen (3 builtins seed)
@@ -42,19 +42,66 @@ br.com.qquadros
 
 ## Recursos implementados (paridade 1:1)
 
-- **Projetos**: CRUD completo, busca, fixar (pin), duplicar, bloquear/desbloquear, auto-save (800ms debounce).
-- **Canvas**: grade modular DIN (1 módulo = 17,5 mm), inserção/seleção/movimentação com snap-to-grid e snap-to-rail, zoom por pinça (0.25x–5x), undo/redo (80 níveis), multiseleção por marquee, rotação 90°, duplicar, temas (light/dark/blueprint/custom), contatos visíveis, preview de fio ao vivo.
-- **Catálogo**: 40+ tipos de dispositivos (disjuntores 1P–4P, DR 2P/4P, RCBO, AFDD, DPS 1P–4P, contatores, relés de tensão/fase, medidores kWh mono/tri, temporizador, indicadores, voltímetro/amperímetro, trilhos DIN, barramentos pente/parafuso/autoclampante, bloco de distribuição, terminais, marcações, rótulos de texto).
-- **Propriedades por categoria**: curva de disparo (A/B/C/D/K/Z), tipo RCD (AC/A/F/B) + sensibilidade mA, classe DPS + Up/In/Imax, sistema de tensão mono/tri, contagem de indicadores, estilo de rótulo (sólido/grade/listras/tracejado), tamanho de texto, cor.
-- **Especificações/BOM**: lista, editor completo (nome/código/fabricante/modelo/quantidade/unidade/referência/observações/categoria/ícone), sugestão derivada do quadro.
-- **Legendas**: lista, editor (título/símbolo/descrição/ícone).
-- **Dispositivos personalizados**: editor com foto, módulos, corrente, pontos de contato (IN/OUT) editáveis por toque.
-- **Templates**: 3 builtins (residencial mono, residencial tri, comercial básico) + criação/exclusão de customizados.
-- **QR Scanner**: CameraX + ZXing MultiFormatReader para backup/compartilhamento.
-- **Exportação**: bitmap PNG (via `CanvasSnapshots`), JSON da cena, geração de QR code.
-- **Configurações**: idioma (pt-BR/en/es), tema do canvas, snap grid/rail, auto-save, háptico, cor/seção de fio padrão.
-- **i18n**: strings.xml em pt-BR (default), en, es.
-- **Ícone adaptativo**: foreground/background vetorial.
+### Editor imersivo (canvas em tela cheia)
+- Canvas ocupa a tela inteira, sem TopAppBar.
+- **Botões flutuantes circulares** (CircleIconButton): voltar + dot de auto-save + undo/redo no topo-esquerdo; menu de ações no topo-direito.
+- **Painel de seleção contextual** (SelectionPanel) que aparece no topo ao selecionar: editar, duplicar, girar, bloquear, excluir, desselecionar.
+- **Painel de multiseleção** (MultiSelectPanel) com contagem real + bloquear tudo + excluir.
+- **Barra de fiação flutuante** (WireControlsBar) com seletor de cor e seção (mm²).
+- **FABs**: fiação + adicionar componente na parte inferior-direita.
+- **Dot de auto-save**: verde (salvo) / laranja (salvando).
+
+### Canvas
+- Grade modular DIN (1 módulo = 17,5 mm), snap-to-grid e snap-to-rail.
+- Zoom por pinça (0.25x–5x), undo/redo (80 níveis), multiseleção por marquee, rotação 90°, duplicar.
+- Temas: light/dark/blueprint/custom, contatos visíveis, preview de fio ao vivo.
+
+### Catálogo (55+ dispositivos)
+- Disjuntores 1P–4P, 1P+N; **seccionadores reversíveis** 1P/3P/4P.
+- DR 2P/4P, RCBO 1P+N/2P/4P, AFDD.
+- DPS 1P–4P, 1P+N.
+- Contatores 2NO/3NO/4NO/3NO+1NC; **relés de impulso** 1NO/2NO/1NO+1NC.
+- Relé de tensão mono/tri, relé falta de fase, **guardmotor** (relé motor) mono/tri, medidores kWh mono/tri, temporizador.
+- **Indicadores coloridos**: azul/vermelho/verde/branco/amarelo, 2 lâmpadas VD/VM, 3 lâmpadas, 3 fases, voltímetro, amperímetro.
+- Trilhos DIN, barramentos pente 1P–4P/parafuso/autoclampante, bloco de distribuição, terminais.
+- Marcações de circuito, rótulos de texto (4 estilos).
+
+### Propriedades por categoria
+- Curva de disparo (A/B/C/D/K/Z), tipo RCD (AC/A/F/B) + sensibilidade mA.
+- Classe DPS + Up/In/Imax, sistema de tensão mono/tri.
+- Contagem de indicadores/módulos, estilo de rótulo (sólido/grade/listras/tracejado), tamanho de texto, cor.
+
+### Especificações/BOM
+- Lista, editor completo, sugestão derivada do quadro, **seletor de ícones** com 2 abas: Componentes (22) + Cargas/Objetos (24: ar-cond., quarto, cozinha, banheiro, TV, geladeira, etc.).
+
+### Legendas
+- Lista, editor (título/símbolo/descrição/ícone).
+
+### Dispositivos personalizados
+- **Stepper wizard de 4 passos** (Info → Foto → Contatos → Revisão) com indicador de progresso.
+- PhotoEditorView (rotação por toque) + ContactLoupeView (zoom).
+- Pontos de contato IN/OUT editáveis por toque.
+
+### Templates
+- 3 builtins (residencial mono, residencial tri, comercial básico).
+- Criar template vazio (FAB) e **salvar projeto como template**.
+
+### Notas e Fotos
+- NotesSheet (CRUD com 6 cores) + PhotosSheet (galeria grid + GetContent) integrados ao designer.
+
+### QR Scanner
+- CameraX + ZXing MultiFormatReader; importação automática da cena ao escanear.
+
+### Exportação
+- Bitmap PNG (CanvasSnapshots), JSON da cena, **QR code do projeto** (dialog), compartilhamento via FileProvider.
+
+### Configurações
+- Idioma (pt-BR/en/es), tema do canvas, snap grid/rail, auto-save, háptico, cor/seção de fio padrão.
+
+### Outros
+- i18n: strings.xml pt-BR/en/es.
+- Ícone adaptativo vetorial.
+- Bloquear/desbloquear projeto + **bloquear/desbloquear todos os elementos**.
 
 ## Recursos do app original intencionalmente ausentes (opensource)
 
@@ -73,14 +120,6 @@ gradle --no-daemon assembleRelease
 ```
 
 O APK fica em `app/build/outputs/apk/release/`. O GitHub Actions publica o APK como artefato em cada build da branch principal e cria uma Release ao receber uma tag `v*`.
-
-## Pendências conhecidas (ver Issues)
-
-- Wire `onContactsChanged` + `PhotoEditorView` (crop de foto do dispositivo customizado) — stub atual.
-- `NotesSheetContent` e `ProjectPhoto` list/exclusão — wiring pendente com o repository.
-- Exportação de imagem/JSON — botões presentes, chamadas `ExportUtils` pendentes de ligar ao `BoardDesignerViewModel`.
-- `deriveFromScene` usa `runBlocking` — migrar para suspending.
-- KSP version `2.2.20-2.0.2` — confirmar compatibilidade exata com Kotlin 2.2.20.
 
 ## Princípios
 
