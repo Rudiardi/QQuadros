@@ -3,79 +3,154 @@ package br.com.qquadros
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import br.com.qquadros.domain.DeviceKind
-import br.com.qquadros.domain.decodeScene
-import br.com.qquadros.domain.encodeScene
+import br.com.qquadros.domain.*
 import br.com.qquadros.ui.BoardCanvasView
+import kotlinx.coroutines.delay
+import java.util.UUID
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class LocalProject(val id:String=UUID.randomUUID().toString(),val name:String,val scene:String="[]",val updated:Long=System.currentTimeMillis())
+
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("qquadros", MODE_PRIVATE)
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+        val prefs=getSharedPreferences("qquadros",MODE_PRIVATE)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF1769AA))) {
+            MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF1769AA),secondary=Color(0xFF00A389),surface=Color(0xFFF7F9FC))){
+                var projects by remember { mutableStateOf(runCatching{
+                    val a=org.json.JSONArray(prefs.getString("projects","[]"))
+                    (0 until a.length()).map{val j=a.getJSONObject(it);LocalProject(j.getString("id"),j.getString("name"),j.optString("scene","[]"),j.optLong("updated"))}
+                }.getOrDefault(emptyList())) }
+                var active by remember { mutableStateOf(projects.firstOrNull()) }
+                var screen by remember { mutableStateOf("Projetos") }
+                var selectedCategory by remember { mutableStateOf(DeviceCategory.ALL) }
+                var pending by remember { mutableStateOf<DeviceKind?>(null) }
+                var canvas by remember { mutableStateOf<BoardCanvasView?>(null) }
                 var saved by remember { mutableStateOf(true) }
-                var selected by remember { mutableStateOf<DeviceKind?>(null) }
-                var board by remember { mutableStateOf<BoardCanvasView?>(null) }
-                Scaffold(topBar = {
-                    TopAppBar(title = { Text("QQuadros") }, actions = {
-                        Text(if (saved) "Salvo" else "Editando", modifier = Modifier.padding(end = 16.dp))
-                    })
-                }) { padding ->
-                    Column(Modifier.fillMaxSize().padding(padding)) {
-                        Text("EDITOR DE QUADRO", style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-                            DeviceKind.entries.forEach { kind ->
-                                FilterChip(selected = selected == kind, onClick = {
-                                    selected = if (selected == kind) null else kind
-                                    board?.pendingKind = selected
-                                }, label = { Text(kind.title) }, modifier = Modifier.padding(end = 6.dp))
+                var showPalette by remember { mutableStateOf(false) }
+                var showProperties by remember { mutableStateOf(false) }
+                var showNewProject by remember { mutableStateOf(false) }
+                var projectName by remember { mutableStateOf("") }
+                var wireMode by remember { mutableStateOf(false) }
+                var search by remember { mutableStateOf("") }
+                fun persist(){
+                    val current=active?:return
+                    val updated=current.copy(scene=encodeScene(canvas?.objects.orEmpty(),canvas?.wires.orEmpty()),updated=System.currentTimeMillis())
+                    active=updated;projects=projects.map{if(it.id==updated.id)updated else it}
+                    val arr=org.json.JSONArray();projects.forEach{arr.put(org.json.JSONObject().put("id",it.id).put("name",it.name).put("scene",it.scene).put("updated",it.updated))}
+                    prefs.edit().putString("projects",arr.toString()).putString("scene",updated.scene).apply();saved=true
+                }
+                LaunchedEffect(saved,active?.id,canvas?.objects?.size,canvas?.wires?.size){
+                    if(!saved){delay(650);persist()}
+                }
+                Scaffold(
+                    topBar={TopAppBar(
+                        title={Column{Text("QQuadros",style=MaterialTheme.typography.titleLarge);Text(if(screen=="Quadro") active?.name?: "Novo quadro" else "Projetos e ferramentas",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}},
+                        navigationIcon={if(screen=="Quadro")IconButton(onClick={::persist;screen="Projetos"}){Icon(Icons.Default.ArrowBack,"Voltar")}},
+                        actions={if(screen=="Quadro"){Text(if(saved)"Salvo" else "Salvando…",style=MaterialTheme.typography.labelSmall);Spacer(Modifier.width(8.dp));TextButton(onClick={::persist}){Text("Salvar")}}}
+                    )}
+                ){padding->
+                    when(screen){
+                        "Quadro"->Column(Modifier.fillMaxSize().padding(padding)){
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp, vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+                                AssistChip(onClick={showPalette=true},label={Text(if(pending==null)"Adicionar" else pending!!.title)},leadingIcon={Icon(Icons.Default.Add,null)})
+                                Spacer(Modifier.width(6.dp))
+                                FilterChip(selected=wireMode,onClick={wireMode=!wireMode;canvas?.wireMode=wireMode;pending=null},label={Text("Fiação")})
+                                TextButton(onClick={canvas?.let{it.undo();saved=false}}){Icon(Icons.Default.Undo,null);Text("Desfazer")}
+                                TextButton(onClick={canvas?.let{it.redo();saved=false}}){Icon(Icons.Default.Redo,null);Text("Refazer")}
+                                TextButton(onClick={canvas?.duplicateSelected();saved=false}){Text("Duplicar")}
+                                IconButton(onClick={canvas?.deleteSelected();saved=false}){Icon(Icons.Default.Delete,"Excluir")}
+                            }
+                            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                                Text(if(wireMode)"Toque em dois componentes para conectá-los." else "Arraste para mover • pinça para zoom • toque para selecionar",style=MaterialTheme.typography.labelSmall,modifier=Modifier.weight(1f))
+                                TextButton(onClick={canvas?.fitView()}){Text("Ajustar")}
+                                TextButton(onClick={canvas?.let{it.showGrid=!it.showGrid}}){Text("Grade")}
+                            }
+                            AndroidView(factory={ctx->BoardCanvasView(ctx).also{v->
+                                canvas=v;active?.scene?.let{v.objects.addAll(decodeObjects(it));v.wires.addAll(decodeWires(it))}
+                                v.onSceneChanged={saved=false}
+                            }},modifier=Modifier.weight(1f).fillMaxWidth(),update={v->canvas=v;v.pendingKind=pending;v.wireMode=wireMode})
+                            Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){
+                                Text("${canvas?.objects?.size?:0} componentes • ${canvas?.wires?.size?:0} fios",style=MaterialTheme.typography.labelMedium)
+                                Button(onClick=::persist){Text("Salvar projeto")}
                             }
                         }
-                        Text(
-                            if (selected == null) "Selecione um componente e toque no quadro para inserir."
-                            else "Toque no quadro para posicionar: ${selected!!.title}",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                        AndroidView(
-                            factory = { context ->
-                                BoardCanvasView(context).also { view ->
-                                    board = view
-                                    view.objects.addAll(decodeScene(prefs.getString("scene", "[]") ?: "[]"))
-                                    view.pendingKind = selected
+                        "Materiais"->MaterialsScreen(canvas)
+                        "Legenda"->LegendScreen(canvas)
+                        "Projetos"->Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)){
+                            Row(verticalAlignment=Alignment.CenterVertically){Text("Seus projetos",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.weight(1f));Button(onClick={projectName="";showNewProject=true}){Icon(Icons.Default.Add,null);Text("Novo")}}
+                            OutlinedTextField(value=search,onValueChange={search=it},label={Text("Buscar projeto")},modifier=Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(12.dp))
+                            if(projects.isEmpty())Text("Nenhum projeto salvo ainda. Crie seu primeiro quadro.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                                items(projects.filter{it.name.contains(search,true)}){p->
+                                    Card(onClick={active=p;screen="Quadro";saved=true},modifier=Modifier.fillMaxWidth()){
+                                        Column(Modifier.padding(16.dp)){
+                                            Text(p.name,style=MaterialTheme.typography.titleMedium)
+                                            Text("${decodeObjects(p.scene).size} componentes • atualizado em ${java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",java.util.Locale("pt","BR")).format(java.util.Date(p.updated))}",style=MaterialTheme.typography.bodySmall)
+                                            Row(horizontalArrangement=Arrangement.End,modifier=Modifier.fillMaxWidth()){
+                                                TextButton(onClick={active=p.copy(id=UUID.randomUUID().toString(),name=p.name+" (cópia)");projects=projects+active!!;screen="Quadro"}){Text("Duplicar")}
+                                                TextButton(onClick={active=p;projectName=p.name;showNewProject=true}){Text("Renomear")}
+                                                TextButton(onClick={projects=projects.filterNot{it.id==p.id};val a=org.json.JSONArray();projects.forEach{q->a.put(org.json.JSONObject().put("id",q.id).put("name",q.name).put("scene",q.scene).put("updated",q.updated))};prefs.edit().putString("projects",a.toString()).apply()}){Text("Excluir",color=MaterialTheme.colorScheme.error)}
+                                            }
+                                        }
+                                    }
                                 }
-                            },
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            update = { view ->
-                                board = view
-                                view.pendingKind = selected
                             }
-                        )
-                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            OutlinedButton(onClick = {
-                                board?.objects?.clear()
-                                board?.invalidate()
-                                saved = false
-                            }) { Text("Limpar quadro") }
-                            Button(onClick = {
-                                prefs.edit().putString("scene", encodeScene(board?.objects.orEmpty())).apply()
-                                saved = true
-                            }) { Text("Salvar projeto") }
+                            Spacer(Modifier.height(8.dp))
+                            Text("Offline • projetos salvos neste aparelho • sem anúncios",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        else->Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)){
+                            Text("Ferramentas",style=MaterialTheme.typography.headlineSmall)
+                            listOf("Projetos","Quadro","Materiais","Legenda").forEach{label->Button(onClick={if(label=="Quadro"&&active==null){projectName="Meu quadro";showNewProject=true}else screen=label},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)){Text(label)}}
                         }
                     }
+                    if(showPalette)ModalBottomSheet(onDismissRequest={showPalette=false}){
+                        Text("Catálogo de componentes",style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=12.dp)){DeviceCategory.entries.forEach{cat->FilterChip(selected=selectedCategory==cat,onClick={selectedCategory=cat},label={Text(cat.title)},modifier=Modifier.padding(end=5.dp))}}
+                        LazyColumn(Modifier.heightIn(max=480.dp)){
+                            items(DeviceKind.entries.filter{selectedCategory==DeviceCategory.ALL||it.category==selectedCategory}){kind->
+                                ListItem(headlineContent={Text(kind.title)},supportingContent={Text("${kind.modules} módulo(s) • ${kind.poles} polo(s)")},leadingContent={Text("▣")},trailingContent={Button(onClick={pending=kind;wireMode=false;canvas?.pendingKind=kind;showPalette=false}){Text("Inserir")}})
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                    }
+                    if(showNewProject)AlertDialog(onDismissRequest={showNewProject=false},title={Text(if(active==null)"Novo projeto" else "Nome do projeto")},text={OutlinedTextField(value=projectName,onValueChange={projectName=it},label={Text("Nome")})},confirmButton={TextButton(onClick={
+                        if(projectName.isNotBlank()){if(active!=null&&projects.any{it.id==active!!.id}){active=active!!.copy(name=projectName);projects=projects.map{if(it.id==active!!.id)active!! else it}}else{active=LocalProject(name=projectName);projects=projects+active!!};val a=org.json.JSONArray();projects.forEach{q->a.put(org.json.JSONObject().put("id",q.id).put("name",q.name).put("scene",q.scene).put("updated",q.updated))};prefs.edit().putString("projects",a.toString()).apply();screen="Quadro";saved=true};showNewProject=false
+                    }){Text("Confirmar")},dismissButton={TextButton(onClick={showNewProject=false}){Text("Cancelar")}})
                 }
             }
         }
     }
+}
+
+@Composable private fun MaterialsScreen(canvas:BoardCanvasView?){
+    val objects=canvas?.objects?.toList().orEmpty()
+    Text("Especificação preliminar de materiais",style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
+    if(objects.isEmpty())Text("Adicione componentes no editor para gerar sugestões.",modifier=Modifier.padding(16.dp))
+    LazyColumn{items(objects.groupBy{it.kind}.toList()){(kind,list)->ListItem(headlineContent={Text(kind.title)},supportingContent={Text("Quantidade: ${list.size} • ${list.sumOf{it.kind.modules}} módulos")})}}
+}
+@Composable private fun LegendScreen(canvas:BoardCanvasView?){
+    Text("Legenda do quadro",style=MaterialTheme.typography.titleLarge,modifier=Modifier.padding(16.dp))
+    val items=canvas?.objects?.filter{it.kind.category==DeviceCategory.BREAKERS||it.kind.category==DeviceCategory.RESIDUAL}.orEmpty()
+    if(items.isEmpty())Text("Nenhum dispositivo de proteção no quadro.",modifier=Modifier.padding(16.dp))
+    LazyColumn{items(items){o->ListItem(headlineContent={Text(o.label.ifBlank{o.kind.title})},supportingContent={Text("${o.ratedCurrent} A • ${o.poles}P • curva ${o.tripCurve.name}")})}}
 }
