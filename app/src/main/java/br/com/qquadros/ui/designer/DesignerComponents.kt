@@ -2,7 +2,9 @@ package br.com.qquadros.ui.designer
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -34,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -60,12 +63,7 @@ fun PaletteSheetContent(
     Text("Catalogo de componentes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         DeviceCategory.entries.forEach { cat ->
-            FilterChip(
-                selected = category == cat,
-                onClick = { category = cat },
-                label = { Text(cat.title) },
-                modifier = Modifier.padding(end = 5.dp, bottom = 4.dp)
-            )
+            FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.title) }, modifier = Modifier.padding(end = 5.dp, bottom = 4.dp))
         }
     }
     LazyColumn(Modifier.heightIn(max = 520.dp)) {
@@ -219,17 +217,14 @@ fun NotesSheetContent(projectId: String, repository: ProjectRepository) {
     var text by remember { mutableStateOf("") }
     var color by remember { mutableStateOf("#FFF9C4") }
     val scope = rememberCoroutineScope()
+    val colorList = listOf("#FFF9C4", "#C8E6C9", "#BBDEFB", "#FFCCBC", "#F8BBD0", "#D7CCC8")
     Column(Modifier.padding(16.dp)) {
         Text("Notas do projeto", style = MaterialTheme.typography.titleLarge)
         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
         OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Nova nota") }, modifier = Modifier.fillMaxWidth())
         FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            listOf("#FFF9C4", "#C8E6C9", "#BBDEFB", "#FFCCBC", "#F8BBD0", "#D7CCC8").forEach { hex ->
-                FilterChip(
-                    selected = color == hex,
-                    onClick = { color = hex },
-                    label = { Text("-", color = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex))) }
-                )
+            colorList.forEach { hex ->
+                FilterChip(selected = color == hex, onClick = { color = hex }, label = { Text("-", color = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex))) })
             }
         }
         Button(onClick = {
@@ -242,13 +237,11 @@ fun NotesSheetContent(projectId: String, repository: ProjectRepository) {
         LazyColumn(Modifier.heightIn(max = 400.dp)) {
             items(notes, key = { it.id }) { note ->
                 Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(note.color))))
                         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
                         Text(note.text, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { scope.launch { repository.deleteNote(note.id) } }) {
-                            Icon(Icons.Default.Delete, "Excluir")
-                        }
+                        IconButton(onClick = { scope.launch { repository.deleteNote(note.id) } }) { Icon(Icons.Default.Delete, "Excluir") }
                     }
                 }
             }
@@ -267,9 +260,7 @@ fun PhotosSheetContent(projectId: String, repository: ProjectRepository) {
             val file = withContext(Dispatchers.IO) {
                 val dir = File(context.filesDir, "project_photos").apply { mkdirs() }
                 val dest = File(dir, "${projectId}_${System.currentTimeMillis()}.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    dest.outputStream().use { output -> input.copyTo(output) }
-                }
+                context.contentResolver.openInputStream(uri)?.use { input -> dest.outputStream().use { output -> input.copyTo(output) } }
                 dest
             }
             repository.upsertPhoto(ProjectPhoto(projectId = projectId, path = file.absolutePath))
@@ -280,15 +271,13 @@ fun PhotosSheetContent(projectId: String, repository: ProjectRepository) {
         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
         Button(onClick = { launcher.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Adicionar foto") }
         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
-        if (photos.isEmpty()) {
-            Text("Nenhuma foto.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        if (photos.isEmpty()) Text("Nenhuma foto.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.heightIn(max = 400.dp)) {
             gridItems(photos, key = { it.id }) { photo ->
                 Card(modifier = Modifier.padding(4.dp)) {
                     Column {
                         AsyncImage(model = File(photo.path), contentDescription = photo.caption, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().size(120.dp))
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(photo.caption.ifBlank { "Foto" }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f).padding(4.dp))
                             IconButton(onClick = { scope.launch { repository.deletePhoto(photo.id) } }) { Icon(Icons.Default.Delete, "Excluir") }
                         }

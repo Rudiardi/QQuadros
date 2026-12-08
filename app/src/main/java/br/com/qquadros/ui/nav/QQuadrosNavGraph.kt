@@ -38,15 +38,18 @@ fun QQuadrosNavGraph(
 ) {
     val app = QQuadrosApp.instance
     NavHost(navController = navController, startDestination = Routes.PROJECTS) {
-        composable(Routes.PROJECTS) {
+        composable(Routes.PROJECTS) { entry ->
             val vm = remember { ProjectsViewModel(app.repository) }
+            val templateId by entry.savedStateHandle.getStateFlow<String>("template_id", "").collectAsState()
             ProjectsScreen(
                 vm = vm,
                 onOpenProject = { id -> navController.navigate(Routes.designer(id)) },
                 onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenCustomDevices = { navController.navigate(Routes.CUSTOM_DEVICE_LIST) },
-                onOpenScanner = { navController.navigate(Routes.QR_SCANNER) }
+                onOpenScanner = { navController.navigate(Routes.QR_SCANNER) },
+                pendingTemplateId = templateId,
+                onTemplateConsumed = { entry.savedStateHandle["template_id"] = "" }
             )
         }
         composable(
