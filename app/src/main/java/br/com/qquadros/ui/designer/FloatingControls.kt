@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.LockClock
 import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,11 +62,7 @@ fun CircleIconButton(
 @Composable
 fun AutoSaveDot(saved: Boolean, modifier: Modifier = Modifier) {
     val color = if (saved) Color(0xFF4CAF50) else Color(0xFFFF9800)
-    Box(
-        modifier = modifier
-            .size(10.dp)
-            .background(color, CircleShape)
-    )
+    Box(modifier = modifier.size(10.dp).background(color, CircleShape))
 }
 
 @Composable
@@ -104,6 +101,7 @@ fun SelectionPanel(
 @Composable
 fun MultiSelectPanel(
     count: Int,
+    onLockAll: () -> Unit,
     onDelete: () -> Unit,
     onDeselect: () -> Unit,
     modifier: Modifier = Modifier
@@ -116,6 +114,7 @@ fun MultiSelectPanel(
     ) {
         Text("$count sel.", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 4.dp))
         Spacer(Modifier.width(4.dp))
+        CircleIconButton(Icons.Default.LockClock, "Bloquear tudo", onLockAll, size = 34)
         CircleIconButton(Icons.Default.Delete, "Excluir", onDelete, size = 34, tint = MaterialTheme.colorScheme.error)
         CircleIconButton(Icons.Default.Close, "Fechar", onDeselect, size = 34)
     }
@@ -137,7 +136,7 @@ fun WireControlsBar(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Fiacao", style = MaterialTheme.typography.labelMedium)
+            Text("Fiação", style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.width(8.dp))
             CircleIconButton(Icons.Default.Close, "Fechar", onClose, size = 30)
         }
@@ -147,29 +146,24 @@ fun WireControlsBar(
             listOf("#2875C7", "#8B5A2B", "#20252B", "#68717C", "#1976D2", "#D32F2F", "#2E7D32", "#E0A000", "#000000").forEach { hex ->
                 val selected = color == hex
                 Box(
-                    Modifier
-                        .size(if (selected) 26.dp else 22.dp)
-                        .background(
-                            Color(android.graphics.Color.parseColor(hex)),
-                            if (selected) CircleShape else androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
-                        )
-                        .padding(2.dp)
+                    Modifier.size(if (selected) 26.dp else 22.dp).background(
+                        Color(android.graphics.Color.parseColor(hex)),
+                        if (selected) CircleShape else androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+                    )
                 ) { if (selected) Box(Modifier.size(8.dp).background(Color.White, CircleShape)) }
                 Spacer(Modifier.width(2.dp))
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text("Secao (mm2)", style = MaterialTheme.typography.labelSmall)
+        Text("Seção (mm²)", style = MaterialTheme.typography.labelSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("0,75", "1,0", "1,5", "2,5", "4", "6", "10", "16", "25").forEach { s ->
                 val selected = section == s
                 Box(
-                    Modifier
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                    Modifier.background(
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+                    ).padding(horizontal = 8.dp, vertical = 4.dp)
                 ) { Text(s, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 11.sp) }
             }
         }
