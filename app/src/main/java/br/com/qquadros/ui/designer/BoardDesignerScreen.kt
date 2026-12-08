@@ -17,14 +17,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.NoteAdd
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Redo
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Waves
@@ -78,6 +72,7 @@ fun BoardDesignerScreen(
     val saved by vm.saved.collectAsState()
     val name by vm.projectName.collectAsState()
     val locked by vm.isLocked.collectAsState()
+    val selCount by vm.selectedCount.collectAsState()
     val wireMode by vm.wireMode.collectAsState()
     val wireColor by vm.wireColor.collectAsState()
     val wireSection by vm.wireSection.collectAsState()
@@ -87,7 +82,6 @@ fun BoardDesignerScreen(
     val selected by vm.selectedElement.collectAsState()
     val stats by vm.stats.collectAsState()
     val multiSelect by vm.multiSelect.collectAsState()
-    val showContacts by vm.showContacts.collectAsState()
     val theme by vm.canvasTheme.collectAsState()
     val showGrid by vm.showGrid.collectAsState()
     val showExport by vm.showExportSheet.collectAsState()
@@ -166,28 +160,25 @@ fun BoardDesignerScreen(
             }
         }
 
-        if (!wireMode) {
-            val sel = selected
-            if (sel != null) {
-                Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 60.dp)) {
-                    if (multiSelect) {
-                        MultiSelectPanel(
-                            count = vm.selectedElementCount(),
-                            onLockAll = { vm.lockAllElements() },
-                            onDelete = { vm.deleteSelected() },
-                            onDeselect = { vm.clearSelection() }
-                        )
-                    } else {
-                        SelectionPanel(
-                            element = sel,
-                            onEdit = { vm.showProperties.value = true },
-                            onDuplicate = { vm.duplicateSelected() },
-                            onRotate = { vm.rotateSelected() },
-                            onLock = { vm.toggleSelectedLock() },
-                            onDelete = { vm.deleteSelected() },
-                            onDeselect = { vm.clearSelection() }
-                        )
-                    }
+        if (!wireMode && selected != null) {
+            Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 60.dp)) {
+                if (multiSelect) {
+                    MultiSelectPanel(
+                        count = selCount,
+                        onLockAll = { vm.lockAllElements() },
+                        onDelete = { vm.deleteSelected() },
+                        onDeselect = { vm.clearSelection() }
+                    )
+                } else {
+                    SelectionPanel(
+                        element = selected!!,
+                        onEdit = { vm.showProperties.value = true },
+                        onDuplicate = { vm.duplicateSelected() },
+                        onRotate = { vm.rotateSelected() },
+                        onLock = { vm.toggleSelectedLock() },
+                        onDelete = { vm.deleteSelected() },
+                        onDeselect = { vm.clearSelection() }
+                    )
                 }
             }
         }
@@ -223,9 +214,8 @@ fun BoardDesignerScreen(
     }
 
     if (showProperties && selected != null) {
-        val el = selected!!
         PropertiesDialog(
-            element = el,
+            element = selected!!,
             editLabel = editLabel, onEditLabel = { editLabel = it },
             editCurrent = editCurrent, onEditCurrent = { editCurrent = it.filter(Char::isDigit).take(4) },
             editPoles = editPoles, onEditPoles = { editPoles = it.filter(Char::isDigit).take(1) },
@@ -313,5 +303,3 @@ fun BoardDesignerScreen(
         ModalBottomSheet(onDismissRequest = { vm.hidePhotos() }) { PhotosSheetContent(projectId = vm.projectIdValue, repository = vm.repositoryValue) }
     }
 }
-
-private fun BoardDesignerViewModel.selectedElementCount(): Int = selectedElement.value?.let { 1 } ?: 0

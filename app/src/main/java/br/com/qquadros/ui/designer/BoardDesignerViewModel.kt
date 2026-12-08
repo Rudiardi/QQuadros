@@ -30,6 +30,7 @@ class BoardDesignerViewModel(
     val projectName = MutableStateFlow("")
     val isLocked = MutableStateFlow(false)
     val saved = MutableStateFlow(true)
+    val selectedCount = MutableStateFlow(0)
 
     val wireMode = MutableStateFlow(false)
     val wireColor = MutableStateFlow("#2875C7")
@@ -87,6 +88,7 @@ class BoardDesignerViewModel(
         view.onSceneChanged = { markDirty() }
         view.onSelectionChanged = { list ->
             selectedElement.value = list.lastOrNull()
+            selectedCount.value = list.size
             showProperties.value = false
         }
         viewModelScope.launch {
@@ -165,14 +167,12 @@ class BoardDesignerViewModel(
 
     fun lockAllElements() {
         canvasView?.elements?.forEach { it.locked = true }
-        canvasView?.invalidate()
-        markDirty()
+        canvasView?.invalidate(); markDirty()
     }
 
     fun unlockAllElements() {
         canvasView?.elements?.forEach { it.locked = false }
-        canvasView?.invalidate()
-        markDirty()
+        canvasView?.invalidate(); markDirty()
     }
 
     fun toggleProjectLock() {
