@@ -317,6 +317,9 @@ class BoardCanvasView(context: Context) : View(context) {
         }
         elements.forEach { e -> drawElement(c, e) }
         if (showContacts || wireMode) elements.forEach { e -> drawContacts(c, e) }
+        // Os trechos ocultos pelo desenho dos componentes são redesenhados tracejados
+        // por cima da cena para continuar identificáveis como fios que passam atrás.
+        routedWires.values.forEach { route -> drawBehindWireSegments(c, route) }
         if (wireMode && wireStart != null) {
             val start = byId[wireStart]
             if (start != null) {
@@ -457,6 +460,21 @@ class BoardCanvasView(context: Context) : View(context) {
         val pole = (((localX - r.left) / r.width()) * poles).toInt().coerceIn(0, poles - 1)
         val bottom = kotlin.math.abs(localY - r.bottom) < kotlin.math.abs(localY - r.top)
         return pole * 2 + if (bottom) 1 else 0
+    }
+
+    private fun drawBehindWireSegments(canvas: Canvas, route: WireRoute) {
+        route.behindSegments.forEach { index ->
+            if (index in 0 until route.points.lastIndex) {
+                val a = route.points[index]
+                val b = route.points[index + 1]
+                val path = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y) }
+                canvas.drawPath(path, behindWirePaint)
+                val midX = (a.x + b.x) / 2f
+                val midY = (a.y + b.y) / 2f
+                contactGlowPaint.alpha = 210
+                canvas.drawCircle(midX, midY, 5f, contactGlowPaint)
+            }
+        }
     }
 
     private fun drawWireRoute(canvas: Canvas, route: WireRoute, foreground: Paint) {
