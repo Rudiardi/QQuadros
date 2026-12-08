@@ -59,6 +59,7 @@ class BoardCanvasView(context: Context) : View(context) {
     private var downElement: BoardElement? = null
     private var longPressRunnable: Runnable? = null
     private var mobileElementId: String? = null
+    private var snapRailId: String? = null
     private var mobileCheckPressed = false
     private var touchMoved = false
     private val touchSlop = 12f
@@ -71,6 +72,9 @@ class BoardCanvasView(context: Context) : View(context) {
     private val mobileCheckPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 2.8f; strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND; color = Color.WHITE
+    }
+    private val snapRailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 3f; color = 0xAA1682D4.toInt()
     }
     private var lastX = 0f
     private var lastY = 0f
@@ -287,6 +291,12 @@ class BoardCanvasView(context: Context) : View(context) {
                 val endY = end.second
                 wirePaint.color = runCatching { Color.parseColor(w.color) }.getOrDefault(0xFF2875C7.toInt())
                 c.drawPath(wirePath(startX, startY, endX, endY, w.bendX, w.bendY, w.bendStyle), wirePaint)
+            }
+        }
+        snapRailId?.let { railId ->
+            elements.firstOrNull { it.id == railId }?.let { rail ->
+                val railRect = RectF(rawBounds(rail)).apply { inset(-5f, -5f) }
+                c.drawRoundRect(railRect, 8f, 8f, snapRailPaint)
             }
         }
         elements.forEach { e -> drawElement(c, e) }
@@ -573,6 +583,7 @@ class BoardCanvasView(context: Context) : View(context) {
                     val active = downElement
                     if (active != null && isMobileCheckHit(active, x, y)) {
                         mobileElementId = null
+                        snapRailId = null
                         moving = null; movingGroup = emptyList(); dragStarted = false
                         performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
                         changed()
@@ -659,7 +670,10 @@ class BoardCanvasView(context: Context) : View(context) {
     }
 
     private fun snapElementToNearestRail(element: BoardElement, targetX: Float, targetY: Float): Float {
-        if (element.type != ElementType.DEVICE) return targetY
+        if (element.type != ElementType.DEVICE) {
+            snapRailId = null
+            return targetY
+        }
         val deviceWidth = max(1, element.modules) * MODULE_PX
         val centerY = targetY + DEVICE_HEIGHT_PX / 2f
         val threshold = 42f / scale.coerceAtLeast(.25f)
@@ -674,9 +688,11 @@ class BoardCanvasView(context: Context) : View(context) {
             .filter { it.third && it.second <= threshold }
             .minByOrNull { it.second }
         if (nearest != null) {
+            snapRailId = nearest.first.id
             val rail = rawBounds(nearest.first)
             return rail.centerY() - DEVICE_HEIGHT_PX / 2f
         }
+        snapRailId = null
         return targetY
     }
 
