@@ -45,7 +45,7 @@ fun SpecificationsListScreen(
                 subtitle = "${items.size} itens",
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = { vm.deriveFromScene().forEach { vm.save(it) } }) {
+                    IconButton(onClick = { vm.deriveAndSave() }) {
                         Icon(Icons.Default.AutoFixHigh, "Sugerir do quadro")
                     }
                 }

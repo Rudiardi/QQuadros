@@ -31,17 +31,25 @@ class SpecificationsViewModel(
         viewModelScope.launch { repository.deleteSpecification(id) }
     }
 
-    fun deriveFromScene(): List<Specification> {
-        val project = kotlinx.coroutines.runBlocking { repository.getProject(projectId) } ?: return emptyList()
+    suspend fun deriveFromScene(): List<Specification> {
+        val project = repository.getProject(projectId) ?: return emptyList()
         val scene = br.com.qquadros.domain.model.SceneCodec.decode(project.sceneJson)
-        return scene.elements.groupBy { it.kind ?: return@groupBy }.entries.mapIndexed { idx, (kind, list) ->
+        return scene.elements.groupBy { it.kind ?: it.category }.map { (key, list) ->
+            val category = (key as? DeviceCategory) ?: (key as? br.com.qquadros.domain.model.DeviceKind)?.category ?: DeviceCategory.ALL
+            val title = (key as? br.com.qquadros.domain.model.DeviceKind)?.title ?: "Componente"
             Specification(
                 projectId = projectId,
-                name = kind?.title ?: "Componente",
+                name = title,
                 quantity = list.size,
-                category = kind?.category ?: DeviceCategory.ALL,
-                iconName = iconFor(kind?.category)
+                category = category,
+                iconName = iconFor(category)
             )
+        }
+    }
+
+    fun deriveAndSave() {
+        viewModelScope.launch {
+            deriveFromScene().forEach { repository.upsertSpecification(it) }
         }
     }
 

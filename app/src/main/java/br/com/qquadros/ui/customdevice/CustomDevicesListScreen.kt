@@ -22,11 +22,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import br.com.qquadros.QQuadrosApp
 import br.com.qquadros.ui.common.QQuadrosTopBar
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,8 +36,9 @@ fun CustomDevicesListScreen(
     onAdd: () -> Unit,
     onEdit: (String) -> Unit
 ) {
-    val app = br.com.qquadros.QQuadrosApp.instance
-    val devices by remember { app.repository.observeCustomDevices() }.collectAsState(initial = emptyList())
+    val app = QQuadrosApp.instance
+    val devices by app.repository.observeCustomDevices().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
     Scaffold(
         topBar = { QQuadrosTopBar(title = "Dispositivos personalizados", subtitle = "${devices.size} itens", onBack = onBack) },
         floatingActionButton = { FloatingActionButton(onClick = onAdd) { Icon(Icons.Default.Add, "Adicionar") } }
@@ -52,7 +54,11 @@ fun CustomDevicesListScreen(
                             headlineContent = { Text(device.name) },
                             supportingContent = { Text("${device.modules} modulo(s) - ${device.brand} ${device.model}".trim()) },
                             leadingContent = { Text("[+]") },
-                            trailingContent = { IconButton(onClick = { kotlinx.coroutines.runBlocking { app.repository.deleteCustomDevice(device.id) } }) { Icon(Icons.Default.Delete, "Excluir") } }
+                            trailingContent = {
+                                IconButton(onClick = { scope.launch { app.repository.deleteCustomDevice(device.id) } }) {
+                                    Icon(Icons.Default.Delete, "Excluir")
+                                }
+                            }
                         )
                     }
                 }
