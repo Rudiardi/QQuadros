@@ -490,9 +490,8 @@ class BoardCanvasView(context: Context) : View(context) {
                         moving = null
                         movingGroup = emptyList()
                         val candidate = hit
-                        longPressRunnable = Runnable {
+                        val activateMobileMode = Runnable {
                             if (downElement?.id == candidate.id && !touchMoved && !candidate.locked) {
-                                pushHistory()
                                 mobileElementId = candidate.id
                                 moving = candidate
                                 movingGroup = listOf(candidate)
@@ -501,7 +500,8 @@ class BoardCanvasView(context: Context) : View(context) {
                                 invalidate()
                             }
                         }
-                        postDelayed(longPressRunnable, 520L)
+                        longPressRunnable = activateMobileMode
+                        postDelayed(activateMobileMode, 520L)
                     }
                     dragStarted = false
                     invalidate()
@@ -531,14 +531,18 @@ class BoardCanvasView(context: Context) : View(context) {
                     val dx = x - lastX
                     val dy = y - lastY
                     if (abs(dx) + abs(dy) > 0.1f && movingGroup.isNotEmpty()) {
-                        if (!dragStarted) dragStarted = true
+                        if (!dragStarted) {
+                            pushHistory()
+                            dragStarted = true
+                        }
                         val primary = moving!!
                         val targetX = primary.x + dx
                         val targetY = primary.y + dy
                         val snappedY = snapElementToNearestRail(primary, targetX, targetY)
+                        val moveY = snappedY - primary.y
                         movingGroup.forEach { item ->
                             item.x += dx
-                            item.y += (snappedY - primary.y)
+                            item.y += moveY
                         }
                         lastX = x; lastY = y
                         invalidate()
