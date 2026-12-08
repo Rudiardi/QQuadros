@@ -76,6 +76,8 @@ fun BoardDesignerScreen(
     val wireMode by vm.wireMode.collectAsState()
     val wireColor by vm.wireColor.collectAsState()
     val wireSection by vm.wireSection.collectAsState()
+    val selectedWire by vm.selectedWire.collectAsState()
+    val wirePathEditMode by vm.wirePathEditMode.collectAsState()
     val pendingKind by vm.pendingKind.collectAsState()
     val showPalette by vm.showPalette.collectAsState()
     val showProperties by vm.showProperties.collectAsState()
@@ -120,6 +122,7 @@ fun BoardDesignerScreen(
             modifier = Modifier.fillMaxSize(),
             update = { v ->
                 v.wireMode = wireMode; v.wireColor = wireColor; v.wireSection = wireSection
+                v.selectedWireId = selectedWire?.id; v.wirePathEditMode = wirePathEditMode
                 v.theme = theme; v.showGrid = showGrid; v.multiSelect = multiSelect; v.pendingKind = pendingKind
             }
         )
@@ -183,11 +186,17 @@ fun BoardDesignerScreen(
             }
         }
 
-        if (wireMode) {
+        if (wireMode || selectedWire != null) {
             WireControlsBar(
-                color = wireColor, onColor = { vm.setWireColor(it) },
-                section = wireSection, onSection = { vm.setWireSection(it) },
-                onClose = { vm.toggleWireMode() },
+                color = selectedWire?.color ?: wireColor,
+                onColor = { if (selectedWire != null) vm.updateSelectedWireColor(it) else vm.setWireColor(it) },
+                section = selectedWire?.section ?: wireSection,
+                onSection = { if (selectedWire != null) vm.updateSelectedWireSection(it) else vm.setWireSection(it) },
+                selected = selectedWire != null,
+                pathEditMode = wirePathEditMode,
+                onEditPath = { vm.toggleWirePathEdit() },
+                onDelete = { vm.deleteSelectedWire() },
+                onClose = { if (selectedWire != null) vm.clearSelectedWire() else vm.toggleWireMode() },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
             )
         }
