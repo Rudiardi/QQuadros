@@ -50,6 +50,7 @@ class BoardDesignerViewModel(
     val showNotesSheet = MutableStateFlow(false)
     val showPhotosSheet = MutableStateFlow(false)
     val showQrDialog = MutableStateFlow(false)
+    val showActionMenu = MutableStateFlow(false)
     val showWireStartDialog = MutableStateFlow(false)
 
     private val _elementCount = MutableStateFlow(0)
@@ -87,7 +88,7 @@ class BoardDesignerViewModel(
         view.onSceneChanged = { markDirty() }
         view.onSelectionChanged = { list ->
             selectedElement.value = list.lastOrNull()
-            showProperties.value = list.isNotEmpty() && !wireMode.value
+            showProperties.value = false
         }
         viewModelScope.launch {
             val project = repository.getProject(projectId)
@@ -189,6 +190,7 @@ class BoardDesignerViewModel(
     fun duplicateSelected() { canvasView?.duplicateSelected(); updateStats() }
     fun rotateSelected() { canvasView?.rotateSelected(); markDirty() }
     fun selectAll() { canvasView?.selectAll() }
+    fun clearSelection() { canvasView?.clearSelection() }
     fun fitView() { canvasView?.fitView() }
 
     fun updateSelectedElement(block: (BoardElement) -> Unit) {
@@ -199,7 +201,15 @@ class BoardDesignerViewModel(
         }
     }
 
-    fun toggleLock() {
+    fun toggleSelectedLock() {
+        selectedElement.value?.let { el ->
+            el.locked = !el.locked
+            canvasView?.invalidate()
+            markDirty()
+        }
+    }
+
+    fun toggleProjectLock() {
         viewModelScope.launch {
             val newState = if (isLocked.value) ProjectLockState.UNLOCKED else ProjectLockState.LOCKED
             repository.setLockState(projectId, newState)
@@ -219,6 +229,8 @@ class BoardDesignerViewModel(
     fun hideQr() { showQrDialog.value = false }
     fun showPalette() { showPalette.value = true }
     fun hidePalette() { showPalette.value = false }
+    fun toggleActionMenu() { showActionMenu.value = !showActionMenu.value }
+    fun hideActionMenu() { showActionMenu.value = false }
 
     val projectIdValue: String get() = projectId
     val repositoryValue: ProjectRepository get() = repository
