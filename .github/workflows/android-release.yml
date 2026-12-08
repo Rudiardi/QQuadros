@@ -43,9 +43,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Criar Release com APK
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publicar APK Release completo
+        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || 'QQuadros - Última versão completa' }}
           files: app/build/outputs/apk/release/*.apk
+          overwrite_files: true
+          make_latest: true
           generate_release_notes: true
