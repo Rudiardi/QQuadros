@@ -1,0 +1,83 @@
+package br.com.qquadros.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import br.com.qquadros.data.prefs.AppPreferences
+import br.com.qquadros.ui.common.QQuadrosTopBar
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    prefs: AppPreferences,
+    onBack: () -> Unit
+) {
+    val settings by prefs.settings.collectAsState(initial = br.com.qquadros.data.prefs.AppSettings())
+    Scaffold(
+        topBar = { QQuadrosTopBar(title = "Configuracoes", onBack = onBack) }
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Idioma", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("pt-BR" to "Portugues", "en" to "English", "es" to "Espanhol").forEach { (code, label) ->
+                    androidx.compose.material3.FilterChip(
+                        selected = settings.language == code,
+                        onClick = { prefs.setLanguage(code) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            HorizontalDivider()
+            SettingRow("Mostrar grade", settings.showGrid) { prefs.setShowGrid(it) }
+            SettingRow("Encaixar na grade", settings.snapToGrid) { prefs.setSnapGrid(it) }
+            SettingRow("Encaixar no trilho", settings.snapToRail) { prefs.setSnapRail(it) }
+            SettingRow("Salvamento automatico", settings.autoSave) { prefs.setAutoSave(it) }
+            SettingRow("Vibracao/haptico", settings.hapticFeedback) { prefs.setHaptic(it) }
+            HorizontalDivider()
+            Text("Canvas padrao", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("LIGHT" to "Claro", "DARK" to "Escuro", "BLUEPRINT" to "Blueprint").forEach { (code, label) ->
+                    androidx.compose.material3.FilterChip(
+                        selected = settings.canvasTheme == code,
+                        onClick = { prefs.setTheme(code) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            HorizontalDivider()
+            Text("Cor de fio padrao: ${settings.defaultWireColor}", style = MaterialTheme.typography.bodyMedium)
+            Text("Secao padrao: ${settings.defaultWireSection} mm2", style = MaterialTheme.typography.bodyMedium)
+            HorizontalDivider()
+            Text("QQuadros v1.1.0 - opensource MIT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Projeto independente - nao contem codigo do Electrical Panel Designer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onToggle)
+    }
+}

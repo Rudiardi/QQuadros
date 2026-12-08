@@ -1,0 +1,64 @@
+package br.com.qquadros.ui.templates
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import br.com.qquadros.ui.common.QQuadrosTopBar
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TemplatesScreen(
+    vm: TemplatesViewModel,
+    onBack: () -> Unit,
+    onUse: (br.com.qquadros.domain.model.Template) -> Unit
+) {
+    val templates by vm.templates.collectAsState()
+    Scaffold(
+        topBar = { QQuadrosTopBar(title = "Templates", subtitle = "${templates.size} modelos", onBack = onBack) }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (templates.isEmpty()) {
+                Text("Nenhum template disponivel.", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(templates, key = { it.id }) { template ->
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        ListItem(
+                            headlineContent = { Text(template.name) },
+                            supportingContent = { Text(template.description) },
+                            leadingContent = { Text(template.category.take(1)) },
+                            trailingContent = {
+                                androidx.compose.foundation.layout.Row {
+                                    Button(onClick = { onUse(template) }) { Text("Usar") }
+                                    if (!template.isBuiltin) {
+                                        IconButton(onClick = { vm.delete(template.id) }) { Icon(Icons.Default.Delete, "Excluir") }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
