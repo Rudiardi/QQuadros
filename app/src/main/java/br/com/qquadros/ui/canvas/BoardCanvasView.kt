@@ -3,11 +3,9 @@ package br.com.qquadros.ui.canvas
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
@@ -41,14 +39,14 @@ class BoardCanvasView(context: Context) : View(context) {
     var snapToGrid = true
     var snapToRail = true
     var theme: CanvasTheme = CanvasTheme.LIGHT
-        set(value) { field = value; invalidate() })
+        set(value) { field = value; invalidate() }
     var customBgColor: Int = Color.WHITE
-        set(value) { field = value; invalidate() })
+        set(value) { field = value; invalidate() }
     var wireColor: String = "#2875C7"
     var wireSection: String = "2,5"
     var multiSelect = false
     var showContacts = false
-        set(value) { field = value; invalidate() })
+        set(value) { field = value; invalidate() }
 
     var onSceneChanged: (() -> Unit)? = null
     var onSelectionChanged: ((List<BoardElement>) -> Unit)? = null
@@ -88,9 +86,9 @@ class BoardCanvasView(context: Context) : View(context) {
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f }
     private val contactPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val contactStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.WHITE }
-    private val marqueePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0xFF1682D4.toInt() })
+    private val marqueePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0xFF1682D4.toInt() }
     private val marqueeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0x221682D4 }
-    private val previewWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 4f; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = 0x882875C7.toInt() })
+    private val previewWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 4f; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = 0x882875C7.toInt() }
 
     fun undo() { if (history.isNotEmpty()) { redoStack.addLast(snapshot()); restore(history.removeLast()); changed() } }
     fun redo() { if (redoStack.isNotEmpty()) { history.addLast(snapshot()); restore(redoStack.removeLast()); changed() } }
