@@ -16,7 +16,7 @@ import br.com.qquadros.domain.decodeScene
 import br.com.qquadros.domain.encodeScene
 import br.com.qquadros.ui.BoardCanvasView
 
-class MainActivity : ComponentActivity() {
+@OptIn(ExperimentalMaterial3Api::class)\nclass MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("qquadros", MODE_PRIVATE)
