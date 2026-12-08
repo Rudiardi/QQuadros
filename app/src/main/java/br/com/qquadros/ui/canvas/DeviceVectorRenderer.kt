@@ -134,13 +134,14 @@ object DeviceVectorRenderer {
     ) {
         if (value.isBlank()) return
         val text = value.trim()
-        val measuredWidth = paint.measureText(text)
+        val fittedPaint = Paint(paint)
+        val measuredWidth = fittedPaint.measureText(text)
         if (measuredWidth > maxWidth && maxWidth > 0f) {
-            paint.textSize *= maxWidth / measuredWidth
+            fittedPaint.textSize *= maxWidth / measuredWidth
         }
         canvas.save()
         canvas.scale(1f / GEOMETRY_SCALE_X, 1f / GEOMETRY_SCALE_Y, x, baseline)
-        canvas.drawText(text, x, baseline, paint)
+        canvas.drawText(text, x, baseline, fittedPaint)
         canvas.restore()
     }
 
