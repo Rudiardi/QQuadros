@@ -1,0 +1,17 @@
+package br.com.qquadros
+
+import android.app.Application
+import androidx.room.Room
+import br.com.qquadros.data.local.QQuadrosDatabase
+import br.com.qquadros.data.prefs.AppPreferences
+import br.com.qquadros.data.repo.ProjectRepository
+
+class QQuadrosApp : Application() {
+    val database: QQuadrosDatabase by lazy {
+        Room.databaseBuilder(this, QQuadrosDatabase::class.java, QQuadrosDatabase.NAME)
+            .fallbackToDestructiveMigration()
+            .build()
+    }
+    val repository: ProjectRepository by lazy { ProjectRepository(database) }
+    val preferences: AppPreferences by lazy { AppPreferences(this) }
+}
