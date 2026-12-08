@@ -2,7 +2,6 @@ package br.com.qquadros.ui.designer
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +22,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,13 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import br.com.qquadros.data.repo.ProjectRepository
 import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
-import br.com.qquadros.ui.canvas.DeviceVectorRenderer
-import androidx.compose.ui.graphics.asImageBitmap
 import br.com.qquadros.domain.model.ProjectNote
 import br.com.qquadros.domain.model.ProjectPhoto
 import coil.compose.AsyncImage
@@ -63,29 +62,45 @@ fun PaletteSheetContent(
     onPickElementType: (ElementType) -> Unit
 ) {
     var category by remember { mutableStateOf(DeviceCategory.ALL) }
-    Text("Catalogo de componentes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
+    Text("Catálogo de componentes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         DeviceCategory.entries.forEach { cat ->
-            FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.title) }, modifier = Modifier.padding(end = 5.dp, bottom = 4.dp))
+            FilterChip(
+                selected = category == cat,
+                onClick = { category = cat },
+                label = { Text(cat.title) },
+                leadingIcon = {
+                    Icon(painter = painterResource(IconMapper.forCategory(cat)), contentDescription = null, modifier = Modifier.size(18.dp))
+                },
+                modifier = Modifier.padding(end = 5.dp, bottom = 4.dp)
+            )
         }
     }
     LazyColumn(Modifier.heightIn(max = 520.dp)) {
-        if (category == DeviceCategory.ALL || category == DeviceCategory.LABELS) {
+        if (category == DeviceCategory.ALL || category == DeviceCategory.LABELS || category == DeviceCategory.RAILS || category == DeviceCategory.MARKINGS) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onPickElementType(ElementType.RAIL) }) { Text("Trilho DIN") }
-                    Button(onClick = { onPickElementType(ElementType.TEXT_LABEL) }) { Text("Rotulo de texto") }
-                    Button(onClick = { onPickElementType(ElementType.MARKING) }) { Text("Marcacao") }
+                    FilledTonalButton(onClick = { onPickElementType(ElementType.RAIL) }) {
+                        Icon(painter = painterResource(IconMapper.forElementType(ElementType.RAIL)), null, modifier = Modifier.size(18.dp))
+                        Text("Trilho DIN")
+                    }
+                    FilledTonalButton(onClick = { onPickElementType(ElementType.TEXT_LABEL) }) {
+                        Icon(painter = painterResource(IconMapper.forElementType(ElementType.TEXT_LABEL)), null, modifier = Modifier.size(18.dp))
+                        Text("Rótulo")
+                    }
+                    FilledTonalButton(onClick = { onPickElementType(ElementType.MARKING) }) {
+                        Icon(painter = painterResource(IconMapper.forElementType(ElementType.MARKING)), null, modifier = Modifier.size(18.dp))
+                        Text("Marcação")
+                    }
                 }
             }
         }
         items(DeviceKind.entries.filter { category == DeviceCategory.ALL || it.category == category }) { kind ->
             ListItem(
                 headlineContent = { Text(kind.title) },
-                supportingContent = { Text("${kind.modules} modulo(s) - ${kind.poles} polo(s)") },
+                supportingContent = { Text("${kind.modules} módulo(s) • ${kind.poles} polo(s)") },
                 leadingContent = {
-                    val preview = remember(kind) { DeviceVectorRenderer.previewBitmap(kind) }
-                    Image(bitmap = preview.asImageBitmap(), contentDescription = kind.title, modifier = Modifier.size(42.dp, 58.dp))
+                    Icon(painter = painterResource(IconMapper.forDeviceKind(kind)), contentDescription = kind.title, modifier = Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
                 },
                 trailingContent = { Button(onClick = { onPickKind(kind) }) { Text("Inserir") } }
             )
@@ -118,18 +133,25 @@ fun PropertiesDialog(
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Propriedades do componente") },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                element.kind?.let {
+                    Icon(painter = painterResource(IconMapper.forDeviceKind(it)), null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                    androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
+                }
+                Text(element.kind?.title ?: element.category.title, style = MaterialTheme.typography.labelLarge)
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(element.kind?.title ?: element.category.title, style = MaterialTheme.typography.labelLarge)
-                androidx.compose.material3.OutlinedTextField(value = editLabel, onValueChange = onEditLabel, label = { Text("Identificacao / circuito") }, singleLine = true)
+                androidx.compose.material3.OutlinedTextField(value = editLabel, onValueChange = onEditLabel, label = { Text("Identificação / circuito") }, singleLine = true)
                 if (element.category == br.com.qquadros.domain.model.DeviceCategory.BREAKERS) {
                     androidx.compose.material3.OutlinedTextField(value = editCurrent, onValueChange = onEditCurrent, label = { Text("Corrente nominal (A)") }, singleLine = true)
                     androidx.compose.material3.OutlinedTextField(value = editPoles, onValueChange = onEditPoles, label = { Text("Polos") }, singleLine = true)
                     Text("Curva de disparo")
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         br.com.qquadros.domain.model.TripCurve.entries.forEach { c ->
-                            FilterChip(selected = editCurve == c, onClick = { onEditCurve(c) }, label = { Text(if (c == br.com.qquadros.domain.model.TripCurve.NONE) "-" else c.name) })
+                            FilterChip(selected = editCurve == c, onClick = { onEditCurve(c) }, label = { Text(if (c == br.com.qquadros.domain.model.TripCurve.NONE) "—" else c.name) })
                         }
                     }
                 }
@@ -150,21 +172,21 @@ fun PropertiesDialog(
                             FilterChip(selected = editSpdClass == c, onClick = { onEditSpdClass(c) }, label = { Text(c.name.removePrefix("TEST_CLASS_").replace("_", "")) })
                         }
                     }
-                    androidx.compose.material3.OutlinedTextField(value = editUp, onValueChange = onEditUp, label = { Text("Tensao de protecao Up (V)") }, singleLine = true)
+                    androidx.compose.material3.OutlinedTextField(value = editUp, onValueChange = onEditUp, label = { Text("Tensão de proteção Up (V)") }, singleLine = true)
                     androidx.compose.material3.OutlinedTextField(value = editIn, onValueChange = onEditIn, label = { Text("Corrente In (kA)") }, singleLine = true)
                     androidx.compose.material3.OutlinedTextField(value = editImax, onValueChange = onEditImax, label = { Text("Corrente Imax (kA)") }, singleLine = true)
                 }
                 if (element.category == br.com.qquadros.domain.model.DeviceCategory.METERS) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FilterChip(selected = editVoltageSystem == br.com.qquadros.domain.model.VoltageSystem.MONOPHASE, onClick = { onEditVoltageSystem(br.com.qquadros.domain.model.VoltageSystem.MONOPHASE) }, label = { Text("Monofasico") })
-                        FilterChip(selected = editVoltageSystem == br.com.qquadros.domain.model.VoltageSystem.TRIPHASE, onClick = { onEditVoltageSystem(br.com.qquadros.domain.model.VoltageSystem.TRIPHASE) }, label = { Text("Trifasico") })
+                        FilterChip(selected = editVoltageSystem == br.com.qquadros.domain.model.VoltageSystem.MONOPHASE, onClick = { onEditVoltageSystem(br.com.qquadros.domain.model.VoltageSystem.MONOPHASE) }, label = { Text("Monofásico") })
+                        FilterChip(selected = editVoltageSystem == br.com.qquadros.domain.model.VoltageSystem.TRIPHASE, onClick = { onEditVoltageSystem(br.com.qquadros.domain.model.VoltageSystem.TRIPHASE) }, label = { Text("Trifásico") })
                     }
                 }
                 if (element.category == br.com.qquadros.domain.model.DeviceCategory.INDICATORS) {
                     androidx.compose.material3.OutlinedTextField(value = editIndicatorCount, onValueChange = onEditIndicatorCount, label = { Text("Quantidade de indicadores") }, singleLine = true)
                 }
                 if (element.type == br.com.qquadros.domain.model.ElementType.TEXT_LABEL || element.type == br.com.qquadros.domain.model.ElementType.MARKING) {
-                    androidx.compose.material3.OutlinedTextField(value = editModuleCount, onValueChange = onEditModuleCount, label = { Text("Modulos") }, singleLine = true)
+                    androidx.compose.material3.OutlinedTextField(value = editModuleCount, onValueChange = onEditModuleCount, label = { Text("Módulos") }, singleLine = true)
                     androidx.compose.material3.OutlinedTextField(value = editTextSize, onValueChange = onEditTextSize, label = { Text("Tamanho do texto") }, singleLine = true)
                     Text("Estilo")
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -174,7 +196,7 @@ fun PropertiesDialog(
                     }
                 }
                 androidx.compose.material3.OutlinedTextField(value = editColor, onValueChange = onEditColor, label = { Text("Cor (hex)") }, singleLine = true)
-                Text("1 modulo = 17,5 mm - largura: ${element.modules} modulo(s)", style = MaterialTheme.typography.bodySmall)
+                Text("1 módulo = 17,5 mm • largura: ${element.modules} módulo(s)", style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onApply) { Text("Aplicar") } },
@@ -206,7 +228,7 @@ fun CanvasSettingsSheet(
     onGrid: () -> Unit
 ) {
     Column(Modifier.padding(16.dp)) {
-        Text("Configuracoes do canvas", style = MaterialTheme.typography.titleLarge)
+        Text("Configurações do canvas", style = MaterialTheme.typography.titleLarge)
         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
         Text("Tema")
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -230,7 +252,7 @@ fun NotesSheetContent(projectId: String, repository: ProjectRepository) {
         OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Nova nota") }, modifier = Modifier.fillMaxWidth())
         FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             colorList.forEach { hex ->
-                FilterChip(selected = color == hex, onClick = { color = hex }, label = { Text("-", color = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex))) })
+                FilterChip(selected = color == hex, onClick = { color = hex }, label = { Text("•", color = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex))) })
             }
         }
         Button(onClick = {
