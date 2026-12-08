@@ -90,22 +90,32 @@ object DeviceVectorRenderer {
     private fun deviceColor(e: BoardElement, fallback: Int): Int =
         runCatching { Color.parseColor(e.color) }.getOrDefault(fallback)
 
+    // O Canvas usa uma transformação não uniforme para respeitar 40x184 por módulo.
+    // Compensamos os raios para parafusos e bornes continuarem circulares na tela.
+    private fun hardwareOval(canvas: Canvas, x: Float, y: Float, radius: Float, paint: Paint) {
+        val rx = radius / (40f / 52f)
+        val ry = radius / (184f / 82f)
+        canvas.drawOval(RectF(x - rx, y - ry, x + rx, y + ry), paint)
+    }
+
     private fun screw(canvas: Canvas, x: Float, y: Float, radius: Float = 5f) {
-        canvas.drawCircle(x, y, radius, fill(0xFF66727C.toInt()))
-        canvas.drawCircle(x, y, radius - 1f, fill(0xFFCAD0D5.toInt()))
-        canvas.drawCircle(x, y, radius - 1f, stroke(0xFF59636B.toInt(), .9f))
-        val d = radius * .52f
+        hardwareOval(canvas, x, y, radius, fill(0xFF66727C.toInt()))
+        hardwareOval(canvas, x, y, radius - 1f, fill(0xFFCAD0D5.toInt()))
+        hardwareOval(canvas, x, y, radius - 1f, stroke(0xFF59636B.toInt(), .9f))
+        val dx = radius * .52f / (40f / 52f)
+        val dy = radius * .52f / (184f / 82f)
         val p = stroke(0xFF46515A.toInt(), 1.3f)
-        canvas.drawLine(x - d, y - d, x + d, y + d, p)
-        canvas.drawLine(x - d, y + d, x + d, y - d, p)
-        canvas.drawCircle(x, y, 1f, fill(0xFF66727C.toInt()))
+        canvas.drawLine(x - dx, y - dy, x + dx, y + dy, p)
+        canvas.drawLine(x - dx, y + dy, x + dx, y - dy, p)
+        hardwareOval(canvas, x, y, 1f, fill(0xFF66727C.toInt()))
     }
 
     private fun terminal(canvas: Canvas, x: Float, y: Float, radius: Float = 5.3f) {
-        canvas.drawCircle(x, y, radius + 1f, fill(0xFF626D75.toInt()))
-        canvas.drawCircle(x, y, radius, fill(0xFF222A30.toInt()))
-        canvas.drawCircle(x, y, radius - 1.4f, fill(0xFF89949C.toInt()))
-        canvas.drawLine(x - radius * .48f, y, x + radius * .48f, y, stroke(0xFF303940.toInt(), 1.2f))
+        hardwareOval(canvas, x, y, radius + 1f, fill(0xFF626D75.toInt()))
+        hardwareOval(canvas, x, y, radius, fill(0xFF222A30.toInt()))
+        hardwareOval(canvas, x, y, radius - 1.4f, fill(0xFF89949C.toInt()))
+        val half = radius * .48f / (40f / 52f)
+        canvas.drawLine(x - half, y, x + half, y, stroke(0xFF303940.toInt(), 1.2f))
     }
 
     private fun label(canvas: Canvas, value: String, x: Float, y: Float, size: Float, color: Int = INK, bold: Boolean = true) {
