@@ -508,10 +508,12 @@ class BoardCanvasView(context: Context) : View(context) {
             val a = byId[wire.fromId] ?: return@firstOrNull false
             val b = byId[wire.toId] ?: return@firstOrNull false
             val p1 = terminalPoint(a, wire.fromContactIndex); val p2 = terminalPoint(b, wire.toContactIndex)
+            val obstacles = elements.filter { it.id != a.id && it.id != b.id }
+                .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
             val points = if (wire.bendX != null && wire.bendY != null) listOf(
                 android.graphics.PointF(p1.first,p1.second), android.graphics.PointF(wire.bendX!!,p1.second),
                 android.graphics.PointF(wire.bendX!!,wire.bendY!!), android.graphics.PointF(p2.first,wire.bendY!!), android.graphics.PointF(p2.first,p2.second)
-            ) else WireRouter.route(android.graphics.PointF(p1.first,p1.second), android.graphics.PointF(p2.first,p2.second), emptyList(), emptyList()).points
+            ) else WireRouter.route(android.graphics.PointF(p1.first,p1.second), android.graphics.PointF(p2.first,p2.second), obstacles, emptyList()).points
             points.zipWithNext().any { (u,v) ->
                 val dx=v.x-u.x; val dy=v.y-u.y
                 val len2=dx*dx+dy*dy
