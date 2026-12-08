@@ -1,10 +1,7 @@
 package br.com.qquadros.ui.nav
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -17,8 +14,6 @@ import br.com.qquadros.ui.customdevice.AddCustomDeviceViewModel
 import br.com.qquadros.ui.customdevice.CustomDevicesListScreen
 import br.com.qquadros.ui.designer.BoardDesignerScreen
 import br.com.qquadros.ui.designer.BoardDesignerViewModel
-import br.com.qquadros.ui.dialogs WhatsNewDialog
-import br.com.qquadros.ui.dialogs.RoadmapBottomSheet
 import br.com.qquadros.ui.legend.LegendEditorScreen
 import br.com.qquadros.ui.legend.LegendsListScreen
 import br.com.qquadros.ui.legend.LegendsViewModel
@@ -100,10 +95,12 @@ fun QQuadrosNavGraph(
             Routes.ICON_PICKER,
             arguments = listOf(navArgument("target") { type = NavType.StringType })
         ) { entry ->
-            val target = entry.arguments?.getString("target").orEmpty()
             IconPickerScreen(
                 onBack = { navController.popBackStack() },
-                onPick = { icon -> navController.previousBackStackEntry?.savedStateHandle?.set("icon", icon); navController.popBackStack() }
+                onPick = { icon ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set("icon", icon)
+                    navController.popBackStack()
+                }
             )
         }
         composable(
