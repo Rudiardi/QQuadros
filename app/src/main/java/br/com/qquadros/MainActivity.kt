@@ -55,6 +55,8 @@ class MainActivity : ComponentActivity() {
                 var showNewProject by remember { mutableStateOf(false) }
                 var projectName by remember { mutableStateOf("") }
                 var wireMode by remember { mutableStateOf(false) }
+                var wireColor by remember { mutableStateOf("#2875C7") }
+                var wireSection by remember { mutableStateOf("2,5") }
                 var search by remember { mutableStateOf("") }
                 fun persist(){
                     val current=active?:return
@@ -89,10 +91,20 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick={canvas?.fitView()}){Text("Ajustar")}
                                 TextButton(onClick={canvas?.let{it.showGrid=!it.showGrid}}){Text("Grade")}
                             }
+                            if(wireMode) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+                                Text("Cor",style=MaterialTheme.typography.labelSmall)
+                                listOf("#2875C7","#8B5A2B","#20252B","#68717C","#1976D2","#D32F2F","#2E7D32","#E0A000").forEach{hex->
+                                    FilterChip(selected=wireColor==hex,onClick={wireColor=hex},label={Text("●",color=Color(android.graphics.Color.parseColor(hex)))},modifier=Modifier.padding(horizontal=2.dp))
+                                }
+                                Text("Seção",style=MaterialTheme.typography.labelSmall)
+                                listOf("0,75","1,0","1,5","2,5","4","6","10","16","25").forEach{section->
+                                    FilterChip(selected=wireSection==section,onClick={wireSection=section},label={Text(section)},modifier=Modifier.padding(horizontal=2.dp))
+                                }
+                            }
                             AndroidView(factory={ctx->BoardCanvasView(ctx).also{v->
                                 canvas=v;active?.scene?.let{v.objects.addAll(decodeObjects(it));v.wires.addAll(decodeWires(it))}
-                                v.onSceneChanged={saved=false};v.onSelectionChanged={obj->selectedObject=obj;if(obj!=null){editLabel=obj.label;editCurrent=obj.ratedCurrent.toString();editPoles=obj.poles.toString();editCurve=obj.tripCurve;showProperties=true}}
-                            }},modifier=Modifier.weight(1f).fillMaxWidth(),update={v->canvas=v;v.pendingKind=pending;v.wireMode=wireMode})
+                                v.wireColor=wireColor;v.wireSection=wireSection;v.onSceneChanged={saved=false};v.onSelectionChanged={obj->selectedObject=obj;if(obj!=null){editLabel=obj.label;editCurrent=obj.ratedCurrent.toString();editPoles=obj.poles.toString();editCurve=obj.tripCurve;showProperties=true}}
+                            }},modifier=Modifier.weight(1f).fillMaxWidth(),update={v->canvas=v;v.pendingKind=pending;v.wireMode=wireMode;v.wireColor=wireColor;v.wireSection=wireSection})
                             Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){
                                 Text("${canvas?.objects?.size?:0} componentes • ${canvas?.wires?.size?:0} fios",style=MaterialTheme.typography.labelMedium)
                                 Button(onClick=::persist){Text("Salvar projeto")}
