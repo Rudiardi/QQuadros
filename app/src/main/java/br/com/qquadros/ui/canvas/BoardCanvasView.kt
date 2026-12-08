@@ -681,9 +681,15 @@ class BoardCanvasView(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (wireDownId != null && selectedWireId == wireDownId && wirePathEditMode && !wireLongPressHandled) {
+                if (wireDownId != null && selectedWireId == wireDownId && wirePathEditMode) {
+                    wireLongPressRunnable?.let { removeCallbacks(it) }; wireLongPressRunnable = null
+                    wireLongPressHandled = true
                     val activeWire = wires.firstOrNull { it.id == wireDownId }
-                    if (activeWire != null) { activeWire.bendX = x; activeWire.bendY = y; invalidate() }
+                    if (activeWire != null) {
+                        activeWire.bendX = x; activeWire.bendY = y
+                        dragStarted = true
+                        invalidate()
+                    }
                     return true
                 }
                 if (wireDownId != null) { if (abs(screenX-lastScreenX)+abs(screenY-lastScreenY) > touchSlop) { wireLongPressRunnable?.let { removeCallbacks(it) }; wireLongPressRunnable=null } ; return true }
@@ -738,7 +744,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 cancelPendingLongPress()
                 wireLongPressRunnable?.let { removeCallbacks(it) }; wireLongPressRunnable = null
                 if (wireDownId != null) {
-                    val edited = wireDownId != null && selectedWireId == wireDownId && wirePathEditMode && !wireLongPressHandled
+                    val edited = wireDownId != null && selectedWireId == wireDownId && wirePathEditMode && dragStarted
                     if (edited) changed()
                     wireDownId = null; wireLongPressHandled = false; dragStarted = false
                     return true
