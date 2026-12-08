@@ -13,17 +13,17 @@ class ContactOverlayView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     var elements: List<BoardElement> = emptyList()
-        set(value) { field = value; invalidate() })
+        set(value) { field = value; invalidate() }
     var selectedIds: Set<String> = emptySet()
-        set(value) { field = value; invalidate() })
+        set(value) { field = value; invalidate() }
     var highlightContactIndex: Int = -1
-        set(value) { field = value; invalidate() })
+        set(value) { field = value; invalidate() }
     var modulePx: Float = 52f
     var heightPx: Float = 82f
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.WHITE }
-    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 11f; color = Color.WHITE })
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 11f; color = Color.WHITE }
 
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
