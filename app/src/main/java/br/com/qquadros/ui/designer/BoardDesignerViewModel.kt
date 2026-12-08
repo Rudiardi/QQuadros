@@ -15,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -49,6 +48,8 @@ class BoardDesignerViewModel(
     val showExportSheet = MutableStateFlow(false)
     val showSettingsSheet = MutableStateFlow(false)
     val showNotesSheet = MutableStateFlow(false)
+    val showPhotosSheet = MutableStateFlow(false)
+    val showQrDialog = MutableStateFlow(false)
     val showWireStartDialog = MutableStateFlow(false)
 
     private val _elementCount = MutableStateFlow(0)
@@ -117,15 +118,32 @@ class BoardDesignerViewModel(
 
     fun saveScene() {
         val view = canvasView ?: return
-        val scene = BoardScene(
+        val scene = currentScene()
+        viewModelScope.launch {
+            repository.saveScene(projectId, scene)
+            saved.value = true
+        }
+    }
+
+    fun currentScene(): BoardScene {
+        val view = canvasView ?: return BoardScene()
+        return BoardScene(
             elements = view.elements.toList(),
             wires = view.wires.toList(),
             theme = canvasTheme.value,
             showGrid = showGrid.value
         )
-        viewModelScope.launch {
-            repository.saveScene(projectId, scene)
-            saved.value = true
+    }
+
+    fun currentSceneJson(): String = br.com.qquadros.domain.model.SceneCodec.encode(currentScene())
+
+    fun importSceneFromJson(json: String) {
+        val scene = br.com.qquadros.domain.model.SceneCodec.decode(json)
+        canvasView?.let { v ->
+            v.loadElements(scene.elements, scene.wires)
+            canvasTheme.value = scene.theme
+            v.theme = scene.theme
+            markDirty()
         }
     }
 
@@ -143,15 +161,8 @@ class BoardDesignerViewModel(
         canvasView?.wireSection = wireSection.value
     }
 
-    fun setWireColor(color: String) {
-        wireColor.value = color
-        canvasView?.wireColor = color
-    }
-
-    fun setWireSection(section: String) {
-        wireSection.value = section
-        canvasView?.wireSection = section
-    }
+    fun setWireColor(color: String) { wireColor.value = color; canvasView?.wireColor = color }
+    fun setWireSection(section: String) { wireSection.value = section; canvasView?.wireSection = section }
 
     fun setPendingKind(kind: DeviceKind?) {
         pendingKind.value = kind
@@ -167,26 +178,10 @@ class BoardDesignerViewModel(
         canvasView?.pendingElementType = type
     }
 
-    fun toggleMultiSelect() {
-        multiSelect.value = !multiSelect.value
-        canvasView?.multiSelect = multiSelect.value
-    }
-
-    fun toggleContacts() {
-        showContacts.value = !showContacts.value
-        canvasView?.showContacts = showContacts.value
-    }
-
-    fun setTheme(theme: CanvasTheme) {
-        canvasTheme.value = theme
-        canvasView?.theme = theme
-        markDirty()
-    }
-
-    fun toggleGrid() {
-        showGrid.value = !showGrid.value
-        canvasView?.showGrid = showGrid.value
-    }
+    fun toggleMultiSelect() { multiSelect.value = !multiSelect.value; canvasView?.multiSelect = multiSelect.value }
+    fun toggleContacts() { showContacts.value = !showContacts.value; canvasView?.showContacts = showContacts.value }
+    fun setTheme(theme: CanvasTheme) { canvasTheme.value = theme; canvasView?.theme = theme; markDirty() }
+    fun toggleGrid() { showGrid.value = !showGrid.value; canvasView?.showGrid = showGrid.value }
 
     fun undo() { canvasView?.undo(); updateStats() }
     fun redo() { canvasView?.redo(); updateStats() }
@@ -211,4 +206,20 @@ class BoardDesignerViewModel(
             isLocked.value = newState == ProjectLockState.LOCKED
         }
     }
+
+    fun showExport() { showExportSheet.value = true }
+    fun hideExport() { showExportSheet.value = false }
+    fun showSettings() { showSettingsSheet.value = true }
+    fun hideSettings() { showSettingsSheet.value = false }
+    fun showNotes() { showNotesSheet.value = true }
+    fun hideNotes() { showNotesSheet.value = false }
+    fun showPhotos() { showPhotosSheet.value = true }
+    fun hidePhotos() { showPhotosSheet.value = false }
+    fun showQr() { showQrDialog.value = true }
+    fun hideQr() { showQrDialog.value = false }
+    fun showPalette() { showPalette.value = true }
+    fun hidePalette() { showPalette.value = false }
+
+    val projectIdValue: String get() = projectId
+    val repositoryValue: ProjectRepository get() = repository
 }
