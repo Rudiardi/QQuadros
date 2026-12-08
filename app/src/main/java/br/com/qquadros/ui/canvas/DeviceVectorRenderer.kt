@@ -51,8 +51,8 @@ object DeviceVectorRenderer {
                 DeviceCategory.SURGE -> drawSurge(canvas, e, local)
                 DeviceCategory.CONTACTORS -> drawContactor(canvas, e, local)
                 DeviceCategory.METERS -> drawMeter(canvas, e, local)
-                DeviceCategory.INDICATORS -> if (e.kind?.name == "VOLTMETER" || e.kind?.name == "AMMETER") drawMeter(canvas, e, r) else drawIndicator(canvas, e, r)
-                DeviceCategory.BUSBARS -> if (e.kind?.name == "DISTRIBUTION_BLOCK") drawDistributionBlock(canvas, e, r) else drawBusbar(canvas, e, r)
+                DeviceCategory.INDICATORS -> if (e.kind?.name == "VOLTMETER" || e.kind?.name == "AMMETER") drawMeter(canvas, e, local) else drawIndicator(canvas, e, local)
+                DeviceCategory.BUSBARS -> if (e.kind?.name == "DISTRIBUTION_BLOCK") drawDistributionBlock(canvas, e, local) else drawBusbar(canvas, e, local)
                 DeviceCategory.RAILS -> drawRail(canvas, local)
                 else -> drawAccessory(canvas, e, local, textColor)
             }
@@ -148,20 +148,27 @@ object DeviceVectorRenderer {
                 canvas.drawLine(left, r.top + 4f, left, r.bottom - 4f, stroke(0xFFB7C0C7.toInt(), 1.1f))
                 canvas.drawLine(left + 2f, r.top + 5f, left + 2f, r.bottom - 5f, stroke(Color.WHITE, .8f))
             }
-            terminal(canvas, cx, r.top + 8f, 5f)
-            terminal(canvas, cx, r.bottom - 8f, 5f)
-            canvas.drawRect(left + 3f, r.top + 18f, right - 3f, r.top + 27f, fill(RED))
+            // Rebaixos de acesso aos bornes e parafusos metálicos.
+            val shroudTop = RectF(left + 4f, r.top + 3f, right - 4f, r.top + 15f)
+            val shroudBottom = RectF(left + 4f, r.bottom - 15f, right - 4f, r.bottom - 3f)
+            canvas.drawRoundRect(shroudTop, 2f, 2f, fill(0xFFE0E4E7.toInt()))
+            canvas.drawRoundRect(shroudBottom, 2f, 2f, fill(0xFFE0E4E7.toInt()))
+            screw(canvas, cx, r.top + 8f, 4.2f)
+            screw(canvas, cx, r.bottom - 8f, 4.2f)
+            canvas.drawRoundRect(RectF(left + 4f, r.top + 18f, right - 4f, r.top + 29f), 2f, 2f, fill(0xFF343D45.toInt()))
             label(canvas, if (i == 0) "MCB" else if (i == 1 && e.kind?.name?.contains("1PN") == true) "N" else "L" + (i + 1),
-                cx, r.top + 25f, 6.2f, Color.WHITE)
-            label(canvas, e.tripCurve.name + e.ratedCurrent, cx, r.top + 39f, if (cell < 48f) 8f else 10f)
-            val leverW = (cell * .38f).coerceAtLeast(13f)
-            val lever = RectF(cx - leverW / 2f, r.top + 43f, cx + leverW / 2f, r.top + 65f)
-            canvas.drawRoundRect(RectF(lever.left - 2f, lever.top - 2f, lever.right + 2f, lever.bottom + 1f), 4f, 4f, fill(0xFF343C43.toInt()))
-            canvas.drawRoundRect(lever, 3f, 3f, fill(0xFF20272D.toInt()))
-            canvas.drawRoundRect(RectF(lever.left + 2f, lever.top + 2f, lever.right - 2f, lever.top + 8f), 2f, 2f, fill(0xFF69747D.toInt()))
-            canvas.drawLine(lever.left + 3f, lever.top + 10f, lever.right - 3f, lever.top + 10f, stroke(0xFF8D979E.toInt(), .8f))
+                cx, r.top + 26f, 6.2f, Color.WHITE)
+            // Etiqueta técnica gravada no frontal.
+            canvas.drawRoundRect(RectF(left + 5f, r.top + 32f, right - 5f, r.top + 43f), 1.5f, 1.5f, fill(0xFFE5E8EA.toInt()))
+            label(canvas, e.tripCurve.name + e.ratedCurrent, cx, r.top + 40f, if (cell < 48f) 8f else 10f)
+            label(canvas, "230/400V  6kA", cx, r.top + 49f, 4.8f, 0xFF66727B.toInt(), false)
+            val leverW = (cell * .43f).coerceAtLeast(13f)
+            val lever = RectF(cx - leverW / 2f, r.top + 51f, cx + leverW / 2f, r.top + 70f)
+            canvas.drawRoundRect(RectF(lever.left - 2.5f, lever.top - 2f, lever.right + 2.5f, lever.bottom + 2f), 4f, 4f, fill(0xFFB8C0C6.toInt()))
+            canvas.drawRoundRect(lever, 3f, 3f, fill(0xFF252D34.toInt()))
+            canvas.drawRoundRect(RectF(lever.left + 2f, lever.top + 2f, lever.right - 2f, lever.top + 7f), 2f, 2f, fill(0xFF75818A.toInt()))
+            canvas.drawLine(lever.left + 3f, lever.top + 10f, lever.right - 3f, lever.top + 10f, stroke(0xFF9BA4AA.toInt(), .8f))
             label(canvas, "I  ON", cx, r.bottom - 1.5f, 5.5f, 0xFF45515A.toInt(), false)
-            if (cell > 45f) label(canvas, "230/400V", cx, r.top + 34f, 5.2f, 0xFF66727B.toInt(), false)
         }
         canvas.drawRoundRect(RectF(r.left + 2f, r.top + 2f, r.right - 2f, r.bottom - 2f), 3f, 3f, stroke(0xFF87919A.toInt(), .7f))
     }
@@ -222,13 +229,17 @@ object DeviceVectorRenderer {
             if (i > 0) canvas.drawLine(left, r.top + 3f, left, r.bottom - 3f, stroke(0xFFB6C0C7.toInt(), 1f))
             terminal(canvas, cx, r.top + 8f, 4.7f)
             terminal(canvas, cx, r.bottom - 8f, 4.7f)
-            val capColor = when (i) { 0 -> 0xFFB9A36A.toInt(); 1 -> 0xFF66717A.toInt(); 2 -> 0xFF4D657D.toInt(); else -> 0xFF4A8BA6.toInt() }
-            val cap = RectF(left + 4f, r.top + 19f, left + cell - 4f, r.bottom - 17f)
+            val capColor = when (i) { 0 -> 0xFFF0F2F3.toInt(); 1 -> 0xFFE5E9EC.toInt(); 2 -> 0xFFDDE4E9.toInt(); else -> 0xFFE8ECEF.toInt() }
+            val cap = RectF(left + 4f, r.top + 18f, left + cell - 4f, r.bottom - 16f)
             canvas.drawRoundRect(cap, 3f, 3f, fill(capColor))
-            canvas.drawRoundRect(cap, 3f, 3f, stroke(0xFF39444D.toInt(), 1f))
-            canvas.drawRoundRect(RectF(cap.left + 3f, cap.top + 5f, cap.right - 3f, cap.top + 15f), 2f, 2f, fill(0xFF242B30.toInt()))
-            canvas.drawRoundRect(RectF(cap.left + 4f, cap.top + 6f, cap.right - 4f, cap.top + 13f), 1f, 1f, fill(if (i == 0) 0xFF25864A.toInt() else 0xFFCCB64B.toInt()))
-            label(canvas, if (i == poles - 1 && poles > 1) "N" else "L" + (i + 1), cx, r.bottom - 19f, 6f, Color.WHITE)
+            canvas.drawRoundRect(cap, 3f, 3f, stroke(0xFF65727B.toInt(), 1f))
+            // Cartucho substituível e sua linha de extração.
+            canvas.drawLine(cap.left + 2f, cap.top + 4f, cap.right - 2f, cap.top + 4f, stroke(0xFF9BA5AC.toInt(), 1f))
+            canvas.drawRoundRect(RectF(cap.left + 3f, cap.top + 9f, cap.right - 3f, cap.top + 25f), 2f, 2f, fill(0xFF252D33.toInt()))
+            val status = if (e.label.contains("FIM", true) || e.label.contains("FALHA", true)) 0xFFE23C43.toInt() else 0xFF35A85B.toInt()
+            canvas.drawRoundRect(RectF(cap.left + 5f, cap.top + 11f, cap.right - 5f, cap.top + 23f), 1.5f, 1.5f, fill(status))
+            label(canvas, if (i == poles - 1 && poles > 1) "N" else "L" + (i + 1), cx, r.bottom - 19f, 6f, 0xFF3C4850.toInt())
+            label(canvas, "T2", cx, cap.bottom - 3f, 5f, 0xFF53616B.toInt(), false)
         }
         label(canvas, "DPS", r.centerX(), r.top + 15f, 7f, INK)
         label(canvas, "Up " + e.upVoltage + "V", r.centerX(), r.bottom - 2f, 6f, INK, false)
@@ -239,6 +250,12 @@ object DeviceVectorRenderer {
         val poles = e.poles.coerceIn(1, 4)
         val cell = r.width() / poles
         label(canvas, "CONTACTOR", r.centerX(), r.top + 11f, 7f)
+        // Ranhuras de ventilação moldadas na tampa frontal.
+        for (i in 0..3) {
+            val yy = r.top + 20f + i * 4f
+            canvas.drawLine(r.left + 4f, yy, r.left + 12f, yy, stroke(0xFF9AA4AB.toInt(), 1.2f))
+            canvas.drawLine(r.right - 12f, yy, r.right - 4f, yy, stroke(0xFF9AA4AB.toInt(), 1.2f))
+        }
         for (i in 0 until poles) {
             val cx = r.left + (i + .5f) * cell
             terminal(canvas, cx, r.top + 8f, 4.6f)
