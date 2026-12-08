@@ -14,40 +14,40 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Bathtub
-import androidx.compose.material.icons.rolled.Bed
-import androidx.compose.material.icons.rolled.Cable
-import androidx.compose.material.icons.rolled.Call
-import androidx.compose.material.icons.rolled.Computer
-import androidx.compose.material.icons.rolled.Fence
-import androidx.compose.material.icons.rolled.Garage
-import androidx.compose.material.icons.rolled.GppGood
-import androidx.compose.material.icons.rolled.Home
-import androidx.compose.material.icons.rolled.Hub
-import androidx.compose.material.icons.rolled.Kitchen
-import androidx.compose.material.icons.rolled.Lightbulb
-import androidx.compose.material.icons.rolled.LocalLaundryService
-import androidx.compose.material.icons.rolled.Microwave
-import androidx.compose.material.icons.rolled.MeetingRoom
-import androidx.compose.material.icons.rolled.NotificationsActive
-import androidx.compose.material.icons.rolled.Power
-import androidx.compose.material.icons.rolled.PrecisionManufacturing
-import androidx.compose.material.icons.rolled.Router
-import androidx.compose.material.icons.rolled.Schedule
-import androidx.compose.material.icons.rolled.Shield
-import androidx.compose.material.icons.rolled.Speed
-import androidx.compose.material.icons.rolled.SwapHoriz
-import androidx.compose.material.icons.rolled.Transform
-import androidx.compose.material.icons.rolled.Tune
-import androidx.compose.material.icons.rolled.Tv
-import androidx.compose.material.icons.rolled.ViewAgenda
-import androidx.compose.material.icons.rolled.ViewColumn
-import androidx.compose.material.icons.rolled.Videocam
-import androidx.compose.material.icons.rolled.Wc
-import androidx.compose.material.icons.rolled.Widgets
-import androidx.compose.material.icons.rolled.AddCircle
-import androidx.compose.material.icons.rolled.Bolt
-import androidx.compose.material.icons.rolled.WaterDrop
-import androidx.compose.material.icons.rolled.ToggleOn
+import androidx.compose.material.icons.rounded.Bed
+import androidx.compose.material.icons.rounded.Cable
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Fence
+import androidx.compose.material.icons.rounded.Garage
+import androidx.compose.material.icons.rounded.GppGood
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Kitchen
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.LocalLaundryService
+import androidx.compose.material.icons.rounded.Microwave
+import androidx.compose.material.icons.rounded.MeetingRoom
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Power
+import androidx.compose.material.icons.rounded.PrecisionManufacturing
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Transform
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.ViewColumn
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Wc
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -145,7 +145,7 @@ fun IconPickerScreen(
             ) {
                 items(icons) { entry ->
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(0.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         onClick = { onPick(entry.name) }
                     ) {
