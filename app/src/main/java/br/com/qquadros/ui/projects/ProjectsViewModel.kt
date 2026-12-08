@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.qquadros.data.repo.ProjectRepository
 import br.com.qquadros.domain.model.Project
+import br.com.qquadros.domain.model.Template
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,14 +26,14 @@ class ProjectsViewModel(
 
     fun setSearch(value: String) { _search.value = value }
 
-    fun createProject(name: String, onCreated: (Project) -> Unit) {
+    fun createProject(name: String, onCreated: (Project) -> Unit = {}) {
         viewModelScope.launch {
             val project = repository.createProject(name)
             onCreated(project)
         }
     }
 
-    fun createFromTemplate(name: String, templateId: String, onCreated: (Project) -> Unit) {
+    fun createFromTemplate(name: String, templateId: String, onCreated: (Project) -> Unit = {}) {
         viewModelScope.launch {
             val template = repository.getTemplate(templateId)
             val project = repository.createProject(name, template)
@@ -54,5 +55,18 @@ class ProjectsViewModel(
 
     fun togglePin(id: String) {
         viewModelScope.launch { repository.togglePinned(id) }
+    }
+
+    fun saveAsTemplate(projectId: String, name: String, category: String) {
+        viewModelScope.launch {
+            val project = repository.getProject(projectId) ?: return@launch
+            val template = Template(
+                name = name,
+                description = "Template criado do projeto ${project.name}",
+                sceneJson = project.sceneJson,
+                category = category
+            )
+            repository.upsertTemplate(template)
+        }
     }
 }
