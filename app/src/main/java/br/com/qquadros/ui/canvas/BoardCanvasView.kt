@@ -301,14 +301,24 @@ class BoardCanvasView(context: Context) : View(context) {
             while (y < height / scale + step) { c.drawLine(0f, y, width / scale, y, gridPaint); y += step }
         }
         val byId = elements.associateBy { it.id }
+        // Camada 0: trilhos DIN. Eles ficam sempre atrás de todo o restante.
+        elements.filter { it.type == ElementType.RAIL }.forEach { drawElement(c, it) }
+        snapRailId?.let { railId ->
+            elements.firstOrNull { it.id == railId && it.type == ElementType.RAIL }?.let { rail ->
+                val railRect = RectF(rawBounds(rail)).apply { inset(-5f, -5f) }
+                c.drawRoundRect(railRect, 8f, 8f, snapRailPaint)
+            }
+        }
         val routedWires = mutableMapOf<String, WireRoute>()
         wires.forEach { w ->
             val a = byId[w.fromId]; val b = byId[w.toId]
             if (a != null && b != null) {
                 val start = terminalPoint(a, w.fromContactIndex)
                 val end = terminalPoint(b, w.toContactIndex)
-                val obstacles = elements.filter { it.id != a.id && it.id != b.id }
-                    .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
+                // Trilhos são suporte físico, não obstáculo para o roteamento dos cabos.
+                val obstacles = elements.filter {
+                    it.id != a.id && it.id != b.id && it.type != ElementType.RAIL
+                }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
                 val route = if (w.id == selectedWireId && w.bendX != null && w.bendY != null) {
                     WireRoute(listOf(android.graphics.PointF(start.first, start.second), android.graphics.PointF(w.bendX!!, start.second), android.graphics.PointF(w.bendX!!, w.bendY!!), android.graphics.PointF(end.first, w.bendY!!), android.graphics.PointF(end.first, end.second)))
                 } else WireRouter.route(
@@ -323,14 +333,9 @@ class BoardCanvasView(context: Context) : View(context) {
                 drawWireRoute(c, route, wirePaint)
             }
         }
-        snapRailId?.let { railId ->
-            elements.firstOrNull { it.id == railId }?.let { rail ->
-                val railRect = RectF(rawBounds(rail)).apply { inset(-5f, -5f) }
-                c.drawRoundRect(railRect, 8f, 8f, snapRailPaint)
-            }
-        }
-        elements.sortedBy { if (it.type == ElementType.RAIL) 0 else 1 }.forEach { e -> drawElement(c, e) }
-        if (showContacts || wireMode) elements.forEach { e -> drawContacts(c, e) }
+        // Camada 2: componentes, barramentos, etiquetas e demais elementos.
+        elements.filter { it.type != ElementType.RAIL }.forEach { e -> drawElement(c, e) }
+        if (showContacts || wireMode) elements.filter { it.type != ElementType.RAIL }.forEach { e -> drawContacts(c, e) }
         wires.forEach { wire ->
             val from = byId[wire.fromId]; val to = byId[wire.toId]
             if (from != null && to != null) {
@@ -350,7 +355,7 @@ class BoardCanvasView(context: Context) : View(context) {
             val start = byId[wireStart]
             if (start != null) {
                 val origin = terminalPoint(start, wireStartContactIndex)
-                val obstacles = elements.filter { it.id != start.id }
+                val obstacles = elements.filter { it.id != start.id && it.type != ElementType.RAIL }
                     .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
                 val preview = WireRouter.route(
                     android.graphics.PointF(origin.first, origin.second),
@@ -457,6 +462,30 @@ class BoardCanvasView(context: Context) : View(context) {
         )
     }
 
+    /** Retorna o borne fisicamente mais próximo do toque, sem depender da ordem dos elementos. */
+    private fun contactAt(x: Float, y: Float): Pair<BoardElement, Int>? {
+        val radius = 22f / scale.coerceAtLeast(0.25f)
+        val radiusSquared = radius * radius
+        var best: Triple<BoardElement, Int, Float>? = null
+        elements.asSequence()
+            .filter { it.type != ElementType.RAIL }
+            .forEach { element ->
+                val count = element.poles.coerceIn(1, 8) * 2
+                for (index in 0 until count) {
+                    val point = terminalPoint(element, index)
+                    val dx = point.first - x
+                    val dy = point.second - y
+                    val distanceSquared = dx * dx + dy * dy
+                    if (distanceSquared <= radiusSquared &&
+                        (best == null || distanceSquared < best!!.third)
+                    ) {
+                        best = Triple(element, index, distanceSquared)
+                    }
+                }
+            }
+        return best?.let { it.first to it.second }
+    }
+
     private fun contactIndexNear(element: BoardElement, x: Float, y: Float): Int? {
         val contactCount = element.poles.coerceIn(1, 8) * 2
         val hitRadius = 18f / scale.coerceAtLeast(0.25f)
@@ -508,8 +537,9 @@ class BoardCanvasView(context: Context) : View(context) {
             val a = byId[wire.fromId] ?: return@firstOrNull false
             val b = byId[wire.toId] ?: return@firstOrNull false
             val p1 = terminalPoint(a, wire.fromContactIndex); val p2 = terminalPoint(b, wire.toContactIndex)
-            val obstacles = elements.filter { it.id != a.id && it.id != b.id }
-                .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
+            val obstacles = elements.filter {
+                it.id != a.id && it.id != b.id && it.type != ElementType.RAIL
+            }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
             val points = if (wire.bendX != null && wire.bendY != null) listOf(
                 android.graphics.PointF(p1.first,p1.second), android.graphics.PointF(wire.bendX!!,p1.second),
                 android.graphics.PointF(wire.bendX!!,wire.bendY!!), android.graphics.PointF(p2.first,wire.bendY!!), android.graphics.PointF(p2.first,p2.second)
@@ -590,7 +620,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 cancelPendingLongPress()
                 wireLongPressRunnable?.let { removeCallbacks(it) }; wireLongPressRunnable = null
                 wireLongPressHandled = false
-                val wireHit = wireAt(x, y)
+                val wireHit = if (wireMode) null else wireAt(x, y)
                 if (wireHit != null) {
                     wireDownId = wireHit.id
                     val candidate = wireHit
@@ -612,9 +642,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 pinch = false; panning = false; touchMoved = false; mobileCheckPressed = false
                 val hit = elements.lastOrNull { bounds(it).contains(x, y) }
                 if (wireMode) {
-                    val contact = elements.asReversed().firstNotNullOfOrNull { element ->
-                        contactIndexNear(element, x, y)?.let { index -> element to index }
-                    }
+                    val contact = contactAt(x, y)
                     contact?.let { (target, contactIndex) ->
                         if (wireStart == null) {
                             wireStart = target.id
