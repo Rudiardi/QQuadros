@@ -30,6 +30,7 @@ import java.util.UUID
 
 private data class LocalProject(val id:String=UUID.randomUUID().toString(),val name:String,val scene:String="[]",val updated:Long=System.currentTimeMillis())
 
+@OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
         val prefs=getSharedPreferences("qquadros",MODE_PRIVATE)
@@ -71,8 +72,8 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     topBar={TopAppBar(
                         title={Column{Text("QQuadros",style=MaterialTheme.typography.titleLarge);Text(if(screen=="Quadro") active?.name?: "Novo quadro" else "Projetos e ferramentas",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}},
-                        navigationIcon={if(screen=="Quadro")IconButton(onClick={::persist;screen="Projetos"}){Icon(Icons.Default.ArrowBack,"Voltar")}},
-                        actions={if(screen=="Quadro"){Text(if(saved)"Salvo" else "Salvando…",style=MaterialTheme.typography.labelSmall);Spacer(Modifier.width(8.dp));TextButton(onClick={::persist}){Text("Salvar")}}}
+                        navigationIcon={if(screen=="Quadro")IconButton(onClick={persist();screen="Projetos"}){Icon(Icons.Default.ArrowBack,"Voltar")}},
+                        actions={if(screen=="Quadro"){Text(if(saved)"Salvo" else "Salvando…",style=MaterialTheme.typography.labelSmall);Spacer(Modifier.width(8.dp));TextButton(onClick={persist}){Text("Salvar")}}}
                     )}
                 ){padding->
                     when(screen){
