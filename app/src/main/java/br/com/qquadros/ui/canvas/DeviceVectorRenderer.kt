@@ -118,13 +118,51 @@ object DeviceVectorRenderer {
         canvas.drawLine(x - half, y, x + half, y, stroke(0xFF303940.toInt(), 1.2f))
     }
 
-    private fun label(canvas: Canvas, value: String, x: Float, y: Float, size: Float, color: Int = INK, bold: Boolean = true) {
+    // A geometria dos dispositivos usa escala não uniforme (40/52 no eixo X
+    // e 184/82 no eixo Y). O texto precisa neutralizar essa escala para que
+    // a fonte mantenha proporções normais na tela.
+    private const val GEOMETRY_SCALE_X = 40f / 52f
+    private const val GEOMETRY_SCALE_Y = 184f / 82f
+
+    private fun drawHorizontalText(
+        canvas: Canvas,
+        value: String,
+        x: Float,
+        baseline: Float,
+        paint: Paint,
+        maxWidth: Float = Float.MAX_VALUE
+    ) {
+        if (value.isBlank()) return
+        val text = value.trim()
+        val measuredWidth = paint.measureText(text)
+        if (measuredWidth > maxWidth && maxWidth > 0f) {
+            paint.textSize *= maxWidth / measuredWidth
+        }
+        canvas.save()
+        canvas.scale(1f / GEOMETRY_SCALE_X, 1f / GEOMETRY_SCALE_Y, x, baseline)
+        canvas.drawText(text, x, baseline, paint)
+        canvas.restore()
+    }
+
+    private fun label(
+        canvas: Canvas,
+        value: String,
+        x: Float,
+        y: Float,
+        size: Float,
+        color: Int = INK,
+        bold: Boolean = true,
+        maxWidth: Float = 48f
+    ) {
         if (value.isBlank()) return
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color; textSize = size; textAlign = Paint.Align.CENTER
-            typeface = if (bold) Typeface.create("sans-serif-condensed", Typeface.BOLD) else Typeface.create("sans-serif", Typeface.NORMAL)
+            this.color = color
+            textSize = size
+            textAlign = Paint.Align.CENTER
+            typeface = if (bold) Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                else Typeface.create("sans-serif", Typeface.NORMAL)
         }
-        canvas.drawText(value.take(22), x, y, p)
+        drawHorizontalText(canvas, value.take(22), x, y, p, maxWidth)
     }
 
     private fun drawRail(canvas: Canvas, r: RectF) {
@@ -397,10 +435,31 @@ object DeviceVectorRenderer {
         }
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (background == Color.WHITE || background == 0xFFF7F9FC.toInt()) textColor else INK
-            textSize = e.textSize.coerceIn(7f, 28f); textAlign = Paint.Align.CENTER
+            textSize = e.textSize.coerceIn(7f, 28f)
+            textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
-        canvas.drawText(e.label.take(36), r.centerX(), r.centerY() + p.textSize / 3f, p)
+        val maxTextWidth = (r.width() * GEOMETRY_SCALE_X - 8f).coerceAtLeast(12f)
+        val words = e.label.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val lines = mutableListOf<String>()
+        var currentLine = ""
+        for (word in words) {
+            val candidate = if (currentLine.isEmpty()) word else "$currentLine $word"
+            if (p.measureText(candidate) <= maxTextWidth || currentLine.isEmpty()) {
+                currentLine = candidate
+            } else {
+                lines += currentLine
+                currentLine = word
+            }
+        }
+        if (currentLine.isNotEmpty()) lines += currentLine
+
+        val visibleLines = lines.take(2)
+        val lineHeight = p.textSize * 1.15f
+        val firstBaseline = r.centerY() - (visibleLines.size - 1) * lineHeight / 2f + p.textSize / 3f
+        visibleLines.forEachIndexed { index, line ->
+            drawHorizontalText(canvas, line, r.centerX(), firstBaseline + index * lineHeight, p, maxTextWidth)
+        }
     }
 
     private fun drawCustom(canvas: Canvas, e: BoardElement, r: RectF) {
