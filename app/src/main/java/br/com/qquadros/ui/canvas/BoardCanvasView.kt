@@ -58,6 +58,7 @@ class BoardCanvasView(context: Context) : View(context) {
     private var lastX = 0f
     private var lastY = 0f
     private var scale = 1f
+    private var fitPending = true
     private var offsetX = 0f
     private var offsetY = 0f
     private var pinch = false
@@ -147,13 +148,50 @@ class BoardCanvasView(context: Context) : View(context) {
 
     fun selectedElements(): List<BoardElement> = elements.filter { it.id in selectedIds }
 
-    fun fitView() { scale = 1f; offsetX = 0f; offsetY = 0f; invalidate() }
+    /** Enquadra o conteúdo inteiro e o centraliza na área visível do canvas. */
+    fun fitView() {
+        fitPending = true
+        applyFitView()
+    }
+
+    private fun applyFitView() {
+        if (width <= 0 || height <= 0) {
+            fitPending = true
+            return
+        }
+        fitPending = false
+        if (elements.isEmpty()) {
+            scale = 1f
+            offsetX = width / 2f
+            offsetY = height / 2f
+            invalidate()
+            return
+        }
+
+        val content = RectF(bounds(elements.first()))
+        elements.drop(1).forEach { content.union(bounds(it)) }
+        val horizontalPadding = min(72f, width * .12f).coerceAtLeast(24f)
+        val verticalPadding = min(96f, height * .14f).coerceAtLeast(24f)
+        val availableWidth = (width - horizontalPadding * 2f).coerceAtLeast(1f)
+        val availableHeight = (height - verticalPadding * 2f).coerceAtLeast(1f)
+        val contentWidth = content.width().coerceAtLeast(1f)
+        val contentHeight = content.height().coerceAtLeast(1f)
+        scale = min(availableWidth / contentWidth, availableHeight / contentHeight).coerceIn(.25f, 2.5f)
+        offsetX = (width - contentWidth * scale) / 2f - content.left * scale
+        offsetY = (height - contentHeight * scale) / 2f - content.top * scale
+        invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (fitPending) applyFitView()
+    }
 
     fun loadElements(items: List<BoardElement>, wireList: List<BoardWire>) {
         elements.clear(); elements.addAll(items.map { it.copy() })
         wires.clear(); wires.addAll(wireList.map { it.copy() })
         history.clear(); redoStack.clear()
-        invalidate()
+        fitView()
     }
 
     private fun snapshot(): String = br.com.qquadros.domain.model.SceneCodec.encode(
