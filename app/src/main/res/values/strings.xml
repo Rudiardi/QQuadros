@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QQuadros</string>
+    <string name="projects">Projetos</string>
+    <string name="designer">Editor de quadro</string>
+    <string name="specifications">Especificação de materiais</string>
+    <string name="legends">Legendas</string>
+    <string name="custom_devices">Dispositivos personalizados</string>
+    <string name="qr_scanner">Scanner QR</string>
+    <string name="settings">Configurações</string>
+    <string name="templates">Templates</string>
+    <string name="new_project">Novo projeto</string>
+    <string name="save">Salvar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="confirm">Confirmar</string>
+    <string name="delete">Excluir</string>
+    <string name="duplicate">Duplicar</string>
+    <string name="rename">Renomear</string>
+    <string name="search">Buscar</string>
+    <string name="add">Adicionar</string>
+    <string name="undo">Desfazer</string>
+    <string name="redo">Refazer</string>
+    <string name="wire_mode">Fiação</string>
+    <string name="grid">Grade</string>
+    <string name="fit">Ajustar</string>
+    <string name="export">Exportar</string>
+    <string name="saved">Salvo</string>
+    <string name="saving">Salvando...</string>
+    <string name="locked">Bloqueado</string>
+    <string name="editable">Editável</string>
+</resources>
