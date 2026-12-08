@@ -12,33 +12,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.CropFree
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.GridOn
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Redo
-import androidx.compose.material.icons.filled.RotateRight
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Waves
@@ -61,15 +47,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import br.com.qquadros.domain.model.CanvasTheme
-import br.com.qquadros.domain.model.DeviceCategory
-import br.com.qquadros.domain.model.DeviceKind
-import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.LabelStyle
 import br.com.qquadros.domain.model.RcdType
 import br.com.qquadros.domain.model.SpdClass
@@ -137,30 +119,19 @@ fun BoardDesignerScreen(
         AndroidView(
             factory = { ctx ->
                 BoardCanvasView(ctx).also { v ->
-                    v.wireColor = wireColor
-                    v.wireSection = wireSection
-                    v.theme = theme
-                    v.showGrid = showGrid
+                    v.wireColor = wireColor; v.wireSection = wireSection; v.theme = theme; v.showGrid = showGrid
                     vm.attachCanvas(v)
                 }
             },
             modifier = Modifier.fillMaxSize(),
             update = { v ->
-                v.wireMode = wireMode
-                v.wireColor = wireColor
-                v.wireSection = wireSection
-                v.theme = theme
-                v.showGrid = showGrid
-                v.multiSelect = multiSelect
-                v.pendingKind = pendingKind
+                v.wireMode = wireMode; v.wireColor = wireColor; v.wireSection = wireSection
+                v.theme = theme; v.showGrid = showGrid; v.multiSelect = multiSelect; v.pendingKind = pendingKind
             }
         )
 
         Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(start = 8.dp, top = 8.dp),
+            modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(start = 8.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(Icons.Default.Menu, "Voltar", { vm.saveScene(); onBack() })
@@ -173,43 +144,36 @@ fun BoardDesignerScreen(
         }
 
         Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(end = 8.dp, top = 8.dp)
+            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(end = 8.dp, top = 8.dp)
         ) {
             Column(horizontalAlignment = Alignment.End) {
                 CircleIconButton(Icons.Default.Tune, "Menu", { vm.toggleActionMenu() }, size = 38)
-                DropdownMenu(
-                    expanded = showActionMenu,
-                    onDismissRequest = { vm.hideActionMenu() }
-                ) {
+                DropdownMenu(expanded = showActionMenu, onDismissRequest = { vm.hideActionMenu() }) {
                     DropdownMenuItem(text = { Text("Adicionar componente") }, onClick = { vm.showPalette(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Fiacao") }, onClick = { vm.toggleWireMode(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Fiação") }, onClick = { vm.toggleWireMode(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Materiais / BOM") }, onClick = { onSpecifications(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Legenda") }, onClick = { onLegends(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Exportar / QR") }, onClick = { vm.showExport(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Scanner QR") }, onClick = { onScanner(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Notas") }, onClick = { vm.showNotes(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Fotos") }, onClick = { vm.showPhotos(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Configuracoes do canvas") }, onClick = { vm.showSettings(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Configuracoes do app") }, onClick = { onSettings(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Configurações do canvas") }, onClick = { vm.showSettings(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Configurações do app") }, onClick = { onSettings(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text(if (locked) "Desbloquear projeto" else "Bloquear projeto") }, onClick = { vm.toggleProjectLock(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Bloquear todos elementos") }, onClick = { vm.lockAllElements(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Desbloquear todos elementos") }, onClick = { vm.unlockAllElements(); vm.hideActionMenu() })
                 }
             }
         }
 
-        if (showContacts || !wireMode) {
+        if (!wireMode) {
             val sel = selected
-            if (sel != null && stats.first >= 0) {
-                Box(
-                    Modifier.align(Alignment.TopCenter)
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(top = 60.dp)
-                ) {
+            if (sel != null) {
+                Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 60.dp)) {
                     if (multiSelect) {
                         MultiSelectPanel(
                             count = vm.selectedElementCount(),
+                            onLockAll = { vm.lockAllElements() },
                             onDelete = { vm.deleteSelected() },
                             onDeselect = { vm.clearSelection() }
                         )
@@ -230,33 +194,23 @@ fun BoardDesignerScreen(
 
         if (wireMode) {
             WireControlsBar(
-                color = wireColor,
-                onColor = { vm.setWireColor(it) },
-                section = wireSection,
-                onSection = { vm.setWireSection(it) },
+                color = wireColor, onColor = { vm.setWireColor(it) },
+                section = wireSection, onSection = { vm.setWireSection(it) },
                 onClose = { vm.toggleWireMode() },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
             )
         }
 
         if (!wireMode) {
-            Row(
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Row(modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FloatingActionButton(onClick = { vm.toggleWireMode() }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-                    Icon(Icons.Default.Waves, "Fiacao")
+                    Icon(Icons.Default.Waves, "Fiação")
                 }
-                FloatingActionButton(onClick = { vm.showPalette() }) {
-                    Icon(Icons.Default.Add, "Adicionar")
-                }
+                FloatingActionButton(onClick = { vm.showPalette() }) { Icon(Icons.Default.Add, "Adicionar") }
             }
         }
 
-        Row(
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${stats.first} comp - ${stats.second} fios", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
             if (locked) Text(" - Bloqueado", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         }
@@ -264,10 +218,7 @@ fun BoardDesignerScreen(
 
     if (showPalette) {
         ModalBottomSheet(onDismissRequest = { vm.hidePalette() }) {
-            PaletteSheetContent(
-                onPickKind = { vm.setPendingKind(it); vm.hidePalette() },
-                onPickElementType = { vm.setPendingElementType(it); vm.hidePalette() }
-            )
+            PaletteSheetContent(onPickKind = { vm.setPendingKind(it); vm.hidePalette() }, onPickElementType = { vm.setPendingElementType(it); vm.hidePalette() })
         }
     }
 
@@ -296,11 +247,9 @@ fun BoardDesignerScreen(
                     e.label = editLabel
                     e.ratedCurrent = editCurrent.toIntOrNull() ?: e.ratedCurrent
                     e.poles = (editPoles.toIntOrNull() ?: e.poles).coerceIn(1, 4)
-                    e.tripCurve = editCurve
-                    e.rcdType = editRcdType
+                    e.tripCurve = editCurve; e.rcdType = editRcdType
                     e.sensitivityMa = editSensitivity.toIntOrNull() ?: e.sensitivityMa
-                    e.color = editColor
-                    e.spdClass = editSpdClass
+                    e.color = editColor; e.spdClass = editSpdClass
                     e.upVoltage = editUp.toIntOrNull() ?: e.upVoltage
                     e.inCurrent = editIn.toIntOrNull() ?: e.inCurrent
                     e.imaxCurrent = editImax.toIntOrNull() ?: e.imaxCurrent
@@ -320,25 +269,15 @@ fun BoardDesignerScreen(
         ModalBottomSheet(onDismissRequest = { vm.hideExport() }) {
             ExportSheetContent(
                 onShareImage = {
-                    scope.launch {
-                        val file = withContext(Dispatchers.IO) { ExportUtils.exportSceneImage(context, vm.currentScene(), name) }
-                        ExportUtils.shareFile(context, file, "image/png", "Compartilhar quadro")
-                    }
+                    scope.launch { val file = withContext(Dispatchers.IO) { ExportUtils.exportSceneImage(context, vm.currentScene(), name) }; ExportUtils.shareFile(context, file, "image/png", "Compartilhar quadro") }
                     vm.hideExport()
                 },
                 onShareJson = {
-                    scope.launch {
-                        val file = withContext(Dispatchers.IO) { ExportUtils.exportSceneJson(vm.currentScene(), name) }
-                        ExportUtils.shareFile(context, file, "application/json", "Compartilhar JSON")
-                    }
+                    scope.launch { val file = withContext(Dispatchers.IO) { ExportUtils.exportSceneJson(vm.currentScene(), name) }; ExportUtils.shareFile(context, file, "application/json", "Compartilhar JSON") }
                     vm.hideExport()
                 },
                 onGenerateQr = {
-                    scope.launch {
-                        val bmp = withContext(Dispatchers.IO) { ExportUtils.generateQrBitmap(vm.currentSceneJson()) }
-                        qrBitmap = bmp
-                        vm.showQr()
-                    }
+                    scope.launch { val bmp = withContext(Dispatchers.IO) { ExportUtils.generateQrBitmap(vm.currentSceneJson()) }; qrBitmap = bmp; vm.showQr() }
                     vm.hideExport()
                 },
                 onScanner = { vm.hideExport(); onScanner() }
@@ -353,7 +292,7 @@ fun BoardDesignerScreen(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Image(bitmap = qrBitmap!!.asImageBitmap(), contentDescription = "QR", modifier = Modifier.size(280.dp))
-                    Text("Cena codificada para backup/compartilhamento", style = MaterialTheme.typography.labelSmall)
+                    Text("Aponte a câmera para carregar este projeto", style = MaterialTheme.typography.labelSmall)
                 }
             },
             confirmButton = { TextButton(onClick = { vm.hideQr(); qrBitmap = null }) { Text("Fechar") } }
@@ -367,17 +306,12 @@ fun BoardDesignerScreen(
     }
 
     if (showNotesSheet) {
-        ModalBottomSheet(onDismissRequest = { vm.hideNotes() }) {
-            NotesSheetContent(projectId = vm.projectIdValue, repository = vm.repositoryValue)
-        }
+        ModalBottomSheet(onDismissRequest = { vm.hideNotes() }) { NotesSheetContent(projectId = vm.projectIdValue, repository = vm.repositoryValue) }
     }
 
     if (showPhotosSheet) {
-        ModalBottomSheet(onDismissRequest = { vm.hidePhotos() }) {
-            PhotosSheetContent(projectId = vm.projectIdValue, repository = vm.repositoryValue)
-        }
+        ModalBottomSheet(onDismissRequest = { vm.hidePhotos() }) { PhotosSheetContent(projectId = vm.projectIdValue, repository = vm.repositoryValue) }
     }
 }
 
-private fun BoardDesignerViewModel.selectedElementCount(): Int =
-    selectedElement.value?.let { 1 } ?: 0
+private fun BoardDesignerViewModel.selectedElementCount(): Int = selectedElement.value?.let { 1 } ?: 0

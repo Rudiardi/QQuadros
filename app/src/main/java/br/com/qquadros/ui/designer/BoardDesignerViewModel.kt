@@ -51,7 +51,6 @@ class BoardDesignerViewModel(
     val showPhotosSheet = MutableStateFlow(false)
     val showQrDialog = MutableStateFlow(false)
     val showActionMenu = MutableStateFlow(false)
-    val showWireStartDialog = MutableStateFlow(false)
 
     private val _elementCount = MutableStateFlow(0)
     private val _wireCount = MutableStateFlow(0)
@@ -101,51 +100,30 @@ class BoardDesignerViewModel(
     }
 
     fun detachCanvas() { canvasView = null }
-
-    fun markDirty() {
-        saved.value = false
-        updateStats()
-        scheduleAutoSave()
-    }
+    fun markDirty() { saved.value = false; updateStats(); scheduleAutoSave() }
 
     private var autoSaveJob: kotlinx.coroutines.Job? = null
     private fun scheduleAutoSave() {
         autoSaveJob?.cancel()
-        autoSaveJob = viewModelScope.launch {
-            delay(800)
-            saveScene()
-        }
+        autoSaveJob = viewModelScope.launch { delay(800); saveScene() }
     }
 
     fun saveScene() {
         val view = canvasView ?: return
         val scene = currentScene()
-        viewModelScope.launch {
-            repository.saveScene(projectId, scene)
-            saved.value = true
-        }
+        viewModelScope.launch { repository.saveScene(projectId, scene); saved.value = true }
     }
 
     fun currentScene(): BoardScene {
         val view = canvasView ?: return BoardScene()
-        return BoardScene(
-            elements = view.elements.toList(),
-            wires = view.wires.toList(),
-            theme = canvasTheme.value,
-            showGrid = showGrid.value
-        )
+        return BoardScene(elements = view.elements.toList(), wires = view.wires.toList(), theme = canvasTheme.value, showGrid = showGrid.value)
     }
 
     fun currentSceneJson(): String = br.com.qquadros.domain.model.SceneCodec.encode(currentScene())
 
     fun importSceneFromJson(json: String) {
         val scene = br.com.qquadros.domain.model.SceneCodec.decode(json)
-        canvasView?.let { v ->
-            v.loadElements(scene.elements, scene.wires)
-            canvasTheme.value = scene.theme
-            v.theme = scene.theme
-            markDirty()
-        }
+        canvasView?.let { v -> v.loadElements(scene.elements, scene.wires); canvasTheme.value = scene.theme; v.theme = scene.theme; markDirty() }
     }
 
     private fun updateStats() {
@@ -155,35 +133,19 @@ class BoardDesignerViewModel(
 
     fun toggleWireMode() {
         wireMode.value = !wireMode.value
-        pendingKind.value = null
-        pendingElementType.value = null
+        pendingKind.value = null; pendingElementType.value = null
         canvasView?.wireMode = wireMode.value
         canvasView?.wireColor = wireColor.value
         canvasView?.wireSection = wireSection.value
     }
-
     fun setWireColor(color: String) { wireColor.value = color; canvasView?.wireColor = color }
     fun setWireSection(section: String) { wireSection.value = section; canvasView?.wireSection = section }
-
-    fun setPendingKind(kind: DeviceKind?) {
-        pendingKind.value = kind
-        pendingElementType.value = null
-        canvasView?.pendingKind = kind
-        wireMode.value = false
-        canvasView?.wireMode = false
-    }
-
-    fun setPendingElementType(type: ElementType?) {
-        pendingElementType.value = type
-        pendingKind.value = null
-        canvasView?.pendingElementType = type
-    }
-
+    fun setPendingKind(kind: DeviceKind?) { pendingKind.value = kind; pendingElementType.value = null; canvasView?.pendingKind = kind; wireMode.value = false; canvasView?.wireMode = false }
+    fun setPendingElementType(type: ElementType?) { pendingElementType.value = type; pendingKind.value = null; canvasView?.pendingElementType = type }
     fun toggleMultiSelect() { multiSelect.value = !multiSelect.value; canvasView?.multiSelect = multiSelect.value }
     fun toggleContacts() { showContacts.value = !showContacts.value; canvasView?.showContacts = showContacts.value }
     fun setTheme(theme: CanvasTheme) { canvasTheme.value = theme; canvasView?.theme = theme; markDirty() }
     fun toggleGrid() { showGrid.value = !showGrid.value; canvasView?.showGrid = showGrid.value }
-
     fun undo() { canvasView?.undo(); updateStats() }
     fun redo() { canvasView?.redo(); updateStats() }
     fun deleteSelected() { canvasView?.deleteSelected(); updateStats() }
@@ -194,19 +156,23 @@ class BoardDesignerViewModel(
     fun fitView() { canvasView?.fitView() }
 
     fun updateSelectedElement(block: (BoardElement) -> Unit) {
-        selectedElement.value?.let { el ->
-            block(el)
-            canvasView?.invalidate()
-            markDirty()
-        }
+        selectedElement.value?.let { el -> block(el); canvasView?.invalidate(); markDirty() }
     }
 
     fun toggleSelectedLock() {
-        selectedElement.value?.let { el ->
-            el.locked = !el.locked
-            canvasView?.invalidate()
-            markDirty()
-        }
+        selectedElement.value?.let { el -> el.locked = !el.locked; canvasView?.invalidate(); markDirty() }
+    }
+
+    fun lockAllElements() {
+        canvasView?.elements?.forEach { it.locked = true }
+        canvasView?.invalidate()
+        markDirty()
+    }
+
+    fun unlockAllElements() {
+        canvasView?.elements?.forEach { it.locked = false }
+        canvasView?.invalidate()
+        markDirty()
     }
 
     fun toggleProjectLock() {
