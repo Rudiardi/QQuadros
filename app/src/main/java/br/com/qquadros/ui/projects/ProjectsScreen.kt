@@ -1,6 +1,7 @@
 package br.com.qquadros.ui.projects
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +40,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import br.com.qquadros.ui.common.ConfirmDialog
 import br.com.qquadros.ui.common.QQuadrosTopBar
 import br.com.qquadros.ui.common.TextInputDialog
@@ -114,6 +117,7 @@ fun ProjectsScreen(
                 value = search,
                 onValueChange = vm::setSearch,
                 label = { Text("Buscar projeto") },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
@@ -124,11 +128,31 @@ fun ProjectsScreen(
             Spacer(Modifier.height(8.dp))
 
             if (projects.isEmpty()) {
-                Text(
-                    "Nenhum projeto salvo ainda. Toque em + para criar seu primeiro quadro.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 24.dp)
-                )
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            "Seu próximo quadro começa aqui",
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Ainda não há projetos salvos. Toque no botão + para criar seu primeiro quadro elétrico.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            lineHeight = 25.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(projects, key = { it.id }) { project ->
