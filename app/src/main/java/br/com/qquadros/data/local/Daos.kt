@@ -109,11 +109,17 @@ interface NoteDao {
     @Query("SELECT * FROM project_notes WHERE projectId = :pid ORDER BY createdAt DESC")
     fun observeForProject(pid: String): Flow<List<ProjectNoteEntity>>
 
+    @Query("SELECT * FROM project_notes WHERE id = :id")
+    suspend fun getById(id: String): ProjectNoteEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(note: ProjectNoteEntity)
 
     @Query("DELETE FROM project_notes WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM project_notes WHERE projectId = :pid")
+    suspend fun deleteForProject(pid: String)
 }
 
 @Dao
@@ -121,9 +127,15 @@ interface PhotoDao {
     @Query("SELECT * FROM project_photos WHERE projectId = :pid ORDER BY sortOrder ASC")
     fun observeForProject(pid: String): Flow<List<ProjectPhotoEntity>>
 
+    @Query("SELECT * FROM project_photos WHERE id = :id")
+    suspend fun getById(id: String): ProjectPhotoEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(photo: ProjectPhotoEntity)
 
     @Query("DELETE FROM project_photos WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM project_photos WHERE projectId = :pid")
+    suspend fun deleteForProject(pid: String)
 }
