@@ -3,8 +3,8 @@ package br.com.qquadros
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,7 +16,8 @@ import br.com.qquadros.domain.decodeScene
 import br.com.qquadros.domain.encodeScene
 import br.com.qquadros.ui.BoardCanvasView
 
-@OptIn(ExperimentalMaterial3Api::class)\nclass MainActivity : ComponentActivity() {
+@OptIn(ExperimentalMaterial3Api::class)
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("qquadros", MODE_PRIVATE)
@@ -41,18 +42,31 @@ import br.com.qquadros.ui.BoardCanvasView
                                 }, label = { Text(kind.title) }, modifier = Modifier.padding(end = 6.dp))
                             }
                         }
-                        Text(if (selected == null) "Selecione um componente e toque no quadro para inserir." else "Toque no quadro para posicionar: ${selected!!.title}",
-                            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
-                        AndroidView(factory = { context ->
-                            BoardCanvasView(context).also { view ->
+                        Text(
+                            if (selected == null) "Selecione um componente e toque no quadro para inserir."
+                            else "Toque no quadro para posicionar: ${selected!!.title}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                        AndroidView(
+                            factory = { context ->
+                                BoardCanvasView(context).also { view ->
+                                    board = view
+                                    view.objects.addAll(decodeScene(prefs.getString("scene", "[]") ?: "[]"))
+                                    view.pendingKind = selected
+                                }
+                            },
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            update = { view ->
                                 board = view
-                                view.objects.addAll(decodeScene(prefs.getString("scene", "[]") ?: "[]"))
                                 view.pendingKind = selected
                             }
-                        }, modifier = Modifier.weight(1f).fillMaxWidth(), update = { board = it })
+                        )
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             OutlinedButton(onClick = {
-                                board?.objects?.clear(); board?.invalidate(); saved = false
+                                board?.objects?.clear()
+                                board?.invalidate()
+                                saved = false
                             }) { Text("Limpar quadro") }
                             Button(onClick = {
                                 prefs.edit().putString("scene", encodeScene(board?.objects.orEmpty())).apply()
