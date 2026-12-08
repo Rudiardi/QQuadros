@@ -57,7 +57,7 @@ class BoardCanvasView(context: Context) : View(context) {
 
     fun undo() { if(history.isNotEmpty()){ redo.addLast(snapshot()); restore(history.removeLast()); changed() } }
     fun redo() { if(redo.isNotEmpty()){ history.addLast(snapshot()); restore(redo.removeLast()); changed() } }
-    fun deleteSelected() { selectedId?.let { pushHistory(); objects.removeAll { o->o.id==it }; wires.removeAll { it.fromId==it || it.toId==it }; selectedId=null; changed() } }
+    fun deleteSelected() { selectedId?.let { target -> pushHistory(); objects.removeAll { o -> o.id == target }; wires.removeAll { wire -> wire.fromId == target || wire.toId == target }; selectedId=null; changed() } }
     fun duplicateSelected() { objects.firstOrNull { it.id==selectedId }?.let { pushHistory(); val c=it.copy(id=java.util.UUID.randomUUID().toString(),x=it.x+MODULE_PX,y=it.y+MODULE_PX); objects.add(c); selectedId=c.id; changed() } }
     fun selectedObject()=objects.firstOrNull { it.id==selectedId }
     fun fitView(){ scale=1f; offsetX=0f; offsetY=0f; invalidate() }
