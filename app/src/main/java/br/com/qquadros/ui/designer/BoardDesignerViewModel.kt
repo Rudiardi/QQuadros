@@ -151,8 +151,30 @@ class BoardDesignerViewModel(
     }
     fun setWireColor(color: String) { wireColor.value = color; canvasView?.wireColor = color }
     fun setWireSection(section: String) { wireSection.value = section; canvasView?.wireSection = section }
-    fun updateSelectedWireColor(color: String) { selectedWire.value?.let { w -> canvasView?.wires?.firstOrNull { it.id == w.id }?.let { it.color = color }; selectedWire.value = w.copy(color = color); markDirty() } }
-    fun updateSelectedWireSection(section: String) { selectedWire.value?.let { w -> canvasView?.wires?.firstOrNull { it.id == w.id }?.let { it.section = section }; selectedWire.value = w.copy(section = section); markDirty() } }
+    fun updateSelectedWireColor(color: String) {
+        val selected = selectedWire.value ?: return
+        val view = canvasView ?: return
+        val index = view.wires.indexOfFirst { it.id == selected.id }
+        if (index >= 0) {
+            val updated = view.wires[index].copy(color = color)
+            view.wires[index] = updated
+            selectedWire.value = updated
+            view.invalidate()
+            markDirty()
+        }
+    }
+    fun updateSelectedWireSection(section: String) {
+        val selected = selectedWire.value ?: return
+        val view = canvasView ?: return
+        val index = view.wires.indexOfFirst { it.id == selected.id }
+        if (index >= 0) {
+            val updated = view.wires[index].copy(section = section)
+            view.wires[index] = updated
+            selectedWire.value = updated
+            view.invalidate()
+            markDirty()
+        }
+    }
     fun deleteSelectedWire() { val id = selectedWire.value?.id ?: return; canvasView?.wires?.removeAll { it.id == id }; selectedWire.value = null; wirePathEditMode.value = false; canvasView?.selectedWireId = null; canvasView?.invalidate(); markDirty() }
     fun toggleWirePathEdit() { wirePathEditMode.value = !wirePathEditMode.value; canvasView?.wirePathEditMode = wirePathEditMode.value; canvasView?.selectedWireId = selectedWire.value?.id; canvasView?.invalidate() }
     fun clearSelectedWire() { selectedWire.value = null; wirePathEditMode.value = false; canvasView?.selectedWireId = null; canvasView?.wirePathEditMode = false; canvasView?.invalidate() }
