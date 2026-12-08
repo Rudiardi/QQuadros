@@ -179,8 +179,8 @@ class BoardCanvasView(context: Context) : View(context) {
     private fun bounds(e: BoardElement): RectF {
         val base = rawBounds(e)
         val radians = Math.toRadians((e.rotation % 180f).toDouble())
-        val w = base.width() * kotlin.math.abs(kotlin.math.cos(radians)) + base.height() * kotlin.math.abs(kotlin.math.sin(radians))
-        val h = base.width() * kotlin.math.abs(kotlin.math.sin(radians)) + base.height() * kotlin.math.abs(kotlin.math.cos(radians))
+        val w = (base.width() * kotlin.math.abs(kotlin.math.cos(radians)) + base.height() * kotlin.math.abs(kotlin.math.sin(radians))).toFloat()
+        val h = (base.width() * kotlin.math.abs(kotlin.math.sin(radians)) + base.height() * kotlin.math.abs(kotlin.math.cos(radians))).toFloat()
         return RectF(base.centerX() - w / 2f, base.centerY() - h / 2f, base.centerX() + w / 2f, base.centerY() + h / 2f)
     }
 
