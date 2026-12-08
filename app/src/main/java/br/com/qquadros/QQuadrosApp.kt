@@ -14,4 +14,14 @@ class QQuadrosApp : Application() {
     }
     val repository: ProjectRepository by lazy { ProjectRepository(database) }
     val preferences: AppPreferences by lazy { AppPreferences(this) }
+
+    companion object {
+        lateinit var instance: QQuadrosApp
+            private set
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
 }
