@@ -1,6 +1,5 @@
 package br.com.qquadros.data.repo
 
-import br.com.qquadros.data.local.Daos
 import br.com.qquadros.data.local.EntityMapper.toDomain
 import br.com.qquadros.data.local.EntityMapper.toEntity
 import br.com.qquadros.data.local.QQuadrosDatabase
@@ -18,7 +17,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class ProjectRepository(db: QQuadrosDatabase) {
-    private val daos: Daos = object : Daos {}
     private val projectDao = db.projectDao()
     private val specDao = db.specificationDao()
     private val legendDao = db.legendDao()
@@ -62,8 +60,8 @@ class ProjectRepository(db: QQuadrosDatabase) {
     suspend fun deleteProject(id: String) {
         specDao.deleteForProject(id)
         legendDao.deleteForProject(id)
-        noteDao.observeForProject(id)
-        photoDao.observeForProject(id)
+        noteDao.deleteForProject(id)
+        photoDao.deleteForProject(id)
         projectDao.deleteById(id)
     }
 
