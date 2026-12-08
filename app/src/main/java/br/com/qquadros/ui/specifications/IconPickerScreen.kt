@@ -6,48 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AcUnit
-import androidx.compose.material.icons.rounded.Air
-import androidx.compose.material.icons.rounded.Bathtub
-import androidx.compose.material.icons.rounded.Bed
-import androidx.compose.material.icons.rounded.Cable
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.Fence
-import androidx.compose.material.icons.rounded.Garage
-import androidx.compose.material.icons.rounded.GppGood
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Hub
-import androidx.compose.material.icons.rounded.Kitchen
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.LocalLaundryService
-import androidx.compose.material.icons.rounded.Microwave
-import androidx.compose.material.icons.rounded.MeetingRoom
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Power
-import androidx.compose.material.icons.rounded.PrecisionManufacturing
-import androidx.compose.material.icons.rounded.Router
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Transform
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.ViewColumn
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.Wc
-import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material.icons.rounded.AddCircle
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -62,63 +25,70 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.FlowRow
+import br.com.qquadros.R
 import br.com.qquadros.ui.common.QQuadrosTopBar
 
-data class IconEntry(val name: String, val icon: ImageVector, val label: String)
+data class IconEntry(val name: String, val resId: Int, val label: String)
 
 private val COMPONENT_ICONS = listOf(
-    IconEntry("ic_breaker", Icons.Rounded.Bolt, "Disjuntor"),
-    IconEntry("ic_rcd", Icons.Rounded.Shield, "DR/RCBO"),
-    IconEntry("ic_spd", Icons.Rounded.Bolt, "DPS"),
-    IconEntry("ic_contactor", Icons.Rounded.SwapHoriz, "Contator"),
-    IconEntry("ic_meter", Icons.Rounded.Speed, "Medidor"),
-    IconEntry("ic_indicator", Icons.Rounded.Lightbulb, "Indicador"),
-    IconEntry("ic_rail", Icons.Rounded.ViewAgenda, "Trilho"),
-    IconEntry("ic_busbar", Icons.Rounded.ViewColumn, "Barramento"),
-    IconEntry("ic_terminal", Icons.Rounded.Power, "Terminal"),
-    IconEntry("ic_distribution", Icons.Rounded.Hub, "Distribuicao"),
-    IconEntry("ic_voltage_relay", Icons.Rounded.Tune, "Relé tensão"),
-    IconEntry("ic_phase_relay", Icons.Rounded.Tune, "Relé fase"),
-    IconEntry("ic_timer", Icons.Rounded.Schedule, "Temporizador"),
-    IconEntry("ic_voltmeter", Icons.Rounded.Speed, "Voltímetro"),
-    IconEntry("ic_ammeter", Icons.Rounded.Speed, "Amperímetro"),
-    IconEntry("ic_switch", Icons.Rounded.ToggleOn, "Interruptor"),
-    IconEntry("ic_wire", Icons.Rounded.Cable, "Fio"),
-    IconEntry("ic_cable", Icons.Rounded.Cable, "Cabo"),
-    IconEntry("ic_ground", Icons.Rounded.GppGood, "Aterramento"),
-    IconEntry("ic_transformer", Icons.Rounded.Transform, "Trafo"),
-    IconEntry("ic_component", Icons.Rounded.Widgets, "Componente"),
-    IconEntry("ic_custom", Icons.Rounded.AddCircle, "Custom")
+    IconEntry("ic_breaker", R.drawable.ic_breaker, "Disjuntor"),
+    IconEntry("ic_rcd", R.drawable.ic_rcd, "DR/RCBO"),
+    IconEntry("ic_rcbo", R.drawable.ic_rcbo, "RCBO"),
+    IconEntry("ic_afdd", R.drawable.ic_afdd, "AFDD"),
+    IconEntry("ic_spd", R.drawable.ic_spd, "DPS"),
+    IconEntry("ic_contactor", R.drawable.ic_contactor, "Contator"),
+    IconEntry("ic_impulse_relay", R.drawable.ic_impulse_relay, "Relé impulso"),
+    IconEntry("ic_voltage_relay", R.drawable.ic_voltage_relay, "Relé tensão"),
+    IconEntry("ic_guardmotor", R.drawable.ic_guardmotor, "Guardmotor"),
+    IconEntry("ic_phase_relay", R.drawable.ic_phase_relay, "Relé fase"),
+    IconEntry("ic_meter", R.drawable.ic_meter, "Medidor"),
+    IconEntry("ic_timer", R.drawable.ic_timer, "Temporizador"),
+    IconEntry("ic_indicator", R.drawable.ic_indicator, "Indicador"),
+    IconEntry("ic_indicator_blue", R.drawable.ic_indicator_blue, "Ind. azul"),
+    IconEntry("ic_indicator_red", R.drawable.ic_indicator_red, "Ind. vermelho"),
+    IconEntry("ic_indicator_green", R.drawable.ic_indicator_green, "Ind. verde"),
+    IconEntry("ic_indicator_white", R.drawable.ic_indicator_white, "Ind. branco"),
+    IconEntry("ic_indicator_yellow", R.drawable.ic_indicator_yellow, "Ind. amarelo"),
+    IconEntry("ic_voltmeter", R.drawable.ic_voltmeter, "Voltímetro"),
+    IconEntry("ic_ammeter", R.drawable.ic_ammeter, "Amperímetro"),
+    IconEntry("ic_switch_disconnector", R.drawable.ic_switch_disconnector, "Seccionador"),
+    IconEntry("ic_rail", R.drawable.ic_rail, "Trilho"),
+    IconEntry("ic_busbar", R.drawable.ic_busbar, "Barramento"),
+    IconEntry("ic_terminal", R.drawable.ic_terminal, "Terminal"),
+    IconEntry("ic_distribution", R.drawable.ic_distribution, "Distribuição"),
+    IconEntry("ic_component", R.drawable.ic_breaker, "Componente"),
+    IconEntry("ic_custom", R.drawable.ic_obj_switch, "Custom")
 )
 
 private val OBJECT_ICONS = listOf(
-    IconEntry("ic_obj_light", Icons.Rounded.Lightbulb, "Luminária"),
-    IconEntry("ic_obj_socket", Icons.Rounded.Power, "Tomada"),
-    IconEntry("ic_obj_air_conditioner", Icons.Rounded.AcUnit, "Ar-cond."),
-    IconEntry("ic_obj_bedroom", Icons.Rounded.Bed, "Quarto"),
-    IconEntry("ic_obj_kitchen", Icons.Rounded.Kitchen, "Cozinha"),
-    IconEntry("ic_obj_bathroom", Icons.Rounded.Bathtub, "Banheiro"),
-    IconEntry("ic_obj_tv", Icons.Rounded.Tv, "TV"),
-    IconEntry("ic_obj_refrigerator", Icons.Rounded.Kitchen, "Geladeira"),
-    IconEntry("ic_obj_washing_machine", Icons.Rounded.LocalLaundryService, "Máquina lava"),
-    IconEntry("ic_obj_oven", Icons.Rounded.Microwave, "Forno"),
-    IconEntry("ic_obj_boiler", Icons.Rounded.WaterDrop, "Aquecedor"),
-    IconEntry("ic_obj_motor", Icons.Rounded.PrecisionManufacturing, "Motor"),
-    IconEntry("ic_obj_computer", Icons.Rounded.Computer, "Computador"),
-    IconEntry("ic_obj_camera", Icons.Rounded.Videocam, "Câmera"),
-    IconEntry("ic_obj_alarm", Icons.Rounded.NotificationsActive, "Alarme"),
-    IconEntry("ic_obj_house", Icons.Rounded.Home, "Casa"),
-    IconEntry("ic_obj_garage", Icons.Rounded.Garage, "Garagem"),
-    IconEntry("ic_obj_gate", Icons.Rounded.Fence, "Portão"),
-    IconEntry("ic_obj_intercom", Icons.Rounded.Call, "Interfone"),
-    IconEntry("ic_obj_router", Icons.Rounded.Router, "Roteador"),
-    IconEntry("ic_obj_ventilation", Icons.Rounded.Air, "Ventilação"),
-    IconEntry("ic_obj_ground", Icons.Rounded.GppGood, "Terra"),
-    IconEntry("ic_obj_toilet", Icons.Rounded.Wc, "Sanitário"),
-    IconEntry("ic_obj_hall", Icons.Rounded.MeetingRoom, "Sala")
+    IconEntry("ic_obj_light", R.drawable.ic_obj_light, "Luminária"),
+    IconEntry("ic_obj_socket", R.drawable.ic_obj_socket, "Tomada"),
+    IconEntry("ic_obj_air_conditioner", R.drawable.ic_obj_air_conditioner, "Ar-cond."),
+    IconEntry("ic_obj_bedroom", R.drawable.ic_obj_bedroom, "Quarto"),
+    IconEntry("ic_obj_kitchen", R.drawable.ic_obj_kitchen, "Cozinha"),
+    IconEntry("ic_obj_bathroom", R.drawable.ic_obj_bathroom, "Banheiro"),
+    IconEntry("ic_obj_tv", R.drawable.ic_obj_tv, "TV"),
+    IconEntry("ic_obj_refrigerator", R.drawable.ic_obj_refrigerator, "Geladeira"),
+    IconEntry("ic_obj_washing_machine", R.drawable.ic_obj_washing_machine, "Máq. lava"),
+    IconEntry("ic_obj_oven", R.drawable.ic_obj_oven, "Forno"),
+    IconEntry("ic_obj_boiler", R.drawable.ic_obj_boiler, "Aquecedor"),
+    IconEntry("ic_obj_motor", R.drawable.ic_obj_motor, "Motor"),
+    IconEntry("ic_obj_computer", R.drawable.ic_obj_computer, "Computador"),
+    IconEntry("ic_obj_camera", R.drawable.ic_obj_camera, "Câmera"),
+    IconEntry("ic_obj_alarm", R.drawable.ic_obj_alarm, "Alarme"),
+    IconEntry("ic_obj_house", R.drawable.ic_obj_house, "Casa"),
+    IconEntry("ic_obj_garage", R.drawable.ic_obj_garage, "Garagem"),
+    IconEntry("ic_obj_gate", R.drawable.ic_obj_gate, "Portão"),
+    IconEntry("ic_obj_intercom", R.drawable.ic_obj_intercom, "Interfone"),
+    IconEntry("ic_obj_router", R.drawable.ic_obj_router, "Roteador"),
+    IconEntry("ic_obj_ventilation", R.drawable.ic_obj_ventilation, "Ventilação"),
+    IconEntry("ic_obj_ground", R.drawable.ic_obj_ground, "Terra"),
+    IconEntry("ic_obj_toilet", R.drawable.ic_obj_toilet, "Sanitário"),
+    IconEntry("ic_obj_hall", R.drawable.ic_obj_hall, "Sala"),
+    IconEntry("ic_obj_switch", R.drawable.ic_obj_switch, "Interruptor")
 )
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -154,7 +124,12 @@ fun IconPickerScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(entry.icon, contentDescription = entry.label, modifier = Modifier.padding(4.dp), tint = MaterialTheme.colorScheme.primary)
+                                Icon(
+                                    painter = painterResource(entry.resId),
+                                    contentDescription = entry.label,
+                                    modifier = Modifier.size(32.dp).padding(4.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
                                 Text(entry.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                             }
                         }
