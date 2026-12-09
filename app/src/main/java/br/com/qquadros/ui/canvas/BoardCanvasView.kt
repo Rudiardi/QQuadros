@@ -35,7 +35,14 @@ class BoardCanvasView(context: Context) : View(context) {
     var pendingElementType: ElementType? = null
         set(value) { field = value; invalidate() }
     var wireMode = false
-        set(value) { field = value; wireStart = null; wireStartContactIndex = 0; selectedIds.clear(); invalidate() }
+        set(value) {
+            if (field == value) return
+            field = value
+            wireStart = null
+            wireStartContactIndex = 0
+            selectedIds.clear()
+            invalidate()
+        }
     var showGrid = true
         set(value) { field = value; invalidate() }
     var snapToGrid = true
@@ -51,6 +58,7 @@ class BoardCanvasView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
 
     var onSceneChanged: (() -> Unit)? = null
+    var onPendingConsumed: (() -> Unit)? = null
     var onSelectionChanged: ((List<BoardElement>) -> Unit)? = null
     var onWireLongPress: ((BoardWire) -> Unit)? = null
     var selectedWireId: String? = null
@@ -102,10 +110,29 @@ class BoardCanvasView(context: Context) : View(context) {
 
     private val history = ArrayDeque<String>()
     private val redoStack = ArrayDeque<String>()
+    private var editSnapshot: String? = null
+    private var lastScaleFocusX = 0f
+    private var lastScaleFocusY = 0f
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+            lastScaleFocusX = detector.focusX
+            lastScaleFocusY = detector.focusY
+            return true
+        }
+
         override fun onScale(detector: ScaleGestureDetector): Boolean {
-            scale = (scale * detector.scaleFactor).coerceIn(0.25f, 5f)
+            val focusX = detector.focusX
+            val focusY = detector.focusY
+            val factor = detector.scaleFactor
+            // Acompanha a translação dos dois dedos e mantém o ponto focal sob o centro da pinça.
+            offsetX += focusX - lastScaleFocusX
+            offsetY += focusY - lastScaleFocusY
+            offsetX = focusX - (focusX - offsetX) * factor
+            offsetY = focusY - (focusY - offsetY) * factor
+            scale = (scale * factor).coerceIn(0.25f, 5f)
+            lastScaleFocusX = focusX
+            lastScaleFocusY = focusY
             invalidate()
             return true
         }
@@ -137,6 +164,22 @@ class BoardCanvasView(context: Context) : View(context) {
     private val cableConnectorStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f; color = 0xFF8D6500.toInt() }
     private val cableConnectorHole = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFF5D5140.toInt() }
     private val wireHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFFFC107.toInt() }
+
+    /** Agrupa alterações de uma sessão de edição em uma única entrada de desfazer. */
+    fun beginEdit() {
+        if (editSnapshot == null) editSnapshot = snapshot()
+    }
+
+    fun endEdit() {
+        val before = editSnapshot ?: return
+        editSnapshot = null
+        if (before != snapshot()) {
+            history.addLast(before)
+            while (history.size > 80) history.removeFirst()
+            redoStack.clear()
+            changed()
+        }
+    }
 
     fun undo() { if (history.isNotEmpty()) { redoStack.addLast(snapshot()); restore(history.removeLast()); changed() } }
     fun redo() { if (redoStack.isNotEmpty()) { history.addLast(snapshot()); restore(redoStack.removeLast()); changed() } }
@@ -820,6 +863,7 @@ class BoardCanvasView(context: Context) : View(context) {
                         tripCurve = if (pendingKind!!.category == DeviceCategory.BREAKERS) TripCurve.C else TripCurve.NONE
                     )
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingKind = null
+                    onPendingConsumed?.invoke()
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements()); changed()
                 } else if (!pinch && !panning && downElement == null && moving == null &&
@@ -832,6 +876,7 @@ class BoardCanvasView(context: Context) : View(context) {
                         moduleCount = if (pendingElementType == ElementType.RAIL) 12 else 1
                     )
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingElementType = null
+                    onPendingConsumed?.invoke()
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements()); changed()
                 } else if (moving != null && dragStarted) {

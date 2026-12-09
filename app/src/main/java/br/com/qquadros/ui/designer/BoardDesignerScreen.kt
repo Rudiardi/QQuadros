@@ -79,6 +79,7 @@ fun BoardDesignerScreen(
     val selectedWire by vm.selectedWire.collectAsState()
     val wirePathEditMode by vm.wirePathEditMode.collectAsState()
     val pendingKind by vm.pendingKind.collectAsState()
+    val pendingElementType by vm.pendingElementType.collectAsState()
     val showPalette by vm.showPalette.collectAsState()
     val showProperties by vm.showProperties.collectAsState()
     val selected by vm.selectedElement.collectAsState()
@@ -121,9 +122,16 @@ fun BoardDesignerScreen(
             },
             modifier = Modifier.fillMaxSize(),
             update = { v ->
-                v.wireMode = wireMode; v.wireColor = wireColor; v.wireSection = wireSection
-                v.selectedWireId = selectedWire?.id; v.wirePathEditMode = wirePathEditMode
-                v.theme = theme; v.showGrid = showGrid; v.multiSelect = multiSelect; v.pendingKind = pendingKind
+                if (v.wireMode != wireMode) v.wireMode = wireMode
+                if (v.wireColor != wireColor) v.wireColor = wireColor
+                if (v.wireSection != wireSection) v.wireSection = wireSection
+                if (v.selectedWireId != selectedWire?.id) v.selectedWireId = selectedWire?.id
+                if (v.wirePathEditMode != wirePathEditMode) v.wirePathEditMode = wirePathEditMode
+                if (v.theme != theme) v.theme = theme
+                if (v.showGrid != showGrid) v.showGrid = showGrid
+                if (v.multiSelect != multiSelect) v.multiSelect = multiSelect
+                if (v.pendingKind != pendingKind) v.pendingKind = pendingKind
+                if (v.pendingElementType != pendingElementType) v.pendingElementType = pendingElementType
             }
         )
 
