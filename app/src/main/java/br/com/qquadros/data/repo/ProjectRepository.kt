@@ -1,5 +1,6 @@
 package br.com.qquadros.data.repo
 
+import androidx.room.withTransaction
 import br.com.qquadros.data.local.EntityMapper.toDomain
 import br.com.qquadros.data.local.EntityMapper.toEntity
 import br.com.qquadros.data.local.QQuadrosDatabase
@@ -16,7 +17,7 @@ import br.com.qquadros.domain.model.Template
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class ProjectRepository(db: QQuadrosDatabase) {
+class ProjectRepository(private val db: QQuadrosDatabase) {
     private val projectDao = db.projectDao()
     private val specDao = db.specificationDao()
     private val legendDao = db.legendDao()
@@ -57,12 +58,15 @@ class ProjectRepository(db: QQuadrosDatabase) {
         return copy.toDomain()
     }
 
+    /** Exclusão atômica: filhos + projeto em uma única transação (sem órfãos em falha parcial). */
     suspend fun deleteProject(id: String) {
-        specDao.deleteForProject(id)
-        legendDao.deleteForProject(id)
-        noteDao.deleteForProject(id)
-        photoDao.deleteForProject(id)
-        projectDao.deleteById(id)
+        db.withTransaction {
+            specDao.deleteForProject(id)
+            legendDao.deleteForProject(id)
+            noteDao.deleteForProject(id)
+            photoDao.deleteForProject(id)
+            projectDao.deleteById(id)
+        }
     }
 
     suspend fun saveScene(id: String, scene: BoardScene) {
