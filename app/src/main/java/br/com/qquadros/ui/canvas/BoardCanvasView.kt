@@ -171,6 +171,7 @@ class BoardCanvasView(context: Context) : View(context) {
     private val ferruleEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f; color = 0xFF9A6A00.toInt() }
     private val ferruleBandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFB47A00.toInt() }
     private val ferruleCablePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val wireHandleStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f; color = 0xFF8D6500.toInt() }
     private val wireHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFFFC107.toInt() }
 
     /** Agrupa alterações de uma sessão de edição em uma única entrada de desfazer. */
@@ -415,7 +416,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 if (wire.id == selectedWireId && wirePathEditMode) {
                     val hx = wire.bendX ?: (a.first + b.first) / 2f
                     val hy = wire.bendY ?: (a.second + b.second) / 2f
-                    c.drawCircle(hx, hy, 10f, cableConnectorStroke); c.drawCircle(hx, hy, 7f, wireHandlePaint)
+                    c.drawCircle(hx, hy, 10f, wireHandleStrokePaint); c.drawCircle(hx, hy, 7f, wireHandlePaint)
                 }
             }
         }
