@@ -172,10 +172,12 @@ class BoardDesignerViewModel(
         val view = canvasView ?: return
         val index = view.wires.indexOfFirst { it.id == selected.id }
         if (index >= 0) {
+            view.beginEdit()
             val updated = view.wires[index].copy(color = color)
             view.wires[index] = updated
             selectedWire.value = updated
             view.invalidate()
+            view.endEdit()
             markDirty()
         }
     }
@@ -184,14 +186,27 @@ class BoardDesignerViewModel(
         val view = canvasView ?: return
         val index = view.wires.indexOfFirst { it.id == selected.id }
         if (index >= 0) {
+            view.beginEdit()
             val updated = view.wires[index].copy(section = section)
             view.wires[index] = updated
             selectedWire.value = updated
             view.invalidate()
+            view.endEdit()
             markDirty()
         }
     }
-    fun deleteSelectedWire() { val id = selectedWire.value?.id ?: return; canvasView?.wires?.removeAll { it.id == id }; selectedWire.value = null; wirePathEditMode.value = false; canvasView?.selectedWireId = null; canvasView?.invalidate(); markDirty() }
+    fun deleteSelectedWire() {
+        val id = selectedWire.value?.id ?: return
+        val view = canvasView ?: return
+        view.beginEdit()
+        view.wires.removeAll { it.id == id }
+        selectedWire.value = null
+        wirePathEditMode.value = false
+        view.selectedWireId = null
+        view.invalidate()
+        view.endEdit()
+        markDirty()
+    }
     fun toggleWirePathEdit() { wirePathEditMode.value = !wirePathEditMode.value; canvasView?.wirePathEditMode = wirePathEditMode.value; canvasView?.selectedWireId = selectedWire.value?.id; canvasView?.invalidate() }
     fun clearSelectedWire() { selectedWire.value = null; wirePathEditMode.value = false; canvasView?.selectedWireId = null; canvasView?.wirePathEditMode = false; canvasView?.invalidate() }
     fun onPendingConsumed() {
