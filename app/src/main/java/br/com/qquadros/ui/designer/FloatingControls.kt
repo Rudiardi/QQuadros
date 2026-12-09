@@ -141,7 +141,7 @@ fun WireControlsBar(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (selected) "Editar fio" else "Fiação", style = MaterialTheme.typography.labelMedium)
+            Text(if (selected) "Editar fio" else "Fiação", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.width(8.dp))
             if (selected) {
                 CircleIconButton(Icons.Default.Edit, if (pathEditMode) "Concluir trajeto" else "Editar trajeto", onEditPath, size = 30, tint = if (pathEditMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
@@ -150,7 +150,7 @@ fun WireControlsBar(
             CircleIconButton(Icons.Default.Close, "Fechar", onClose, size = 30)
         }
         Spacer(Modifier.height(6.dp))
-        Text("Cor", style = MaterialTheme.typography.labelSmall)
+        Text("Cor", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("#2875C7", "#8B5A2B", "#20252B", "#68717C", "#1976D2", "#D32F2F", "#2E7D32", "#E0A000", "#000000").forEach { hex ->
                 val selected = color == hex
@@ -164,7 +164,7 @@ fun WireControlsBar(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text("Seção (mm²)", style = MaterialTheme.typography.labelSmall)
+        Text("Seção (mm²)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("0,75", "1,0", "1,5", "2,5", "4", "6", "10", "16", "25").forEach { s ->
                 val selected = section == s
