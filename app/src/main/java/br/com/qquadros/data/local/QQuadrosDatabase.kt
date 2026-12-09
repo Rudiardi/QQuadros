@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         ProjectPhotoEntity::class
     ],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class QQuadrosDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao

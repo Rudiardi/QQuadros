@@ -1,15 +1,15 @@
 # QQuadros
 
-Editor Android offline-first open-source para desenho e documentação de quadros de distribuição elétrica. Equivalente funcional (paridade 1:1 de features) ao Electrical Panel Designer, reimplementado do zero sob licença MIT.
+Editor Android offline-first open-source para desenho e documentação de quadros de distribuição elétrica. Projeto independente, desenvolvido do zero sob licença MIT.
 
 ## Arquitetura
 
 - **Single-activity + Navigation Compose**: `MainActivity` hospeda `QQuadrosNavGraph` com rotas para todas as telas.
 - **DI manual**: `QQuadrosApp` (Application) expõe `database`, `repository` e `preferences` via companion object.
-- **Persistência Room**: entidades `Project`, `Specification`, `Legend`, `Template`, `CustomDeviceTemplate`, `ProjectNote`, `ProjectPhoto` com DAOs e `fallbackToDestructiveMigration`.
+- **Persistência Room**: entidades `Project`, `Specification`, `Legend`, `Template`, `CustomDeviceTemplate`, `ProjectNote`, `ProjectPhoto` com DAOs. Migração destrutiva automática removida; alterações futuras de esquema exigem migrações explícitas.
 - **Serialização**: `kotlinx.serialization` para a cena (`BoardScene` → JSON na coluna `sceneJson`).
 - **Preferences**: `DataStore` para configurações (idioma, tema do canvas, snap, auto-save, cor/seção de fio padrão).
-- **Canvas**: `BoardCanvasView` (View customizada) com `ContactOverlayView` e `WirePreviewView` integrados.
+- **Canvas**: `BoardCanvasView` (View customizada).
 
 ## Estrutura de pacotes
 
@@ -40,7 +40,7 @@ br.com.qquadros
 └── util/                       # ExportUtils (bitmap PNG, JSON, QR code)
 ```
 
-## Recursos implementados (paridade 1:1)
+## Matriz de recursos (estado conhecido no código)
 
 ### Editor imersivo (canvas em tela cheia)
 - Canvas ocupa a tela inteira, sem TopAppBar.
@@ -53,7 +53,7 @@ br.com.qquadros
 
 ### Canvas
 - Grade modular DIN (1 módulo = 17,5 mm), snap-to-grid e snap-to-rail.
-- Zoom por pinça (0.25x–5x), undo/redo (80 níveis), multiseleção por marquee, rotação 90°, duplicar.
+- Zoom por pinça (0.25x–5x) com foco sob os dedos e acompanhamento do deslocamento, undo/redo (80 níveis), multiseleção por marquee, rotação 90°, duplicar.
 - Temas: light/dark/blueprint/custom, contatos visíveis, preview de fio ao vivo.
 
 ### Catálogo (55+ dispositivos)
@@ -99,17 +99,18 @@ br.com.qquadros
 - Idioma (pt-BR/en/es), tema do canvas, snap grid/rail, auto-save, háptico, cor/seção de fio padrão.
 
 ### Outros
-- i18n: strings.xml pt-BR/en/es.
+- i18n: strings.xml pt-BR/en/es (cobertura parcial).
 - Ícone adaptativo vetorial.
 - Bloquear/desbloquear projeto + **bloquear/desbloquear todos os elementos**.
 
-## Recursos do app original intencionalmente ausentes (opensource)
+## Limitações conhecidas
 
-- Google Play Billing / in-app purchases
-- Play Licensing (PairIP)
-- Firebase
-- Dynalinks SDK
-- Anúncios
+- A interface de biblioteca ainda usa janela modal; gaveta inferior persistente e expansível pendente.
+- Fiação guiada em etapas, rotas manuais com múltiplos pontos e anilhas ainda pendentes.
+- Rotas automáticas ainda são calculadas durante o desenho; cache por versão da cena pendente.
+- Exportação PDF/JPG, BOM por especificação completa e QR multipartes ainda pendentes.
+- Inspetor contextual não modal e migrações Room versionadas ainda pendentes.
+- Não há testes automatizados abrangentes nem validação em dispositivos físicos nesta entrega.
 
 ## Construção
 
@@ -119,7 +120,7 @@ Requer JDK 17, Gradle 8.13 e Android SDK Platform 36:
 gradle --no-daemon assembleRelease
 ```
 
-O APK fica em `app/build/outputs/apk/release/`. O GitHub Actions publica o APK como artefato em cada build da branch principal e cria uma Release ao receber uma tag `v*`.
+O APK fica em `app/build/outputs/apk/release/`. O GitHub Actions publica o APK como artefato e atualiza as Releases numeradas e `latest` a partir da branch principal.
 
 ## Princípios
 
