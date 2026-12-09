@@ -43,6 +43,22 @@ data class BoardElement(
             ElementType.DISTRIBUTION_BLOCK -> (kind?.modules ?: 2).coerceAtLeast(1)
         }
 
+    /**
+     * Identifica cada borne físico pelo índice persistido no BoardWire.
+     * Índices pares são a face superior (entrada L); ímpares são a face
+     * inferior (saída T). Assim, a identidade permanece estável ao salvar cenas.
+     */
+    fun terminalLabel(contactIndex: Int): String {
+        val pole = (contactIndex / 2).coerceIn(0, poles.coerceIn(1, 8) - 1)
+        val isOutput = contactIndex % 2 != 0
+        val hasNeutralPole = kind?.name?.contains("1PN") == true || poles == 4
+        if (hasNeutralPole && pole == poles.coerceIn(1, 8) - 1) return "N"
+        return (if (isOutput) "T" else "L") + (pole + 1)
+    }
+
+    fun hasTerminal(contactIndex: Int): Boolean =
+        contactIndex in 0 until (poles.coerceIn(1, 8) * 2)
+
     val category: DeviceCategory
         get() = when (type) {
             ElementType.DEVICE -> kind?.category ?: DeviceCategory.ALL
