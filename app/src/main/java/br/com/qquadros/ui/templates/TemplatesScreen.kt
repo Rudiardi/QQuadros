@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -65,19 +64,24 @@ fun TemplatesScreen(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(templates, key = { it.id }) { template ->
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        ListItem(
-                            headlineContent = { Text(template.name) },
-                            supportingContent = { Text(template.description) },
-                            leadingContent = { Text(template.category.take(1)) },
-                            trailingContent = {
-                                Row {
-                                    Button(onClick = { onUse(template) }) { Text("Usar") }
-                                    if (!template.isBuiltin) {
-                                        IconButton(onClick = { vm.delete(template.id) }) { Icon(Icons.Default.Delete, "Excluir") }
-                                    }
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(template.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                Text(template.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text(
+                                template.description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Button(onClick = { onUse(template) }) { Text("Usar") }
+                                if (!template.isBuiltin) {
+                                    IconButton(onClick = { vm.delete(template.id) }) { Icon(Icons.Default.Delete, "Excluir") }
                                 }
                             }
-                        )
+                        }
                     }
                 }
             }
