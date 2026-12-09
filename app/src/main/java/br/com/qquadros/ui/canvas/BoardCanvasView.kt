@@ -147,6 +147,13 @@ class BoardCanvasView(context: Context) : View(context) {
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f }
     private val contactPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val contactStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.WHITE }
+    private val terminalLabelBackground = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val terminalLabelText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = 8f
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+    }
     private val marqueePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0xFF1682D4.toInt() }
     private val marqueeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0x221682D4 }
     private val previewWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 4f; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = 0x882875C7.toInt() }
@@ -358,16 +365,29 @@ class BoardCanvasView(context: Context) : View(context) {
         wires.forEach { w ->
             val a = byId[w.fromId]; val b = byId[w.toId]
             if (a != null && b != null) {
+                // Os dois primeiros/últimos trechos saem perpendicularmente da face frontal do borne.
                 val start = terminalPoint(a, w.fromContactIndex)
                 val end = terminalPoint(b, w.toContactIndex)
+                val startExit = terminalExitPoint(a, w.fromContactIndex)
+                val endExit = terminalExitPoint(b, w.toContactIndex)
                 // Trilhos são suporte físico, não obstáculo para o roteamento dos cabos.
                 val obstacles = elements.filter {
                     it.id != a.id && it.id != b.id && !isRailElement(it)
                 }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
                 val route = if (w.id == selectedWireId && w.bendX != null && w.bendY != null) {
-                    WireRoute(listOf(android.graphics.PointF(start.first, start.second), android.graphics.PointF(w.bendX!!, start.second), android.graphics.PointF(w.bendX!!, w.bendY!!), android.graphics.PointF(end.first, w.bendY!!), android.graphics.PointF(end.first, end.second)))
-                } else WireRouter.route(
+                    WireRoute(listOf(
+                        android.graphics.PointF(start.first, start.second),
+                        android.graphics.PointF(startExit.first, startExit.second),
+                        android.graphics.PointF(w.bendX!!, startExit.second),
+                        android.graphics.PointF(w.bendX!!, w.bendY!!),
+                        android.graphics.PointF(endExit.first, w.bendY!!),
+                        android.graphics.PointF(endExit.first, endExit.second),
+                        android.graphics.PointF(end.first, end.second)
+                    ))
+                } else routeBetweenTerminals(
                     android.graphics.PointF(start.first, start.second),
+                    android.graphics.PointF(startExit.first, startExit.second),
+                    android.graphics.PointF(endExit.first, endExit.second),
                     android.graphics.PointF(end.first, end.second),
                     obstacles,
                     routedWires.values.map { it.points }
@@ -400,13 +420,18 @@ class BoardCanvasView(context: Context) : View(context) {
             val start = byId[wireStart]
             if (start != null) {
                 val origin = terminalPoint(start, wireStartContactIndex)
+                val exit = terminalExitPoint(start, wireStartContactIndex)
                 val obstacles = elements.filter { it.id != start.id && !isRailElement(it) }
                     .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
-                val preview = WireRouter.route(
-                    android.graphics.PointF(origin.first, origin.second),
+                val routedPreview = WireRouter.route(
+                    android.graphics.PointF(exit.first, exit.second),
                     android.graphics.PointF(wirePreviewEndX, wirePreviewEndY),
                     obstacles,
                     routedWires.values.map { it.points }
+                )
+                val preview = WireRoute(
+                    listOf(android.graphics.PointF(origin.first, origin.second)) + routedPreview.points,
+                    routedPreview.behindSegments.map { it + 1 }.toSet()
                 )
                 previewWirePaint.strokeWidth = wireStrokeWidth(wireSection)
                 drawWireRoute(c, preview, previewWirePaint)
@@ -487,6 +512,10 @@ class BoardCanvasView(context: Context) : View(context) {
                 c.drawCircle(cx, bottomY, 6f, contactPaint)
                 c.drawCircle(cx, bottomY, 6f, contactStrokePaint)
             }
+            if (wireMode || showContacts) {
+                drawTerminalLabel(c, cx, topY - 9f, e.terminalLabel(i * 2), true)
+                drawTerminalLabel(c, cx, bottomY + 9f, e.terminalLabel(i * 2 + 1), false)
+            }
         }
         c.restore()
     }
@@ -508,6 +537,40 @@ class BoardCanvasView(context: Context) : View(context) {
     }
 
     /** Retorna o borne fisicamente mais próximo do toque, sem depender da ordem dos elementos. */
+    /** Ponto de saída normal à face frontal: superior para cima, inferior para baixo. */
+    private fun terminalExitPoint(element: BoardElement, contactIndex: Int): Pair<Float, Float> {
+        val point = terminalPoint(element, contactIndex)
+        val localY = if (contactIndex % 2 == 0) -1f else 1f
+        val radians = Math.toRadians(element.rotation.toDouble())
+        val normalX = (-kotlin.math.sin(radians)).toFloat()
+        val normalY = (localY * kotlin.math.cos(radians)).toFloat()
+        val normalXAdjusted = if (contactIndex % 2 == 0) normalX else -normalX
+        return Pair(point.first + normalXAdjusted * 18f, point.second + normalY * 18f)
+    }
+
+    private fun routeBetweenTerminals(
+        start: android.graphics.PointF,
+        startExit: android.graphics.PointF,
+        endExit: android.graphics.PointF,
+        end: android.graphics.PointF,
+        obstacles: List<RectF>,
+        existingRoutes: List<List<android.graphics.PointF>>
+    ): WireRoute {
+        val middle = WireRouter.route(startExit, endExit, obstacles, existingRoutes)
+        return WireRoute(
+            listOf(start, startExit) + middle.points.drop(1) + listOf(end),
+            middle.behindSegments.map { it + 1 }.toSet()
+        )
+    }
+
+    private fun drawTerminalLabel(canvas: Canvas, x: Float, y: Float, value: String, input: Boolean) {
+        val width = terminalLabelText.measureText(value) + 8f
+        val rect = RectF(x - width / 2f, y - 7f, x + width / 2f, y + 7f)
+        terminalLabelBackground.color = if (input) 0xFF145A91.toInt() else 0xFF9A4D12.toInt()
+        canvas.drawRoundRect(rect, 4f, 4f, terminalLabelBackground)
+        canvas.drawText(value, x, y + 3f, terminalLabelText)
+    }
+
     private fun contactAt(x: Float, y: Float): Pair<BoardElement, Int>? {
         val radius = 22f / scale.coerceAtLeast(0.25f)
         val radiusSquared = radius * radius
