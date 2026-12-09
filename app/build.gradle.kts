@@ -6,6 +6,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Assinatura de release via variáveis de ambiente (CI). Configure no GitHub Actions
+// como secrets: QQ_SIGNING_KEYSTORE_PATH, QQ_SIGNING_STORE_PASSWORD,
+// QQ_SIGNING_KEY_ALIAS, QQ_SIGNING_KEY_PASSWORD.
+// Sem essas variáveis, cai no debug para não quebrar builds locais e o pipeline atual.
+val hasReleaseSigning = listOf(
+    "QQ_SIGNING_KEYSTORE_PATH",
+    "QQ_SIGNING_STORE_PASSWORD",
+    "QQ_SIGNING_KEY_ALIAS",
+    "QQ_SIGNING_KEY_PASSWORD"
+).all { !System.getenv(it).isNullOrEmpty() }
+
 android {
     namespace = "br.com.qquadros"
     compileSdk = 36
@@ -14,14 +25,29 @@ android {
         applicationId = "br.com.qquadros"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.1.15"
+        versionCode = 9
+        versionName = "0.1.16"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("upload") {
+                storeFile = file(System.getenv("QQ_SIGNING_KEYSTORE_PATH")!!)
+                storePassword = System.getenv("QQ_SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("QQ_SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("QQ_SIGNING_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("upload")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
