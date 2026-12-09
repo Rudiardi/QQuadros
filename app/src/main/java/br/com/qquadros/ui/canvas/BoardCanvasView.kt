@@ -167,9 +167,10 @@ class BoardCanvasView(context: Context) : View(context) {
     private val contactPulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL; color = 0x3327A7FF
     }
-    private val cableConnectorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFFFC107.toInt() }
-    private val cableConnectorStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f; color = 0xFF8D6500.toInt() }
-    private val cableConnectorHole = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFF5D5140.toInt() }
+    private val ferrulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFFFD21F.toInt() }
+    private val ferruleEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f; color = 0xFF9A6A00.toInt() }
+    private val ferruleBandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFB47A00.toInt() }
+    private val ferruleCablePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val wireHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFFFC107.toInt() }
 
     /** Agrupa alterações de uma sessão de edição em uma única entrada de desfazer. */
@@ -405,7 +406,12 @@ class BoardCanvasView(context: Context) : View(context) {
             val from = byId[wire.fromId]; val to = byId[wire.toId]
             if (from != null && to != null) {
                 val a = terminalPoint(from, wire.fromContactIndex); val b = terminalPoint(to, wire.toContactIndex)
-                drawCableConnector(c, a.first, a.second); drawCableConnector(c, b.first, b.second)
+                val aExit = terminalExitPoint(from, wire.fromContactIndex)
+                val bExit = terminalExitPoint(to, wire.toContactIndex)
+                val cableColor = runCatching { Color.parseColor(wire.color) }.getOrDefault(0xFF2875C7.toInt())
+                val cableWidth = wireStrokeWidth(wire.section)
+                drawCableFerrule(c, a, aExit, cableColor, cableWidth)
+                drawCableFerrule(c, b, bExit, cableColor, cableWidth)
                 if (wire.id == selectedWireId && wirePathEditMode) {
                     val hx = wire.bendX ?: (a.first + b.first) / 2f
                     val hy = wire.bendY ?: (a.second + b.second) / 2f
@@ -630,11 +636,44 @@ class BoardCanvasView(context: Context) : View(context) {
         return (2.2f + sqrt(mm2) * 1.25f).coerceIn(3.0f, 16f)
     }
 
-    private fun drawCableConnector(canvas: Canvas, x: Float, y: Float) {
-        // Pequeno terminal tipo olhal: corpo dourado, aro escuro e furo central.
-        canvas.drawCircle(x, y, 6.8f, cableConnectorPaint)
-        canvas.drawCircle(x, y, 6.8f, cableConnectorStroke)
-        canvas.drawCircle(x, y, 2.4f, cableConnectorHole)
+    /**
+     * Desenha uma ponteira tubular amarela na saída frontal do borne.
+     * O eixo da ponteira acompanha a direção real do primeiro trecho do cabo.
+     */
+    private fun drawCableFerrule(
+        canvas: Canvas,
+        terminal: Pair<Float, Float>,
+        exit: Pair<Float, Float>,
+        cableColor: Int,
+        cableWidth: Float
+    ) {
+        val dx = exit.first - terminal.first
+        val dy = exit.second - terminal.second
+        val length = kotlin.math.sqrt(dx * dx + dy * dy)
+        if (length < 1f) return
+
+        val angle = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+        val sleeveLength = min(12f, length * 0.72f)
+        val halfWidth = (cableWidth * 0.62f + 2.2f).coerceIn(4.2f, 9.5f)
+        val body = RectF(0f, -halfWidth, sleeveLength, halfWidth)
+        val save = canvas.save()
+        canvas.translate(terminal.first, terminal.second)
+        canvas.rotate(angle)
+
+        // Pequeno trecho de condutor colorido que emerge da ponteira.
+        ferruleCablePaint.color = cableColor
+        ferruleCablePaint.strokeWidth = cableWidth.coerceIn(2.5f, 12f)
+        canvas.drawLine(sleeveLength - 0.5f, 0f, length, 0f, ferruleCablePaint)
+
+        // Corpo amarelo arredondado e contorno discreto, como uma ponteira isolada.
+        canvas.drawRoundRect(body, halfWidth * 0.72f, halfWidth * 0.72f, ferrulePaint)
+        canvas.drawRoundRect(body, halfWidth * 0.72f, halfWidth * 0.72f, ferruleEdgePaint)
+        // Anel de prensagem na extremidade junto ao borne.
+        canvas.drawRoundRect(
+            RectF(1.2f, -halfWidth, 3.2f, halfWidth),
+            1.2f, 1.2f, ferruleBandPaint
+        )
+        canvas.restoreToCount(save)
     }
 
     private fun wireAt(x: Float, y: Float): BoardWire? {
