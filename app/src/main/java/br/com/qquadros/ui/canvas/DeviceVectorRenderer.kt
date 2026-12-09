@@ -271,14 +271,14 @@ object DeviceVectorRenderer {
     private fun drawSurge(canvas: Canvas, e: BoardElement, r: RectF) {
         val poles = e.poles.coerceIn(1, 4)
         val cell = r.width() / poles
-        body(canvas, r, 3f)
+        body(canvas, r, 3f, RED)
         for (i in 0 until poles) {
             val left = r.left + i * cell
             val cx = left + cell / 2f
             if (i > 0) canvas.drawLine(left, r.top + 3f, left, r.bottom - 3f, stroke(0xFFB6C0C7.toInt(), 1f))
             terminal(canvas, cx, r.top + 8f, 4.7f)
             terminal(canvas, cx, r.bottom - 8f, 4.7f)
-            val capColor = when (i) { 0 -> 0xFFF0F2F3.toInt(); 1 -> 0xFFE5E9EC.toInt(); 2 -> 0xFFDDE4E9.toInt(); else -> 0xFFE8ECEF.toInt() }
+            val capColor = when (i) { 0 -> 0xFFFFE1E3.toInt(); 1 -> 0xFFFFCDD2.toInt(); 2 -> 0xFFEF9A9A.toInt(); else -> 0xFFFFD6D9.toInt() }
             val cap = RectF(left + 4f, r.top + 18f, left + cell - 4f, r.bottom - 16f)
             canvas.drawRoundRect(cap, 3f, 3f, fill(capColor))
             canvas.drawRoundRect(cap, 3f, 3f, stroke(0xFF65727B.toInt(), 1f))
@@ -290,8 +290,8 @@ object DeviceVectorRenderer {
             label(canvas, if (i == poles - 1 && poles > 1) "N" else "L" + (i + 1), cx, r.bottom - 19f, 6f, 0xFF3C4850.toInt())
             label(canvas, "T2", cx, cap.bottom - 3f, 5f, 0xFF53616B.toInt(), false)
         }
-        label(canvas, "DPS", r.centerX(), r.top + 15f, 7f, INK)
-        label(canvas, "Up " + e.upVoltage + "V", r.centerX(), r.bottom - 2f, 6f, INK, false)
+        label(canvas, "DPS", r.centerX(), r.top + 15f, 7f, Color.WHITE)
+        label(canvas, "Up " + e.upVoltage + "V", r.centerX(), r.bottom - 2f, 6f, 0xFF7A1119.toInt(), false)
     }
 
     private fun drawContactor(canvas: Canvas, e: BoardElement, r: RectF) {
