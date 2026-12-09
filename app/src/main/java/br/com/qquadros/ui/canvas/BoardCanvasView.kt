@@ -542,10 +542,9 @@ class BoardCanvasView(context: Context) : View(context) {
         val point = terminalPoint(element, contactIndex)
         val localY = if (contactIndex % 2 == 0) -1f else 1f
         val radians = Math.toRadians(element.rotation.toDouble())
-        val normalX = (-kotlin.math.sin(radians)).toFloat()
+        val normalX = (localY * -kotlin.math.sin(radians)).toFloat()
         val normalY = (localY * kotlin.math.cos(radians)).toFloat()
-        val normalXAdjusted = if (contactIndex % 2 == 0) normalX else -normalX
-        return Pair(point.first + normalXAdjusted * 18f, point.second + normalY * 18f)
+        return Pair(point.first + normalX * 18f, point.second + normalY * 18f)
     }
 
     private fun routeBetweenTerminals(
@@ -644,14 +643,23 @@ class BoardCanvasView(context: Context) : View(context) {
         return wires.asReversed().firstOrNull { wire ->
             val a = byId[wire.fromId] ?: return@firstOrNull false
             val b = byId[wire.toId] ?: return@firstOrNull false
-            val p1 = terminalPoint(a, wire.fromContactIndex); val p2 = terminalPoint(b, wire.toContactIndex)
+            if (!a.hasTerminal(wire.fromContactIndex) || !b.hasTerminal(wire.toContactIndex)) return@firstOrNull false
+            val p1 = terminalPoint(a, wire.fromContactIndex)
+            val p2 = terminalPoint(b, wire.toContactIndex)
+            val e1 = terminalExitPoint(a, wire.fromContactIndex)
+            val e2 = terminalExitPoint(b, wire.toContactIndex)
+            val start = android.graphics.PointF(p1.first, p1.second)
+            val end = android.graphics.PointF(p2.first, p2.second)
+            val startExit = android.graphics.PointF(e1.first, e1.second)
+            val endExit = android.graphics.PointF(e2.first, e2.second)
             val obstacles = elements.filter {
                 it.id != a.id && it.id != b.id && !isRailElement(it)
             }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
             val points = if (wire.bendX != null && wire.bendY != null) listOf(
-                android.graphics.PointF(p1.first,p1.second), android.graphics.PointF(wire.bendX!!,p1.second),
-                android.graphics.PointF(wire.bendX!!,wire.bendY!!), android.graphics.PointF(p2.first,wire.bendY!!), android.graphics.PointF(p2.first,p2.second)
-            ) else WireRouter.route(android.graphics.PointF(p1.first,p1.second), android.graphics.PointF(p2.first,p2.second), obstacles, emptyList()).points
+                start, startExit, android.graphics.PointF(wire.bendX!!, startExit.y),
+                android.graphics.PointF(wire.bendX!!,wire.bendY!!),
+                android.graphics.PointF(endExit.x,wire.bendY!!), endExit, end
+            ) else routeBetweenTerminals(start, startExit, endExit, end, obstacles, emptyList()).points
             points.zipWithNext().any { (u,v) ->
                 val dx=v.x-u.x; val dy=v.y-u.y
                 val len2=dx*dx+dy*dy
