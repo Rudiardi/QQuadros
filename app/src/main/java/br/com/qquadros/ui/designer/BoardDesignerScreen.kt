@@ -1,6 +1,7 @@
 package br.com.qquadros.ui.designer
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +103,14 @@ fun BoardDesignerScreen(
     val showQrDialog by vm.showQrDialog.collectAsState()
     val showActionMenu by vm.showActionMenu.collectAsState()
     var showWireFabMenu by remember { mutableStateOf(false) }
+
+    // Fecha o menu ao entrar no modo de fiação e respeita o botão Voltar do Android.
+    LaunchedEffect(wireMode) {
+        if (wireMode) showWireFabMenu = false
+    }
+    BackHandler(enabled = showWireFabMenu) {
+        showWireFabMenu = false
+    }
 
     DisposableEffect(vm) {
         onDispose { vm.detachCanvas() }
@@ -276,7 +286,7 @@ fun BoardDesignerScreen(
                 FloatingActionButton(
                     onClick = { showWireFabMenu = !showWireFabMenu },
                     containerColor = if (showWireFabMenu) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    contentColor = if (showWireFabMenu) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSecondaryContainer
                 ) {
                     Icon(
                         if (showWireFabMenu) Icons.Default.Close else Icons.Default.Waves,
