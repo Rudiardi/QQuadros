@@ -159,19 +159,19 @@ fun BoardDesignerScreen(
             Column(horizontalAlignment = Alignment.End) {
                 CircleIconButton(Icons.Default.Tune, "Menu", { vm.toggleActionMenu() }, size = 38)
                 DropdownMenu(expanded = showActionMenu, onDismissRequest = { vm.hideActionMenu() }) {
-                    DropdownMenuItem(text = { Text("Adicionar componente") }, onClick = { vm.showPalette(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Fiação") }, onClick = { vm.toggleWireMode(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Materiais / BOM") }, onClick = { onSpecifications(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Legenda") }, onClick = { onLegends(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Exportar / QR") }, onClick = { vm.showExport(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Scanner QR") }, onClick = { onScanner(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Notas") }, onClick = { vm.showNotes(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Fotos") }, onClick = { vm.showPhotos(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Configurações do canvas") }, onClick = { vm.showSettings(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Configurações do app") }, onClick = { onSettings(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text(if (locked) "Desbloquear projeto" else "Bloquear projeto") }, onClick = { vm.toggleProjectLock(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Bloquear todos elementos") }, onClick = { vm.lockAllElements(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Desbloquear todos elementos") }, onClick = { vm.unlockAllElements(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Adicionar componente", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showPalette(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Fiação", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.toggleWireMode(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Materiais / BOM", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onSpecifications(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Legenda", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onLegends(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Exportar / QR", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showExport(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Scanner QR", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onScanner(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Notas", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showNotes(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Fotos", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showPhotos(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Configurações do canvas", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showSettings(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Configurações do app", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onSettings(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text(if (locked) "Desbloquear projeto" else "Bloquear projeto", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.toggleProjectLock(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Bloquear todos elementos", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.lockAllElements(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Desbloquear todos elementos", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.unlockAllElements(); vm.hideActionMenu() })
                 }
             }
         }
