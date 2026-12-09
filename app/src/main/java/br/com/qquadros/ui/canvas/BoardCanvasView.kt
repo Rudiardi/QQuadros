@@ -395,13 +395,18 @@ class BoardCanvasView(context: Context) : View(context) {
                     routedWires.values.map { it.points }
                 )
                 routedWires[w.id] = route
-                wirePaint.color = runCatching { Color.parseColor(w.color) }.getOrDefault(0xFF2875C7.toInt())
-                wirePaint.strokeWidth = wireStrokeWidth(w.section)
-                drawWireRoute(c, route, wirePaint)
             }
         }
         // Camada 2: componentes, barramentos, etiquetas e demais elementos.
         elements.filter { !isRailElement(it) }.forEach { e -> drawElement(c, e) }
+        // Camada 3: condutores por cima dos componentes. O roteador evita as carcaças;
+        // colisões inevitáveis são identificadas e desenhadas translúcidas/tracejadas.
+        wires.forEach { w ->
+            val route = routedWires[w.id] ?: return@forEach
+            wirePaint.color = runCatching { Color.parseColor(w.color) }.getOrDefault(0xFF2875C7.toInt())
+            wirePaint.strokeWidth = wireStrokeWidth(w.section)
+            drawWireRoute(c, route, wirePaint)
+        }
         if (showContacts || wireMode) elements.filter { !isRailElement(it) }.forEach { e -> drawContacts(c, e) }
         wires.forEach { wire ->
             val from = byId[wire.fromId]; val to = byId[wire.toId]
@@ -420,9 +425,6 @@ class BoardCanvasView(context: Context) : View(context) {
                 }
             }
         }
-        // Os trechos ocultos pelo desenho dos componentes são redesenhados tracejados
-        // por cima da cena para continuar identificáveis como fios que passam atrás.
-        routedWires.values.forEach { route -> drawBehindWireSegments(c, route) }
         if (wireMode && wireStart != null) {
             val start = byId[wireStart]
             if (start != null) {
@@ -551,12 +553,21 @@ class BoardCanvasView(context: Context) : View(context) {
         val radians = Math.toRadians(element.rotation.toDouble())
         val normalX = (localY * -kotlin.math.sin(radians)).toFloat()
         val normalY = (localY * kotlin.math.cos(radians)).toFloat()
-        // O terminal fica recuado em relação à borda da carcaça.
-        // Compensamos esse recuo e garantimos um trecho reto visível fora do componente
-        // antes de permitir que o roteador faça qualquer curva.
-        val terminalInset = rawBounds(element).height() * (8f / 82f)
+        // bounds() é a caixa envolvente já considerando a rotação do componente.
+        // Projetamos essa caixa na direção normal do borne para calcular a distância
+        // exata até a borda externa, tanto nas faces superior/inferior quanto nas laterais.
+        val componentBounds = bounds(element)
+        val centerX = componentBounds.centerX()
+        val centerY = componentBounds.centerY()
+        val halfProjection =
+            kotlin.math.abs(normalX) * componentBounds.width() / 2f +
+            kotlin.math.abs(normalY) * componentBounds.height() / 2f
+        val terminalProjection =
+            (point.first - centerX) * normalX +
+            (point.second - centerY) * normalY
+        val distanceToEdge = (halfProjection - terminalProjection).coerceAtLeast(0f)
         val visibleLead = 32f
-        val exitDistance = terminalInset + visibleLead
+        val exitDistance = distanceToEdge + visibleLead
         return Pair(
             point.first + normalX * exitDistance,
             point.second + normalY * exitDistance
@@ -741,10 +752,11 @@ class BoardCanvasView(context: Context) : View(context) {
             val b = route.points[index + 1]
             val path = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y) }
             if (index in route.behindSegments) {
+                // Só colisões inevitáveis usam a cor real do cabo com transparência.
+                // O tracejado sinaliza visualmente que o trecho passa por trás de um obstáculo.
+                behindWirePaint.color = (foreground.color and 0x00FFFFFF) or (118 shl 24)
+                behindWirePaint.strokeWidth = foreground.strokeWidth
                 canvas.drawPath(path, behindWirePaint)
-                // Halo discreto nas extremidades identifica que o condutor continua atrás do obstáculo.
-                contactGlowPaint.alpha = 150
-                canvas.drawCircle((a.x + b.x) / 2f, (a.y + b.y) / 2f, 4f, contactGlowPaint)
             } else {
                 canvas.drawPath(path, foreground)
             }
