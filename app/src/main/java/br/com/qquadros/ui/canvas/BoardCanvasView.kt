@@ -551,7 +551,16 @@ class BoardCanvasView(context: Context) : View(context) {
         val radians = Math.toRadians(element.rotation.toDouble())
         val normalX = (localY * -kotlin.math.sin(radians)).toFloat()
         val normalY = (localY * kotlin.math.cos(radians)).toFloat()
-        return Pair(point.first + normalX * 18f, point.second + normalY * 18f)
+        // O terminal fica recuado em relação à borda da carcaça.
+        // Compensamos esse recuo e garantimos um trecho reto visível fora do componente
+        // antes de permitir que o roteador faça qualquer curva.
+        val terminalInset = rawBounds(element).height() * (8f / 82f)
+        val visibleLead = 32f
+        val exitDistance = terminalInset + visibleLead
+        return Pair(
+            point.first + normalX * exitDistance,
+            point.second + normalY * exitDistance
+        )
     }
 
     private fun routeBetweenTerminals(
