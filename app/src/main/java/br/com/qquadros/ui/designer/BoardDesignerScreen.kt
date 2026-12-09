@@ -285,11 +285,15 @@ fun BoardDesignerScreen(
                     vm.hideExport()
                 },
                 onShareJson = {
-                    scope.launch { val file = withContext(Dispatchers.IO) { ExportUtils.exportSceneJson(vm.currentScene(), name) }; ExportUtils.shareFile(context, file, "application/json", "Compartilhar JSON") }
+                    scope.launch { val file = withContext(Dispatchers.IO) { ExportUtils.exportSceneJson(context, vm.currentScene(), name) }; ExportUtils.shareFile(context, file, "application/json", "Compartilhar JSON") }
                     vm.hideExport()
                 },
                 onGenerateQr = {
-                    scope.launch { val bmp = withContext(Dispatchers.IO) { ExportUtils.generateQrBitmap(vm.currentSceneJson()) }; qrBitmap = bmp; vm.showQr() }
+                    scope.launch {
+                        val bmp = withContext(Dispatchers.IO) { ExportUtils.generateQrBitmap(vm.currentSceneJson()) }
+                        // null = cena grande demais para um QR único; evita crash do zxing.
+                        if (bmp != null) { qrBitmap = bmp; vm.showQr() }
+                    }
                     vm.hideExport()
                 },
                 onScanner = { vm.hideExport(); onScanner() }
