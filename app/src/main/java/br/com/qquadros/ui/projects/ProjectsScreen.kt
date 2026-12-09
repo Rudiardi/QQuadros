@@ -3,6 +3,8 @@ package br.com.qquadros.ui.projects
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,7 +54,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProjectsScreen(
     vm: ProjectsViewModel,
@@ -191,8 +193,9 @@ fun ProjectsScreen(
                                     }",
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                Row(
+                                FlowRow(
                                     horizontalArrangement = Arrangement.End,
+                                    verticalArrangement = Arrangement.Center,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     TextButton(onClick = { vm.togglePin(project.id) }) {
