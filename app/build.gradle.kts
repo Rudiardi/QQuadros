@@ -14,8 +14,8 @@ android {
         applicationId = "br.com.qquadros"
         minSdk = 28
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.1.13"
+        versionCode = 5
+        versionName = "0.1.12"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -37,10 +37,6 @@ android {
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
-}
-
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

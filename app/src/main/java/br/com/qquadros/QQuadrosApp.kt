@@ -9,6 +9,7 @@ import br.com.qquadros.data.repo.ProjectRepository
 class QQuadrosApp : Application() {
     val database: QQuadrosDatabase by lazy {
         Room.databaseBuilder(this, QQuadrosDatabase::class.java, QQuadrosDatabase.NAME)
+            .fallbackToDestructiveMigration()
             .build()
     }
     val repository: ProjectRepository by lazy { ProjectRepository(database) }

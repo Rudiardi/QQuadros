@@ -26,7 +26,6 @@ class BoardDesignerViewModel(
 ) : ViewModel() {
 
     private var canvasView: BoardCanvasView? = null
-    private var pendingDetachSave: kotlinx.coroutines.Job? = null
 
     val projectName = MutableStateFlow("")
     val isLocked = MutableStateFlow(false)
@@ -89,10 +88,6 @@ class BoardDesignerViewModel(
     fun attachCanvas(view: BoardCanvasView) {
         canvasView = view
         view.onSceneChanged = { markDirty() }
-        view.onPendingConsumed = {
-            pendingKind.value = null
-            pendingElementType.value = null
-        }
         view.onWireLongPress = { wire ->
             selectedWire.value = wire.copy()
             wireColor.value = wire.color
@@ -106,7 +101,6 @@ class BoardDesignerViewModel(
             showProperties.value = false
         }
         viewModelScope.launch {
-            pendingDetachSave?.join()
             val project = repository.getProject(projectId)
             project?.let {
                 val scene = br.com.qquadros.domain.model.SceneCodec.decode(it.sceneJson)
@@ -116,17 +110,7 @@ class BoardDesignerViewModel(
         }
     }
 
-    fun detachCanvas() {
-        val view = canvasView ?: return
-        val scene = currentScene()
-        view.onSceneChanged = null
-        view.onPendingConsumed = null
-        canvasView = null
-        pendingDetachSave = viewModelScope.launch {
-            repository.saveScene(projectId, scene)
-            saved.value = true
-        }
-    }
+    fun detachCanvas() { canvasView = null }
     fun markDirty() { saved.value = false; updateStats(); scheduleAutoSave() }
 
     private var autoSaveJob: kotlinx.coroutines.Job? = null
@@ -194,25 +178,8 @@ class BoardDesignerViewModel(
     fun deleteSelectedWire() { val id = selectedWire.value?.id ?: return; canvasView?.wires?.removeAll { it.id == id }; selectedWire.value = null; wirePathEditMode.value = false; canvasView?.selectedWireId = null; canvasView?.invalidate(); markDirty() }
     fun toggleWirePathEdit() { wirePathEditMode.value = !wirePathEditMode.value; canvasView?.wirePathEditMode = wirePathEditMode.value; canvasView?.selectedWireId = selectedWire.value?.id; canvasView?.invalidate() }
     fun clearSelectedWire() { selectedWire.value = null; wirePathEditMode.value = false; canvasView?.selectedWireId = null; canvasView?.wirePathEditMode = false; canvasView?.invalidate() }
-    fun onPendingConsumed() {
-        pendingKind.value = null
-        pendingElementType.value = null
-    }
-
-    fun setPendingKind(kind: DeviceKind?) {
-        pendingKind.value = kind
-        pendingElementType.value = null
-        canvasView?.pendingKind = kind
-        canvasView?.pendingElementType = null
-        wireMode.value = false
-        canvasView?.wireMode = false
-    }
-    fun setPendingElementType(type: ElementType?) {
-        pendingElementType.value = type
-        pendingKind.value = null
-        canvasView?.pendingElementType = type
-        canvasView?.pendingKind = null
-    }
+    fun setPendingKind(kind: DeviceKind?) { pendingKind.value = kind; pendingElementType.value = null; canvasView?.pendingKind = kind; wireMode.value = false; canvasView?.wireMode = false }
+    fun setPendingElementType(type: ElementType?) { pendingElementType.value = type; pendingKind.value = null; canvasView?.pendingElementType = type }
     fun toggleMultiSelect() { multiSelect.value = !multiSelect.value; canvasView?.multiSelect = multiSelect.value }
     fun toggleContacts() { showContacts.value = !showContacts.value; canvasView?.showContacts = showContacts.value }
     fun setTheme(theme: CanvasTheme) { canvasTheme.value = theme; canvasView?.theme = theme; markDirty() }
@@ -227,49 +194,21 @@ class BoardDesignerViewModel(
     fun fitView() { canvasView?.fitView() }
 
     fun updateSelectedElement(block: (BoardElement) -> Unit) {
-        selectedElement.value?.let { el ->
-            val view = canvasView ?: return
-            view.beginEdit()
-            val previousPoles = el.poles
-            block(el)
-            if (el.poles != previousPoles) {
-                val validContacts = el.poles.coerceIn(1, 8) * 2
-                view.wires.removeAll { wire ->
-                    (wire.fromId == el.id && wire.fromContactIndex >= validContacts) ||
-                        (wire.toId == el.id && wire.toContactIndex >= validContacts)
-                }
-            }
-            view.invalidate()
-            view.endEdit()
-            markDirty()
-        }
+        selectedElement.value?.let { el -> block(el); canvasView?.invalidate(); markDirty() }
     }
 
     fun toggleSelectedLock() {
-        val view = canvasView ?: return
-        view.beginEdit()
-        selectedElement.value?.let { el -> el.locked = !el.locked }
-        view.invalidate()
-        view.endEdit()
-        markDirty()
+        selectedElement.value?.let { el -> el.locked = !el.locked; canvasView?.invalidate(); markDirty() }
     }
 
     fun lockAllElements() {
-        val view = canvasView ?: return
-        view.beginEdit()
-        view.elements.forEach { it.locked = true }
-        view.invalidate()
-        view.endEdit()
-        markDirty()
+        canvasView?.elements?.forEach { it.locked = true }
+        canvasView?.invalidate(); markDirty()
     }
 
     fun unlockAllElements() {
-        val view = canvasView ?: return
-        view.beginEdit()
-        view.elements.forEach { it.locked = false }
-        view.invalidate()
-        view.endEdit()
-        markDirty()
+        canvasView?.elements?.forEach { it.locked = false }
+        canvasView?.invalidate(); markDirty()
     }
 
     fun toggleProjectLock() {

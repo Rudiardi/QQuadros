@@ -33,6 +33,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +94,10 @@ fun BoardDesignerScreen(
     val showPhotosSheet by vm.showPhotosSheet.collectAsState()
     val showQrDialog by vm.showQrDialog.collectAsState()
     val showActionMenu by vm.showActionMenu.collectAsState()
+
+    DisposableEffect(vm) {
+        onDispose { vm.detachCanvas() }
+    }
 
     var editLabel by remember { mutableStateOf("") }
     var editCurrent by remember { mutableStateOf("16") }

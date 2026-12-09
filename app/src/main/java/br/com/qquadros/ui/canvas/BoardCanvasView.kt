@@ -797,8 +797,7 @@ class BoardCanvasView(context: Context) : View(context) {
                         lastX = x; lastY = y
                         invalidate()
                     }
-                } else if (!pinch && downElement == null && moving == null &&
-                    pendingKind == null && pendingElementType == null) {
+                } else if (!pinch && downElement == null && moving == null) {
                     if (abs(totalDx) + abs(totalDy) > 2f) {
                         panning = true; marqueeStart = null; marqueeEnd = null
                         offsetX += totalDx; offsetY += totalDy
