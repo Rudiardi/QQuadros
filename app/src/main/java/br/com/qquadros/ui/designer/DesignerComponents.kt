@@ -3,6 +3,7 @@ package br.com.qquadros.ui.designer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,18 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.DeviceHub
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Power
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.Button
@@ -40,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -49,11 +63,28 @@ import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.ProjectNote
 import br.com.qquadros.domain.model.ProjectPhoto
+import br.com.qquadros.ui.canvas.DeviceVectorRenderer
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+private fun categorySymbol(category: DeviceCategory): androidx.compose.ui.graphics.vector.ImageVector =
+    when (category.name) {
+        "BREAKERS" -> Icons.Default.Power
+        "RESIDUAL" -> Icons.Default.Security
+        "SURGE" -> Icons.Default.FlashOn
+        "CONTACTORS" -> Icons.Default.Settings
+        "METERS" -> Icons.Default.Speed
+        "INDICATORS" -> Icons.Default.Lightbulb
+        "RAILS" -> Icons.Default.ViewWeek
+        "BUSBARS" -> Icons.Default.DeviceHub
+        "MARKINGS" -> Icons.Default.Label
+        "LABELS" -> Icons.Default.TextFields
+        "CUSTOM" -> Icons.Default.Build
+        else -> Icons.Default.Apps
+    }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -70,7 +101,12 @@ fun PaletteSheetContent(
                 onClick = { category = cat },
                 label = { Text(cat.title) },
                 leadingIcon = {
-                    Icon(painter = painterResource(IconMapper.forCategory(cat)), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = categorySymbol(cat),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = if (category == cat) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 },
                 modifier = Modifier.padding(end = 5.dp, bottom = 4.dp)
             )
@@ -100,7 +136,20 @@ fun PaletteSheetContent(
                 headlineContent = { Text(kind.title) },
                 supportingContent = { Text("${kind.modules} módulo(s) • ${kind.poles} polo(s)") },
                 leadingContent = {
-                    Icon(painter = painterResource(IconMapper.forDeviceKind(kind)), contentDescription = kind.title, modifier = Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                    Box(
+                        modifier = Modifier
+                            .size(width = 54.dp, height = 72.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                            .padding(3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            bitmap = remember(kind) { DeviceVectorRenderer.previewBitmap(kind).asImageBitmap() },
+                            contentDescription = "Miniatura de ${kind.title}",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 66.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                 },
                 trailingContent = { Button(onClick = { onPickKind(kind) }) { Text("Inserir") } }
             )
