@@ -56,6 +56,11 @@ class BoardDesignerViewModel(
     val showQrDialog = MutableStateFlow(false)
     val showActionMenu = MutableStateFlow(false)
 
+    /** Sinaliza que o JSON armazenado do projeto está corrompido (não pôde ser decodificado). */
+    val sceneLoadError = MutableStateFlow(false)
+    /** JSON bruto do projeto corrompido, preservado para recuperação manual. */
+    private var corruptedSceneJson: String? = null
+
     private val _elementCount = MutableStateFlow(0)
     private val _wireCount = MutableStateFlow(0)
     val stats: StateFlow<Pair<Int, Int>> = combine(_elementCount, _wireCount) { a, b -> a to b }
@@ -74,12 +79,24 @@ class BoardDesignerViewModel(
         }
     }
 
+    private fun decodeScene(raw: String): BoardScene? {
+        val scene = br.com.qquadros.domain.model.SceneCodec.decodeOrNull(raw)
+        if (scene == null) {
+            sceneLoadError.value = true
+            corruptedSceneJson = raw
+        } else {
+            sceneLoadError.value = false
+            corruptedSceneJson = null
+        }
+        return scene
+    }
+
     private fun loadProject() {
         viewModelScope.launch {
             val project = repository.getProject(projectId) ?: return@launch
             projectName.value = project.name
             isLocked.value = project.isLocked
-            val scene = br.com.qquadros.domain.model.SceneCodec.decode(project.sceneJson)
+            val scene = decodeScene(project.sceneJson) ?: return@launch
             canvasTheme.value = scene.theme
             canvasView?.loadElements(scene.elements, scene.wires)
             updateStats()
@@ -109,9 +126,11 @@ class BoardDesignerViewModel(
             pendingDetachSave?.join()
             val project = repository.getProject(projectId)
             project?.let {
-                val scene = br.com.qquadros.domain.model.SceneCodec.decode(it.sceneJson)
-                view.loadElements(scene.elements, scene.wires)
-                updateStats()
+                val scene = decodeScene(it.sceneJson)
+                if (scene != null) {
+                    view.loadElements(scene.elements, scene.wires)
+                    updateStats()
+                }
             }
         }
     }
@@ -122,6 +141,12 @@ class BoardDesignerViewModel(
         view.onSceneChanged = null
         view.onPendingConsumed = null
         canvasView = null
+        // Se a cena original estava corrompida e o canvas está vazio, não sobrescreve
+        // o JSON original com uma cena vazia — preserva o conteúdo para recuperação.
+        if (corruptedSceneJson != null && scene.elements.isEmpty() && scene.wires.isEmpty()) {
+            sceneLoadError.value = true
+            return
+        }
         pendingDetachSave = viewModelScope.launch {
             repository.saveScene(projectId, scene)
             saved.value = true
@@ -138,6 +163,13 @@ class BoardDesignerViewModel(
     fun saveScene() {
         val view = canvasView ?: return
         val scene = currentScene()
+        // Proteção contra perda de dados: com a cena original corrompida e o canvas
+        // vazio, bloqueia o auto-save para não gravar conteúdo vazio por cima do projeto.
+        if (corruptedSceneJson != null && scene.elements.isEmpty() && scene.wires.isEmpty()) {
+            saved.value = false
+            sceneLoadError.value = true
+            return
+        }
         viewModelScope.launch { repository.saveScene(projectId, scene); saved.value = true }
     }
 
@@ -149,7 +181,8 @@ class BoardDesignerViewModel(
     fun currentSceneJson(): String = br.com.qquadros.domain.model.SceneCodec.encode(currentScene())
 
     fun importSceneFromJson(json: String) {
-        val scene = br.com.qquadros.domain.model.SceneCodec.decode(json)
+        // Cena inválida não limpa o canvas atual.
+        val scene = decodeScene(json) ?: return
         canvasView?.let { v -> v.loadElements(scene.elements, scene.wires); canvasTheme.value = scene.theme; v.theme = scene.theme; markDirty() }
     }
 
