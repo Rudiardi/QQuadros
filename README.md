@@ -112,6 +112,19 @@ br.com.qquadros
 - Inspetor contextual não modal e migrações Room versionadas ainda pendentes.
 - Não há testes automatizados abrangentes nem validação em dispositivos físicos nesta entrega.
 
+## Proteções de dados (0.1.16)
+
+- JSON corrompido não é mais mascarado como cena vazia: o auto-save bloqueia
+  sobrescrever o projeto quando a cena original não pôde ser decodificada e o
+  canvas segue vazio (`SceneCodec.decodeOrNull` + guarda no `BoardDesignerViewModel`).
+- Exportação JSON usa `MediaStore.Downloads` na API 29+ (scoped storage); na API 28
+  usa o caminho legado. O arquivo sempre fica disponível no cache para compartilhamento.
+- Exclusão de projeto atômica via `RoomDatabase.withTransaction` (sem órfãos em falha parcial).
+- Geração de QR usa `setPixels` em bloco e retorna null quando a cena não cabe
+  em um QR único (antes podia derrubar o app com `WriterException`).
+- Assinatura de release configurável por secrets (`QQ_SIGNING_*`); sem secrets,
+  mantém assinatura debug para não quebrar o pipeline.
+
 ## Construção
 
 Requer JDK 17, Gradle 8.13 e Android SDK Platform 36:
