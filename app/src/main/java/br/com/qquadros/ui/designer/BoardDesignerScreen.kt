@@ -2,6 +2,11 @@ package br.com.qquadros.ui.designer
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +99,7 @@ fun BoardDesignerScreen(
     val showPhotosSheet by vm.showPhotosSheet.collectAsState()
     val showQrDialog by vm.showQrDialog.collectAsState()
     val showActionMenu by vm.showActionMenu.collectAsState()
+    var showWireFabMenu by remember { mutableStateOf(false) }
 
     DisposableEffect(vm) {
         onDispose { vm.detachCanvas() }
@@ -215,11 +221,67 @@ fun BoardDesignerScreen(
         }
 
         if (!wireMode) {
-            Row(modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FloatingActionButton(onClick = { vm.toggleWireMode() }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-                    Icon(Icons.Default.Waves, "Fiação")
+            // Scrim modal: escurece o canvas e fecha o menu ao tocar fora.
+            if (showWireFabMenu) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.42f))
+                        .clickable { showWireFabMenu = false }
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 88.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (showWireFabMenu) {
+                    if (selectedWire != null) {
+                        ExtendedFloatingActionButton(
+                            onClick = {
+                                vm.toggleWirePathEdit()
+                                showWireFabMenu = false
+                            },
+                            icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                            text = { Text(if (wirePathEditMode) "Concluir trajeto" else "Editar trajeto") },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            showWireFabMenu = false
+                            vm.showPalette()
+                        },
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text("Adicionar componente") },
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            showWireFabMenu = false
+                            vm.toggleWireMode()
+                        },
+                        icon = { Icon(Icons.Default.Waves, contentDescription = null) },
+                        text = { Text("Conectar terminais") },
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 }
-                FloatingActionButton(onClick = { vm.showPalette() }) { Icon(Icons.Default.Add, "Adicionar") }
+                FloatingActionButton(
+                    onClick = { showWireFabMenu = !showWireFabMenu },
+                    containerColor = if (showWireFabMenu) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                ) {
+                    Icon(
+                        if (showWireFabMenu) Icons.Default.Close else Icons.Default.Waves,
+                        contentDescription = if (showWireFabMenu) "Fechar menu de ações" else "Abrir menu de fiação"
+                    )
+                }
             }
         }
 
