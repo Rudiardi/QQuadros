@@ -227,6 +227,8 @@ class BoardCanvasView(context: Context) : View(context) {
         invalidateWireRouteCache()
         cachedWireRoutes(elements.associateBy { it.id })
         endEdit()
+        // endEdit invalida para propagar a mudança; repõe o cache já calculado.
+        cachedWireRoutes(elements.associateBy { it.id })
     }
 
     fun deleteSelected() {
@@ -723,10 +725,10 @@ class BoardCanvasView(context: Context) : View(context) {
                 val waypoint = android.graphics.PointF(wire.bendX!!, wire.bendY!!)
                 obstacles.firstOrNull { it.contains(waypoint.x, waypoint.y) }?.let { obstacle ->
                     val candidates = listOf(
-                        android.graphics.PointF(obstacle.left - 10f, waypoint.y),
-                        android.graphics.PointF(obstacle.right + 10f, waypoint.y),
-                        android.graphics.PointF(waypoint.x, obstacle.top - 10f),
-                        android.graphics.PointF(waypoint.x, obstacle.bottom + 10f)
+                        android.graphics.PointF(obstacle.left - 20f, waypoint.y),
+                        android.graphics.PointF(obstacle.right + 20f, waypoint.y),
+                        android.graphics.PointF(waypoint.x, obstacle.top - 20f),
+                        android.graphics.PointF(waypoint.x, obstacle.bottom + 20f)
                     )
                     candidates.minByOrNull { p -> kotlin.math.hypot((p.x - waypoint.x).toDouble(), (p.y - waypoint.y).toDouble()) }
                         ?.let { waypoint.set(it.x, it.y) }
