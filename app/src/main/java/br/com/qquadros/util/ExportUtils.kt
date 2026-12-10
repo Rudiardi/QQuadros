@@ -116,6 +116,112 @@ object ExportUtils {
         bitmap.recycle()
         document.finishPage(page)
 
+        // Folha vetorial: equivalência esquemática do quadro montado, separada da vista física.
+        page = startPage()
+        canvas = page.canvas
+        val schematicTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(26, 17, 75); textSize = 16f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        val symbolPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 1.6f
+            strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        val symbolFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+        val symbolText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK; textSize = 7f; textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("DIAGRAMA DE CONEXÕES DO QUADRO", 28f, 38f, schematicTitle)
+        canvas.drawText("Representação esquemática vetorial • Símbolos simplificados com identificação na legenda",
+            28f, 54f, mutedPaint)
+        val drawable = scene.elements.filter { it.type != ElementType.RAIL }
+        if (drawable.isNotEmpty()) {
+            val minX = drawable.minOf { it.x }
+            val minY = drawable.minOf { it.y }
+            val maxX = drawable.maxOf { it.x + it.modules * BoardElement.MODULE_PX }
+            val maxY = drawable.maxOf { it.y + BoardElement.HEIGHT_PX }
+            val area = RectF(42f, 92f, 553f, 670f)
+            val sx = area.width() / (maxX - minX).coerceAtLeast(1f)
+            val sy = area.height() / (maxY - minY).coerceAtLeast(1f)
+            val factor = minOf(sx, sy).coerceAtMost(1.8f)
+            val drawW = (maxX - minX) * factor
+            val drawH = (maxY - minY) * factor
+            val originX = area.centerX() - drawW / 2f - minX * factor
+            val originY = area.centerY() - drawH / 2f - minY * factor
+            fun mapPoint(x: Double, y: Double) = (originX + x.toFloat() * factor) to (originY + y.toFloat() * factor)
+            // Condutores primeiro: ficam por trás dos símbolos, com nós e terminações fiéis à cena.
+            scene.wires.forEach { wire ->
+                val from = scene.elements.firstOrNull { it.id == wire.fromId } ?: return@forEach
+                val to = scene.elements.firstOrNull { it.id == wire.toId } ?: return@forEach
+                val a = terminalXY(from, wire.fromContactIndex)
+                val b = terminalXY(to, wire.toContactIndex)
+                val p1 = mapPoint(a.first, a.second)
+                val p2 = mapPoint(b.first, b.second)
+                val wirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = runCatching { Color.parseColor(wire.color) }.getOrDefault(Color.BLACK)
+                    style = Paint.Style.STROKE; strokeWidth = 1.1f; strokeCap = Paint.Cap.ROUND
+                }
+                val midX = (p1.first + p2.first) / 2f
+                val path = android.graphics.Path().apply {
+                    moveTo(p1.first, p1.second)
+                    lineTo(midX, p1.second)
+                    lineTo(midX, p2.second)
+                    lineTo(p2.first, p2.second)
+                }
+                canvas.drawPath(path, wirePaint)
+            }
+            drawable.forEach { element ->
+                val centerX = originX + (element.x + element.modules * BoardElement.MODULE_PX / 2f) * factor
+                val centerY = originY + (element.y + BoardElement.HEIGHT_PX / 2f) * factor
+                val w = (28f + (element.poles - 1).coerceAtLeast(0) * 5f).coerceAtMost(48f)
+                val h = 34f
+                val symbol = RectF(centerX - w / 2f, centerY - h / 2f, centerX + w / 2f, centerY + h / 2f)
+                when {
+                    element.type == ElementType.SOURCE -> {
+                        canvas.drawCircle(centerX, centerY, 15f, symbolPaint)
+                        canvas.drawText("~", centerX, centerY + 4f, schematicTitle.apply { textSize = 15f })
+                        schematicTitle.textSize = 16f
+                    }
+                    element.type == ElementType.LOAD -> {
+                        canvas.drawCircle(centerX, centerY, 15f, symbolPaint)
+                        canvas.drawText("M", centerX, centerY + 3f, symbolText.apply { textSize = 10f })
+                        symbolText.textSize = 7f
+                    }
+                    element.category.name == "BUSBARS" -> {
+                        canvas.drawLine(centerX - w / 2f, centerY, centerX + w / 2f, centerY, symbolPaint)
+                        for (n in 0 until element.terminalCount.coerceAtMost(6)) {
+                            val tx = centerX - w / 2f + (n + .5f) * w / element.terminalCount.coerceAtMost(6)
+                            canvas.drawLine(tx, centerY - 5f, tx, centerY + 5f, symbolPaint)
+                        }
+                    }
+                    else -> {
+                        canvas.drawRect(symbol, symbolPaint)
+                        canvas.drawLine(centerX - w * .28f, centerY + 7f, centerX + w * .18f, centerY - 7f, symbolPaint)
+                        canvas.drawCircle(centerX - w * .28f, centerY + 7f, 1.8f, symbolFill)
+                        canvas.drawCircle(centerX + w * .18f, centerY - 7f, 1.8f, symbolPaint)
+                        if (element.category.name == "RESIDUAL") {
+                            canvas.drawCircle(centerX + w * .28f, centerY - 10f, 3f, symbolPaint)
+                        }
+                        if (element.category.name == "CONTACTORS" || element.category.name == "CONTROLS") {
+                            canvas.drawCircle(centerX, centerY + 12f, 4f, symbolPaint)
+                        }
+                    }
+                }
+                val designation = element.label.ifBlank { element.kind?.title ?: element.type.name }
+                canvas.drawText(designation.take(24), centerX, symbol.bottom + 11f, symbolText)
+            }
+        } else {
+            canvas.drawText("Nenhum componente disponível para representar.", 42f, 100f, bodyPaint)
+        }
+        canvas.drawLine(28f, 704f, 567f, 704f, linePaint)
+        canvas.drawText("LEGENDA: retângulo = dispositivo de proteção/comando; círculo M = motor/carga; ~ = alimentação; linha = condutor conectado.",
+            28f, 720f, mutedPaint)
+        canvas.drawText("Símbolos esquemáticos simplificados do QQuadros. Consulte a legenda e confira o projeto conforme normas aplicáveis.",
+            28f, 734f, mutedPaint)
+        canvas.drawText("Alimentação: ${scene.supplyType.title} • ${scene.voltage} V    Condutores representados conforme conexões cadastradas.",
+            28f, 748f, mutedPaint)
+        document.finishPage(page)
+
         page = startPage()
         canvas = page.canvas
         var y = 38f
