@@ -39,6 +39,7 @@ object DeviceVectorRenderer {
         // DIN; o Canvas externo aplica a altura física comum de 184 px.
         val logicalHeight = when {
             e.type == ElementType.DEVICE && e.category == DeviceCategory.BUSBARS && e.kind?.name?.startsWith("BUSBAR_COMB") == true -> 26f
+            e.type == ElementType.DEVICE && (e.kind == DeviceKind.BUSBAR_NEUTRAL || e.kind == DeviceKind.BUSBAR_GROUND) -> 38f
             else -> 82f
         }
         canvas.save()
@@ -486,18 +487,32 @@ object DeviceVectorRenderer {
                 val darkColor = if (isGround) 0xFF145A35.toInt() else 0xFF104E82.toInt()
                 canvas.drawRoundRect(r, 4f, 4f, fill(bodyColor))
                 canvas.drawRoundRect(r, 4f, 4f, stroke(darkColor, 1.8f))
-                val count = e.poles.coerceIn(2, 8)
+                // Barra compacta tipo pente: seis bornes igualmente espaçados,
+                // todos na mesma face e ligados à mesma peça condutora interna.
+                val count = 6
                 val pitch = r.width() / count
+                val rail = RectF(r.left + 3f, r.top + 7f, r.right - 3f, r.bottom - 1f)
+                canvas.drawRoundRect(rail, 4f, 4f, fill(bodyColor))
+                canvas.drawRoundRect(rail, 4f, 4f, stroke(darkColor, 1.5f))
+                canvas.drawRoundRect(
+                    RectF(r.left + 7f, r.top + 13f, r.right - 7f, r.top + 19f),
+                    2f, 2f, fill(0xFFC5CDD2.toInt())
+                )
                 for (i in 0 until count) {
                     val cx = r.left + pitch * (i + .5f)
-                    for (cy in listOf(r.top + 8f, r.bottom - 8f)) {
-                        canvas.drawRoundRect(RectF(cx - 9f, cy - 7f, cx + 9f, cy + 7f), 2.5f, 2.5f, fill(darken(bodyColor, .18f)))
-                        screw(canvas, cx, cy, 4.2f)
-                    }
-                    canvas.drawLine(cx, r.top + 27f, cx, r.bottom - 27f, stroke(0x55FFFFFF, 1f))
+                    // Dentes/terminais saem somente pelo lado superior do pente.
+                    canvas.drawRoundRect(
+                        RectF(cx - 4.5f, r.top + 1f, cx + 4.5f, r.top + 11f),
+                        2f, 2f, fill(0xFFD7DEE3.toInt())
+                    )
+                    canvas.drawRoundRect(
+                        RectF(cx - 7f, r.top + 4f, cx + 7f, r.top + 10f),
+                        2f, 2f, fill(darken(bodyColor, .18f))
+                    )
+                    screw(canvas, cx, r.top + 7f, 3.6f)
                 }
-                label(canvas, if (isGround) "PE • TERRA" else "N • NEUTRO",
-                    r.centerX(), r.centerY() + 3f, 7f, Color.WHITE, true, r.width() - 10f)
+                label(canvas, if (isGround) "PE" else "N",
+                    r.centerX(), r.bottom - 7f, 7f, Color.WHITE, true, r.width() - 10f)
             }
             name.contains("COMB") -> {
                 canvas.drawRoundRect(RectF(r.left + 2f, r.centerY() - 5f, r.right - 2f, r.centerY() + 5f), 2f, 2f, fill(0xFFC18A2C.toInt()))
