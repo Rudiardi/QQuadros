@@ -28,17 +28,36 @@ import androidx.compose.ui.res.stringResource
 import br.com.qquadros.R
 import br.com.qquadros.domain.calc.CalculationReport
 import br.com.qquadros.domain.calc.ElectricalCalculator
+import br.com.qquadros.domain.model.BoardScene
 import java.util.Locale
 
 @Composable
 fun CircuitResultsSheet(
     report: CalculationReport,
+    scene: BoardScene,
     voltage: Int,
     onDismiss: () -> Unit,
     onApply: (String) -> Unit
 ) {
     var criterion by remember { mutableStateOf("BOTH") }
     var confirmApply by remember { mutableStateOf(false) }
+    fun selectedSection(circuit: br.com.qquadros.domain.calc.CircuitCalculation): Double =
+        when (criterion) {
+            "AMPACITY" -> circuit.ampacitySectionMm2
+            "DROP" -> circuit.voltageDropSectionMm2 ?: circuit.ampacitySectionMm2
+            else -> circuit.finalSectionMm2
+        }
+    val hasChanges = report.circuits.any { circuit ->
+        val section = selectedSection(circuit)
+        val breaker = ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, section)
+        val breakerDiffers = breaker != null && breaker != circuit.protection.ratedCurrent
+        val wireNeedsIncrease = circuit.wireIds.any { wireId ->
+            val current = scene.wires.firstOrNull { it.id == wireId }?.section
+                ?.replace(",", ".")?.toDoubleOrNull()
+            current != null && current + 1e-6 < section
+        }
+        breakerDiffers || wireNeedsIncrease
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.circuit_results), style = MaterialTheme.typography.titleLarge)
         Text("Alimentação: $voltage V", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -63,12 +82,8 @@ fun CircuitResultsSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(report.circuits, key = { "${it.protection.id}-${it.load.id}" }) { circuit ->
-                val selectedSection = when (criterion) {
-                    "AMPACITY" -> circuit.ampacitySectionMm2
-                    "DROP" -> circuit.voltageDropSectionMm2 ?: circuit.ampacitySectionMm2
-                    else -> circuit.finalSectionMm2
-                }
-                val selectedBreaker = ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, selectedSection)
+                val sectionForCriterion = selectedSection(circuit)
+                val selectedBreaker = ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, sectionForCriterion)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -84,7 +99,7 @@ fun CircuitResultsSheet(
                         Text("Ampacidade: ${fmt(circuit.ampacitySectionMm2)} mm² (Iz ${fmt(circuit.ampacityIzA)} A)")
                         Text("Queda: ${circuit.voltageDropSectionMm2?.let { fmt(it) + " mm²" } ?: "informe o comprimento"} • ${circuit.voltageDropPercent?.let { fmt(it) + "%" } ?: "—"}")
                         Text("Seção final: ${fmt(circuit.finalSectionMm2)} mm²", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                        Text("Pelo critério selecionado: ${fmt(selectedSection)} mm² • disjuntor ${selectedBreaker?.let { "$it A" } ?: "sem opção compatível"}", style = MaterialTheme.typography.labelMedium)
+                        Text("Pelo critério selecionado: ${fmt(sectionForCriterion)} mm² • disjuntor ${selectedBreaker?.let { "$it A" } ?: "sem opção compatível"}", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -110,10 +125,17 @@ fun CircuitResultsSheet(
                 }
             }
         }
+        if (report.circuits.isNotEmpty() && !hasChanges) {
+            Text(
+                "Os circuitos já estão adequados aos critérios selecionados. Nenhuma alteração é necessária.",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Fechar") }
-            Button(onClick = { confirmApply = true }, modifier = Modifier.weight(1f), enabled = report.circuits.isNotEmpty()) {
+            Button(onClick = { confirmApply = true }, modifier = Modifier.weight(1f), enabled = report.circuits.isNotEmpty() && hasChanges) {
                 Text(stringResource(R.string.apply_adjustment))
             }
         }
