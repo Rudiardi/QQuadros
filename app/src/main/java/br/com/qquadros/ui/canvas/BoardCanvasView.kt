@@ -600,8 +600,8 @@ class BoardCanvasView(context: Context) : View(context) {
                 contactGlowPaint.alpha = (150 + 105 * pulse).toInt().coerceIn(0, 255)
                 contactPulsePaint.alpha = (35 + 35 * pulse).toInt().coerceIn(0, 90)
                 contactYs.forEach { cy ->
-                    c.drawCircle(cx, cy, 12f, contactPulsePaint)
-                    c.drawCircle(cx, cy, 9f, contactGlowPaint)
+                    c.drawCircle(cx, cy, 7.5f, contactPulsePaint)
+                    c.drawCircle(cx, cy, 6.5f, contactGlowPaint)
                     contactPaint.color = 0xFFFFB300.toInt()
                     c.drawCircle(cx, cy, 5.5f, contactPaint)
                     c.drawCircle(cx, cy, 5.5f, contactStrokePaint)
@@ -917,7 +917,7 @@ class BoardCanvasView(context: Context) : View(context) {
             val next = points[i + 1]
             val inLength = kotlin.math.hypot((corner.x - previous.x).toDouble(), (corner.y - previous.y).toDouble()).toFloat()
             val outLength = kotlin.math.hypot((next.x - corner.x).toDouble(), (next.y - corner.y).toDouble()).toFloat()
-            val r = min(radius, min(inLength * .42f, outLength * .42f))
+            val r = WireRouteQuality.cornerRadius(inLength, outLength).coerceAtMost(max(12f, radius))
             if (r < .5f) {
                 path.lineTo(corner.x, corner.y)
             } else {
