@@ -72,96 +72,176 @@ object DeviceVectorRenderer {
     }
 
     private fun drawSource(canvas: Canvas, e: BoardElement, r: RectF) {
-        body(canvas, r, 4f, 0xFFF1F5F9.toInt())
+        body(canvas, r, 4f, 0xFFF3F6F8.toInt())
         val poles = e.poles.coerceIn(2, 4)
         val cell = r.width() / poles
         for (i in 0 until poles) {
             val left = r.left + i * cell
             val right = left + cell
-            if (i > 0) canvas.drawLine(left, r.top + 5f, left, r.bottom - 5f, stroke(0xFFB7C0C7.toInt(), 1f))
-            screw(canvas, (left + right) / 2f, r.top + 7f, 4f)
-            screw(canvas, (left + right) / 2f, r.bottom - 7f, 4f)
+            val cx = (left + right) / 2f
+            if (i > 0) {
+                canvas.drawLine(left, r.top + 4f, left, r.bottom - 4f, stroke(0xFFB7C0C7.toInt(), 1.1f))
+                canvas.drawLine(left + 2f, r.top + 5f, left + 2f, r.bottom - 5f, stroke(Color.WHITE, .8f))
+            }
+            canvas.drawRoundRect(RectF(left + 4f, r.top + 3f, right - 4f, r.top + 15f), 2f, 2f, fill(0xFFE0E4E7.toInt()))
+            canvas.drawRoundRect(RectF(left + 4f, r.bottom - 15f, right - 4f, r.bottom - 3f), 2f, 2f, fill(0xFFE0E4E7.toInt()))
+            screw(canvas, cx, r.top + 8f, 4.1f)
+            screw(canvas, cx, r.bottom - 8f, 4.1f)
+            terminal(canvas, cx, r.top + 8f, 3.5f)
+            terminal(canvas, cx, r.bottom - 8f, 3.5f)
         }
+
+        label(canvas, "REDE", r.centerX(), r.top + 22f, 9f, 0xFF26364A.toInt(), true, r.width() - 14f)
         val cx = r.centerX()
-        label(canvas, e.label.ifBlank { "REDE" }, cx, r.top + 20f, 9f, 0xFF26364A.toInt(), true, r.width() - 12f)
-        val cy = r.top + 39f
-        canvas.drawCircle(cx, cy, 10f, fill(0xFFE7F1FF.toInt()))
-        val bolt = Path().apply {
-            moveTo(cx + 2f, cy - 7f); lineTo(cx - 3f, cy + 1f)
-            lineTo(cx + 1f, cy + 1f); lineTo(cx - 1f, cy + 7f)
-            lineTo(cx + 4f, cy - 2f); lineTo(cx, cy - 2f); close()
-        }
+        val cy = r.top + 43f
+        hardwareOval(canvas, cx - 17f, cy, 10f, fill(0xFFE7F1FF.toInt()))
+        val bolt = scaledPath(listOf(
+            (cx - 15f) * GEOMETRY_SCALE_X to (cy - 7f) * GEOMETRY_SCALE_Y,
+            (cx - 20f) * GEOMETRY_SCALE_X to (cy + 1f) * GEOMETRY_SCALE_Y,
+            (cx - 16f) * GEOMETRY_SCALE_X to (cy + 1f) * GEOMETRY_SCALE_Y,
+            (cx - 18f) * GEOMETRY_SCALE_X to (cy + 7f) * GEOMETRY_SCALE_Y,
+            (cx - 13f) * GEOMETRY_SCALE_X to (cy - 2f) * GEOMETRY_SCALE_Y,
+            (cx - 17f) * GEOMETRY_SCALE_X to (cy - 2f) * GEOMETRY_SCALE_Y
+        ), close = true)
         canvas.drawPath(bolt, fill(0xFF2563EB.toInt()))
-        label(canvas, "${e.sourceVoltage} V", cx, r.top + 59f, 9f, 0xFF174EA6.toInt(), true)
+        label(canvas, "${e.sourceVoltage} V", cx + 9f, r.top + 46f, 9.5f, 0xFF174EA6.toInt(), true, r.width() * .48f)
+
+        val chip = RectF(r.left + 13f, r.bottom - 14f, r.right - 13f, r.bottom - 2f)
+        canvas.drawRoundRect(chip, 5f, 5f, fill(0xFFE7EEF5.toInt()))
+        canvas.drawRoundRect(chip, 5f, 5f, stroke(0xFFD2DCE5.toInt(), .8f))
         label(canvas, if (e.sourceSupplyType == SupplyType.THREE_PHASE) "3F + N" else "F + N",
-            cx, r.bottom - 2f, 6f, 0xFF64748B.toInt(), false)
+            cx, r.bottom - 4f, 7.2f, 0xFF34465A.toInt(), true, chip.width() - 6f)
     }
 
     private fun drawLoad(canvas: Canvas, e: BoardElement, r: RectF) {
-        // Corpo vertical como os disjuntores: mesma altura, acabamento, borda
-        // e ferragens. O pictograma e as informações ficam dentro do frontal.
-        body(canvas, r, 4f, 0xFFF4F5F8.toInt())
+        body(canvas, r, 4f, 0xFFF4F6F8.toInt())
+        val accent = when (e.loadKind) {
+            LoadKind.LIGHTING -> 0xFFD69A27.toInt()
+            LoadKind.OUTLETS -> 0xFF2875C7.toInt()
+            LoadKind.SHOWER -> 0xFFD52B36.toInt()
+            LoadKind.AIR_CONDITIONER -> 0xFF37A0C9.toInt()
+            LoadKind.MOTOR -> 0xFF26966A.toInt()
+            LoadKind.OTHER -> 0xFF7A8791.toInt()
+        }
+        val poles = e.poles.coerceIn(1, 4)
+        val cell = r.width() / poles
+        for (i in 0 until poles) {
+            val left = r.left + i * cell
+            val right = left + cell
+            val terminalX = (left + right) / 2f
+            if (i > 0) canvas.drawLine(left, r.top + 4f, left, r.bottom - 4f, stroke(0xFFB7C0C7.toInt(), 1f))
+            canvas.drawRoundRect(RectF(left + 4f, r.top + 3f, right - 4f, r.top + 15f), 2f, 2f, fill(0xFFE0E4E7.toInt()))
+            canvas.drawRoundRect(RectF(left + 4f, r.bottom - 15f, right - 4f, r.bottom - 3f), 2f, 2f, fill(0xFFE0E4E7.toInt()))
+            screw(canvas, terminalX, r.top + 8f, 4f)
+            screw(canvas, terminalX, r.bottom - 8f, 4f)
+            terminal(canvas, terminalX, r.top + 8f, 3.5f)
+            terminal(canvas, terminalX, r.bottom - 8f, 3.5f)
+        }
+
+        canvas.drawRoundRect(
+            RectF(r.left + 2f, r.top + 17f, r.left + 6f, r.bottom - 17f),
+            2f, 2f, fill(accent)
+        )
         val cx = r.centerX()
-        val cy = r.top + 29f
-        val iconPaint = stroke(0xFF5A31F4.toInt(), 2.1f).apply {
+        val cy = r.top + 34f
+        val iconPaint = stroke(accent, 2f).apply {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
-        canvas.drawCircle(cx, cy, 13f, fill(0xFFECE9FF.toInt()))
+        hardwareOval(canvas, cx, cy, 13f, fill((accent and 0x00FFFFFF) or (0x20 shl 24)))
         when (e.loadKind) {
             LoadKind.LIGHTING -> {
-                canvas.drawCircle(cx, cy - 1f, 6f, iconPaint)
-                canvas.drawLine(cx - 3f, cy + 5f, cx + 3f, cy + 5f, iconPaint)
-                canvas.drawLine(cx - 2f, cy + 8f, cx + 2f, cy + 8f, iconPaint)
-                canvas.drawLine(cx, cy - 12f, cx, cy - 9f, iconPaint)
+                hardwareOval(canvas, cx, cy - 1f, 6f, iconPaint)
+                drawScaledLine(canvas, cx - 3f, cy + 5f, cx + 3f, cy + 5f, iconPaint)
+                drawScaledLine(canvas, cx - 2f, cy + 8f, cx + 2f, cy + 8f, iconPaint)
+                drawScaledLine(canvas, cx, cy - 12f, cx, cy - 9f, iconPaint)
+                drawScaledLine(canvas, cx - 9f, cy - 7f, cx - 7f, cy - 5f, iconPaint)
+                drawScaledLine(canvas, cx + 9f, cy - 7f, cx + 7f, cy - 5f, iconPaint)
             }
             LoadKind.OUTLETS -> {
-                canvas.drawCircle(cx, cy, 7f, iconPaint)
-                canvas.drawCircle(cx - 2.5f, cy - 1.5f, 1.2f, fill(0xFF5A31F4.toInt()))
-                canvas.drawCircle(cx + 2.5f, cy - 1.5f, 1.2f, fill(0xFF5A31F4.toInt()))
-                canvas.drawLine(cx, cy + 2f, cx, cy + 5f, iconPaint)
+                hardwareOval(canvas, cx, cy, 7f, iconPaint)
+                hardwareOval(canvas, cx - 2.5f, cy - 1.5f, 1.25f, fill(accent))
+                hardwareOval(canvas, cx + 2.5f, cy - 1.5f, 1.25f, fill(accent))
+                drawScaledLine(canvas, cx, cy + 2f, cx, cy + 5f, iconPaint)
             }
             LoadKind.SHOWER -> {
-                canvas.drawLine(cx - 6f, cy - 5f, cx + 6f, cy - 5f, iconPaint)
-                canvas.drawLine(cx + 6f, cy - 5f, cx + 6f, cy, iconPaint)
-                canvas.drawLine(cx - 6f, cy - 5f, cx - 6f, cy, iconPaint)
-                for (i in -2..2) canvas.drawLine(cx + i * 2.7f, cy + 2f, cx + i * 2.7f, cy + 8f, iconPaint)
+                drawScaledLine(canvas, cx - 7f, cy - 5f, cx + 5f, cy - 5f, iconPaint)
+                drawScaledLine(canvas, cx + 5f, cy - 5f, cx + 7f, cy + 1f, iconPaint)
+                drawScaledLine(canvas, cx - 7f, cy - 5f, cx - 7f, cy, iconPaint)
+                for (i in -2..2) drawScaledLine(canvas, cx + i * 2.7f, cy + 3f, cx + i * 2.7f, cy + 9f, iconPaint)
             }
             LoadKind.AIR_CONDITIONER -> {
-                canvas.drawRoundRect(RectF(cx - 9f, cy - 5f, cx + 9f, cy + 5f), 3f, 3f, iconPaint)
-                for (i in -1..1) canvas.drawLine(cx + i * 5f, cy + 7f, cx + i * 5f, cy + 10f, iconPaint)
+                drawScaledRect(canvas, cx - 9f, cy - 6f, cx + 9f, cy + 5f, iconPaint)
+                for (i in -1..1) drawScaledLine(canvas, cx + i * 5f, cy - 3f, cx + i * 5f, cy + 2f, iconPaint)
+                drawScaledLine(canvas, cx - 5f, cy + 8f, cx + 5f, cy + 8f, iconPaint)
             }
             LoadKind.MOTOR -> {
-                canvas.drawCircle(cx, cy, 8f, iconPaint)
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFF5A31F4.toInt(); textSize = 11f; textAlign = Paint.Align.CENTER
-                    typeface = Typeface.DEFAULT_BOLD
+                hardwareOval(canvas, cx, cy, 8f, iconPaint)
+                val motorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent; textSize = 11f; textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
                 }
-                canvas.drawText("M", cx, cy + 4f, p)
+                drawHorizontalText(canvas, "M", cx, cy + 4f, motorPaint, 12f)
             }
             LoadKind.OTHER -> {
-                canvas.drawRoundRect(RectF(cx - 7f, cy - 7f, cx + 7f, cy + 7f), 3f, 3f, iconPaint)
-                canvas.drawLine(cx - 4f, cy, cx + 4f, cy, iconPaint)
-                canvas.drawLine(cx, cy - 4f, cx, cy + 4f, iconPaint)
+                drawScaledRect(canvas, cx - 7f, cy - 7f, cx + 7f, cy + 7f, iconPaint)
+                drawScaledLine(canvas, cx - 3f, cy, cx + 3f, cy, iconPaint)
+                drawScaledLine(canvas, cx, cy - 3f, cx, cy + 3f, iconPaint)
             }
         }
+
         val title = e.loadName.ifBlank { e.label.ifBlank { e.loadKind.title } }
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF25243A.toInt(); textSize = 8f; textAlign = Paint.Align.CENTER
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            color = 0xFF202A33.toInt()
+            textSize = 8.2f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         }
-        val maxWidth = r.width() - 8f
-        var titleText = title
-        while (titleText.isNotEmpty() && titlePaint.measureText(titleText) > maxWidth) titleText = titleText.dropLast(1)
-        if (titleText != title && titleText.length > 2) titleText = titleText.dropLast(1) + "…"
-        canvas.drawText(titleText, cx, r.top + 53f, titlePaint)
-        titlePaint.textSize = 7f
-        titlePaint.color = 0xFF6C6A80.toInt()
-        titlePaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        canvas.drawText(e.loadPowerW?.let { "$it W" } ?: "Pendente", cx, r.top + 64f, titlePaint)
-        screw(canvas, cx, r.top + 7f, 3.7f)
-        screw(canvas, cx, r.bottom - 7f, 3.7f)
-        label(canvas, "CARGA", cx, r.bottom - 1f, 5.5f, 0xFF77738C.toInt(), false)
+        val maxWidth = r.width() - 14f
+        var fitted = title
+        while (fitted.isNotEmpty() && titlePaint.measureText(fitted) > maxWidth) fitted = fitted.dropLast(1)
+        if (fitted != title && fitted.length > 2) fitted = fitted.dropLast(1) + "…"
+        drawHorizontalText(canvas, fitted, cx, r.top + 58f, titlePaint, maxWidth)
+
+        val powerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF174EA6.toInt()
+            textSize = 7.5f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        }
+        drawHorizontalText(canvas, e.loadPowerW?.let { "$it W" } ?: "Pendente",
+            cx, r.top + 69f, powerPaint, maxWidth)
+        label(canvas, "CARGA", cx, r.bottom - 1.5f, 6.5f, 0xFF52616D.toInt(), true, maxWidth)
+    }
+
+    private fun drawScaledLine(canvas: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, paint: Paint) {
+        canvas.drawPath(scaledPath(listOf(
+            (x1 * GEOMETRY_SCALE_X) to (y1 * GEOMETRY_SCALE_Y),
+            (x2 * GEOMETRY_SCALE_X) to (y2 * GEOMETRY_SCALE_Y)
+        )), paint)
+    }
+
+    private fun drawScaledRect(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, paint: Paint) {
+        canvas.drawPath(scaledPath(listOf(
+            left * GEOMETRY_SCALE_X to top * GEOMETRY_SCALE_Y,
+            right * GEOMETRY_SCALE_X to top * GEOMETRY_SCALE_Y,
+            right * GEOMETRY_SCALE_X to bottom * GEOMETRY_SCALE_Y,
+            left * GEOMETRY_SCALE_X to bottom * GEOMETRY_SCALE_Y
+        ), close = true), paint)
+    }
+
+    /** Os pontos recebidos estão em coordenadas visuais; pré-distorce cada vértice. */
+    private fun scaledPath(points: List<Pair<Float, Float>>, close: Boolean = false): Path {
+        val path = Path()
+        if (points.isEmpty()) return path
+        val first = DeviceGeometryMath.preDistort(points.first().first, points.first().second)
+        path.moveTo(first.first, first.second)
+        points.drop(1).forEach { point ->
+            val corrected = DeviceGeometryMath.preDistort(point.first, point.second)
+            path.lineTo(corrected.first, corrected.second)
+        }
+        if (close) path.close()
+        return path
     }
 
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }
