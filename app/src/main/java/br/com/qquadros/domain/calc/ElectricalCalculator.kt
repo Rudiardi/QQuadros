@@ -1,0 +1,161 @@
+package br.com.qquadros.domain.calc
+
+import br.com.qquadros.domain.model.BoardElement
+import br.com.qquadros.domain.model.BoardScene
+import br.com.qquadros.domain.model.DeviceCategory
+import br.com.qquadros.domain.model.ElementType
+import br.com.qquadros.domain.model.LoadPhase
+import br.com.qquadros.domain.model.SupplyType
+import kotlin.math.max
+import kotlin.math.sqrt
+
+data class TracedCircuit(val protection: BoardElement, val load: BoardElement)
+data class TraceResult(val circuits: List<TracedCircuit>, val disconnectedLoads: List<BoardElement>)
+
+/** Rastreamento em grafo. A origem é sempre um terminal de saída (índice ímpar)
+ * de um disjuntor/RCBO. Dispositivos de proteção intermediários encerram o caminho. */
+object CircuitTracer {
+    fun trace(scene: BoardScene): TraceResult {
+        val elements = scene.elements.associateBy { it.id }
+        val loads = scene.elements.filter { it.type == ElementType.LOAD }
+        val protectors = scene.elements.filter {
+            it.type == ElementType.DEVICE &&
+                (it.category == DeviceCategory.BREAKERS || it.category == DeviceCategory.RESIDUAL)
+        }
+        val adjacency = mutableMapOf<String, MutableList<String>>()
+        scene.wires.forEach { wire ->
+            if (elements.containsKey(wire.fromId) && elements.containsKey(wire.toId)) {
+                adjacency.getOrPut(wire.fromId) { mutableListOf() }.add(wire.toId)
+                adjacency.getOrPut(wire.toId) { mutableListOf() }.add(wire.fromId)
+            }
+        }
+        val found = mutableListOf<TracedCircuit>()
+        val protectedIds = mutableSetOf<String>()
+        protectors.forEach { protector ->
+            val queue = ArrayDeque<String>()
+            val visited = mutableSetOf(protector.id)
+            scene.wires.forEach { wire ->
+                when {
+                    wire.fromId == protector.id && wire.fromContactIndex % 2 == 1 -> queue.add(wire.toId)
+                    wire.toId == protector.id && wire.toContactIndex % 2 == 1 -> queue.add(wire.fromId)
+                }
+            }
+            while (queue.isNotEmpty()) {
+                val id = queue.removeFirst()
+                if (!visited.add(id)) continue
+                val element = elements[id] ?: continue
+                if (element.type == ElementType.LOAD) {
+                    found += TracedCircuit(protector, element)
+                    protectedIds += element.id
+                    continue
+                }
+                val isOtherProtection = element.type == ElementType.DEVICE &&
+                    (element.category == DeviceCategory.BREAKERS || element.category == DeviceCategory.RESIDUAL)
+                if (isOtherProtection) continue
+                adjacency[id].orEmpty().forEach { next ->
+                    if (next !in visited && next != protector.id) queue.add(next)
+                }
+            }
+        }
+        return TraceResult(found.distinctBy { it.protection.id to it.load.id }, loads.filter { it.id !in protectedIds })
+    }
+}
+
+data class PhaseBalance(
+    val l1W: Double, val l2W: Double, val l3W: Double,
+    val imbalancePercent: Double, val warning: Boolean
+)
+data class CircuitCalculation(
+    val number: Int,
+    val protection: BoardElement,
+    val load: BoardElement,
+    val powerW: Int,
+    val designCurrentA: Double,
+    val ampacitySectionMm2: Double,
+    val ampacityIzA: Double,
+    val voltageDropSectionMm2: Double?,
+    val voltageDropPercent: Double?,
+    val finalSectionMm2: Double,
+    val suggestedBreakerA: Int?,
+    val isThreePhase: Boolean
+)
+data class CalculationReport(
+    val circuits: List<CircuitCalculation>,
+    val disconnectedLoads: List<BoardElement>,
+    val phaseBalance: PhaseBalance?
+)
+
+/**
+ * Pré-dimensionamento simplificado. Ampacidades aproximadas para cobre, PVC 70 °C,
+ * método B1, 30 °C, sem agrupamento nem fatores adicionais, como referência
+ * metodológica às tabelas de capacidade de condução da ABNT NBR 5410 / IEC 60364-5-52.
+ * Não substitui a tabela normativa aplicável às condições reais de instalação,
+ * quantidade de condutores carregados, agrupamento, temperatura, isolação e coordenação.
+ */
+object ElectricalCalculator {
+    data class Ampacity(val sectionMm2: Double, val currentA: Double)
+    val ampacityTable = listOf(
+        Ampacity(1.0, 11.0), Ampacity(1.5, 15.5), Ampacity(2.5, 21.0),
+        Ampacity(4.0, 28.0), Ampacity(6.0, 36.0), Ampacity(10.0, 50.0),
+        Ampacity(16.0, 68.0), Ampacity(25.0, 89.0)
+    )
+    private val breakerRatings = listOf(6, 10, 16, 20, 25, 32, 40, 50, 63, 70, 80, 100, 125)
+    private const val COPPER_RESISTIVITY = 0.0178
+    private const val MAX_DROP_PERCENT = 4.0
+
+    fun calculate(scene: BoardScene): CalculationReport {
+        val traced = CircuitTracer.trace(scene)
+        val circuits = traced.circuits.mapIndexedNotNull { i, c ->
+            calculateCircuit(i + 1, c.protection, c.load, scene)
+        }
+        val balance = if (scene.supplyType == SupplyType.THREE_PHASE) {
+            calculatePhaseBalance(scene.elements.filter { it.type == ElementType.LOAD })
+        } else null
+        return CalculationReport(circuits, traced.disconnectedLoads, balance)
+    }
+
+    fun calculateCircuit(number: Int, protection: BoardElement, load: BoardElement, scene: BoardScene): CircuitCalculation? {
+        val power = load.loadPowerW?.takeIf { it > 0 } ?: return null
+        val cosPhi = load.cosPhi.coerceIn(0.1f, 1f).toDouble()
+        val demand = load.demandFactor.coerceIn(0f, 1.5f).toDouble()
+        val threePhase = scene.supplyType == SupplyType.THREE_PHASE && load.poles >= 3
+        val voltage = scene.voltage.coerceAtLeast(1).toDouble()
+        val divisor = if (threePhase) sqrt(3.0) * voltage * cosPhi else voltage * cosPhi
+        val current = power * demand / divisor
+        val ampacity = ampacityTable.firstOrNull { it.currentA >= current } ?: ampacityTable.last()
+        val length = load.cableLengthM
+        val drop = if (length != null && length > 0.0) {
+            ampacityTable.firstNotNullOfOrNull { section ->
+                val factor = if (threePhase) sqrt(3.0) else 2.0
+                val percent = factor * COPPER_RESISTIVITY * length * current * cosPhi /
+                    (section.sectionMm2 * voltage) * 100.0
+                if (percent <= MAX_DROP_PERCENT) section to percent else null
+            }
+        } else null
+        val finalSection = max(ampacity.sectionMm2, drop?.first?.sectionMm2 ?: ampacity.sectionMm2)
+        val finalIz = ampacityTable.firstOrNull { it.sectionMm2 == finalSection }?.currentA ?: ampacity.currentA
+        val suggested = breakerRatings.firstOrNull { it + 1e-9 >= current && it <= finalIz }
+        return CircuitCalculation(
+            number, protection, load, power, current, ampacity.sectionMm2, ampacity.currentA,
+            drop?.first?.sectionMm2, drop?.second, finalSection, suggested, threePhase
+        )
+    }
+
+    fun calculatePhaseBalance(loads: List<BoardElement>): PhaseBalance {
+        val phases = mutableMapOf(LoadPhase.L1 to 0.0, LoadPhase.L2 to 0.0, LoadPhase.L3 to 0.0)
+        loads.forEach { load ->
+            val watts = (load.loadPowerW ?: 0).coerceAtLeast(0) * load.demandFactor.coerceAtLeast(0f)
+            val phase = when (load.phase) {
+                LoadPhase.L1 -> LoadPhase.L1
+                LoadPhase.L2 -> LoadPhase.L2
+                LoadPhase.L3 -> LoadPhase.L3
+                LoadPhase.AUTO -> phases.minByOrNull { it.value }?.key ?: LoadPhase.L1
+            }
+            phases[phase] = phases.getValue(phase) + watts
+        }
+        val values = phases.values
+        val average = values.average()
+        val imbalance = if (average <= 0.0) 0.0 else (values.maxOrNull()!! - values.minOrNull()!!) / average * 100.0
+        return PhaseBalance(phases.getValue(LoadPhase.L1), phases.getValue(LoadPhase.L2), phases.getValue(LoadPhase.L3), imbalance, imbalance > 20.0)
+    }
+}
