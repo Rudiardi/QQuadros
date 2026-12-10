@@ -14,6 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import br.com.qquadros.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,14 +34,14 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(prefs: AppPreferences, onBack: () -> Unit) {
     val settings by prefs.settings.collectAsState(initial = br.com.qquadros.data.prefs.AppSettings())
     val scope = rememberCoroutineScope()
-    Scaffold(topBar = { QQuadrosTopBar(title = "Configuracoes", onBack = onBack) }) { padding ->
+    Scaffold(topBar = { QQuadrosTopBar(title = stringResource(R.string.settings), onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Idioma", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.language), style = MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("pt-BR" to "Portugues", "en" to "English", "es" to "Espanhol").forEach { (code, label) ->
+                listOf("pt-BR" to "Português", "en" to "English", "es" to "Español").forEach { (code, label) ->
                     androidx.compose.material3.FilterChip(selected = settings.language == code,
-                        onClick = { scope.launch { prefs.setLanguage(code) } }, label = { Text(label) })
+                        onClick = {\n                            scope.launch {\n                                prefs.setLanguage(code)\n                                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))\n                            }\n                        }, label = { Text(label) })
                 }
             }
             HorizontalDivider()
@@ -47,7 +51,7 @@ fun SettingsScreen(prefs: AppPreferences, onBack: () -> Unit) {
             SettingRow("Salvamento automatico", settings.autoSave) { v -> scope.launch { prefs.setAutoSave(v) } }
             SettingRow("Vibracao/haptico", settings.hapticFeedback) { v -> scope.launch { prefs.setHaptic(v) } }
             HorizontalDivider()
-            Text("Canvas padrao", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.default_canvas), style = MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("LIGHT" to "Claro", "DARK" to "Escuro", "BLUEPRINT" to "Blueprint").forEach { (code, label) ->
                     androidx.compose.material3.FilterChip(selected = settings.canvasTheme == code,
@@ -55,8 +59,8 @@ fun SettingsScreen(prefs: AppPreferences, onBack: () -> Unit) {
                 }
             }
             HorizontalDivider()
-            Text("Cor de fio padrao: ${settings.defaultWireColor}", style = MaterialTheme.typography.bodyMedium)
-            Text("Secao padrao: ${settings.defaultWireSection} mm2", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.default_wire_color, settings.defaultWireColor), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.default_wire_section, settings.defaultWireSection), style = MaterialTheme.typography.bodyMedium)
             HorizontalDivider()
             Text("QQuadros v1.1.0 - opensource MIT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Projeto independente - nao contem codigo do Electrical Panel Designer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
