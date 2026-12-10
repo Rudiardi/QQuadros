@@ -96,12 +96,12 @@ object DeviceVectorRenderer {
         val cy = r.top + 43f
         hardwareOval(canvas, cx - 17f, cy, 10f, fill(0xFFE7F1FF.toInt()))
         val bolt = scaledPath(listOf(
-            (cx - 15f) * GEOMETRY_SCALE_X to (cy - 7f) * GEOMETRY_SCALE_Y,
-            (cx - 20f) * GEOMETRY_SCALE_X to (cy + 1f) * GEOMETRY_SCALE_Y,
-            (cx - 16f) * GEOMETRY_SCALE_X to (cy + 1f) * GEOMETRY_SCALE_Y,
-            (cx - 18f) * GEOMETRY_SCALE_X to (cy + 7f) * GEOMETRY_SCALE_Y,
-            (cx - 13f) * GEOMETRY_SCALE_X to (cy - 2f) * GEOMETRY_SCALE_Y,
-            (cx - 17f) * GEOMETRY_SCALE_X to (cy - 2f) * GEOMETRY_SCALE_Y
+            cx * GEOMETRY_SCALE_X - 2f to cy * GEOMETRY_SCALE_Y - 7f,
+            cx * GEOMETRY_SCALE_X - 7f to cy * GEOMETRY_SCALE_Y + 1f,
+            cx * GEOMETRY_SCALE_X - 3f to cy * GEOMETRY_SCALE_Y + 1f,
+            cx * GEOMETRY_SCALE_X - 5f to cy * GEOMETRY_SCALE_Y + 7f,
+            cx * GEOMETRY_SCALE_X to cy * GEOMETRY_SCALE_Y - 2f,
+            cx * GEOMETRY_SCALE_X - 4f to cy * GEOMETRY_SCALE_Y - 2f
         ), close = true)
         canvas.drawPath(bolt, fill(0xFF2563EB.toInt()))
         label(canvas, "${e.sourceVoltage} V", cx + 9f, r.top + 46f, 9.5f, 0xFF174EA6.toInt(), true, r.width() * .48f)
@@ -215,18 +215,28 @@ object DeviceVectorRenderer {
     }
 
     private fun drawScaledLine(canvas: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, paint: Paint) {
+        // Os pontos de entrada usam centro lógico e deslocamentos visuais;
+        // preserva o centro após a escala e neutraliza a deformação do vetor.
+        val centerX = (x1 + x2) * .5f * GEOMETRY_SCALE_X
+        val centerY = (y1 + y2) * .5f * GEOMETRY_SCALE_Y
+        val halfX = (x2 - x1) * .5f
+        val halfY = (y2 - y1) * .5f
         canvas.drawPath(scaledPath(listOf(
-            (x1 * GEOMETRY_SCALE_X) to (y1 * GEOMETRY_SCALE_Y),
-            (x2 * GEOMETRY_SCALE_X) to (y2 * GEOMETRY_SCALE_Y)
+            (centerX - halfX) to (centerY - halfY),
+            (centerX + halfX) to (centerY + halfY)
         )), paint)
     }
 
     private fun drawScaledRect(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, paint: Paint) {
+        val centerX = (left + right) * .5f * GEOMETRY_SCALE_X
+        val centerY = (top + bottom) * .5f * GEOMETRY_SCALE_Y
+        val halfWidth = (right - left) * .5f
+        val halfHeight = (bottom - top) * .5f
         canvas.drawPath(scaledPath(listOf(
-            left * GEOMETRY_SCALE_X to top * GEOMETRY_SCALE_Y,
-            right * GEOMETRY_SCALE_X to top * GEOMETRY_SCALE_Y,
-            right * GEOMETRY_SCALE_X to bottom * GEOMETRY_SCALE_Y,
-            left * GEOMETRY_SCALE_X to bottom * GEOMETRY_SCALE_Y
+            (centerX - halfWidth) to (centerY - halfHeight),
+            (centerX + halfWidth) to (centerY - halfHeight),
+            (centerX + halfWidth) to (centerY + halfHeight),
+            (centerX - halfWidth) to (centerY + halfHeight)
         ), close = true), paint)
     }
 
