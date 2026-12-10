@@ -92,7 +92,7 @@ data class BoardWire(
     val fromId: String,
     val toId: String,
     val color: String = "#2875C7",
-    val section: String = "2,5",
+    var section: String = "2,5",
     var bendX: Float? = null,
     var bendY: Float? = null,
     var bendStyle: WireBendStyle = WireBendStyle.ORTHOGONAL,
