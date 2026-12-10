@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import br.com.qquadros.domain.calc.CalculationReport
@@ -223,7 +224,7 @@ fun BoardDesignerScreen(
                 DropdownMenu(expanded = showActionMenu, onDismissRequest = { vm.hideActionMenu() }) {
                     DropdownMenuItem(text = { Text("Adicionar componente", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showPalette(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Fiação", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.toggleWireMode(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Reorganizar fiação", color = MaterialTheme.colorScheme.onSurface) }, onClick = { showReorganizeWiringConfirm = true; vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text(stringResource(br.com.qquadros.R.string.reorganize_wiring), color = MaterialTheme.colorScheme.onSurface) }, onClick = { showReorganizeWiringConfirm = true; vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Materiais / BOM", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onSpecifications(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Legenda", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onLegends(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Exportar / QR", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showExport(); vm.hideActionMenu() })
@@ -354,8 +355,8 @@ fun BoardDesignerScreen(
     if (showReorganizeWiringConfirm) {
         AlertDialog(
             onDismissRequest = { showReorganizeWiringConfirm = false },
-            title = { Text("Reorganizar fiação") },
-            text = { Text("Os trajetos manuais dos cabos serão descartados. O aplicativo calculará novamente todas as rotas. Essa operação pode ser desfeita com Desfazer.") },
+            title = { Text(stringResource(br.com.qquadros.R.string.reorganize_wiring)) },
+            text = { Text(stringResource(br.com.qquadros.R.string.reorganize_wiring_warning)) },
             confirmButton = {
                 TextButton(onClick = {
                     showReorganizeWiringConfirm = false
