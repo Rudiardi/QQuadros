@@ -252,6 +252,16 @@ class BoardDesignerViewModel(
             markDirty()
         }
     }
+    fun reorganizeWiring() {
+        val view = canvasView ?: return
+        view.reorganizeWiring()
+        selectedWire.value = null
+        wirePathEditMode.value = false
+        view.selectedWireId = null
+        view.wirePathEditMode = false
+        markDirty()
+    }
+
     fun deleteSelectedWire() {
         val id = selectedWire.value?.id ?: return
         val view = canvasView ?: return
