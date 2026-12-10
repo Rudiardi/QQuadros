@@ -745,11 +745,23 @@ class BoardCanvasView(context: Context) : View(context) {
                         ?.let { waypoint.set(it.x, it.y) }
                 }
                 val occupied = result.values.map { it.points.drop(1).dropLast(1) }
-                val firstLeg = WireRouter.route(android.graphics.PointF(startExit.first, startExit.second), waypoint, obstacles, occupied)
-                val secondLeg = WireRouter.route(waypoint, android.graphics.PointF(endExit.first, endExit.second), obstacles, occupied + listOf(firstLeg.points))
-                val joined = listOf(android.graphics.PointF(start.first, start.second), android.graphics.PointF(startExit.first, startExit.second)) +
-                    firstLeg.points.drop(1) + secondLeg.points.drop(1) + listOf(android.graphics.PointF(end.first, end.second))
-                WireRoute(joined, (firstLeg.behindSegments.map { it + 1 } + secondLeg.behindSegments.map { it + firstLeg.points.size }).toSet())
+                val startPoint = android.graphics.PointF(start.first, start.second)
+                val startExitPoint = android.graphics.PointF(startExit.first, startExit.second)
+                val endExitPoint = android.graphics.PointF(endExit.first, endExit.second)
+                val endPoint = android.graphics.PointF(end.first, end.second)
+                val startLead = WireRouter.route(startPoint, startExitPoint, obstacles, occupied)
+                val endLead = WireRouter.route(endExitPoint, endPoint, obstacles, occupied + listOf(startLead.points))
+                val firstLeg = WireRouter.route(startLead.points.last(), waypoint, obstacles, occupied + listOf(startLead.points, endLead.points))
+                val secondLeg = WireRouter.route(waypoint, endLead.points.first(), obstacles, occupied + listOf(startLead.points, endLead.points, firstLeg.points))
+                val joined = startLead.points + firstLeg.points.drop(1) + secondLeg.points.drop(1) + endLead.points.drop(1)
+                val firstOffset = startLead.points.lastIndex
+                val secondOffset = firstOffset + firstLeg.points.lastIndex
+                val endOffset = secondOffset + secondLeg.points.lastIndex
+                val behind = startLead.behindSegments +
+                    firstLeg.behindSegments.map { it + firstOffset } +
+                    secondLeg.behindSegments.map { it + secondOffset } +
+                    endLead.behindSegments.map { it + endOffset }
+                WireRoute(joined, behind.toSet())
             } else routeBetweenTerminals(
                 android.graphics.PointF(start.first, start.second),
                 android.graphics.PointF(startExit.first, startExit.second),
