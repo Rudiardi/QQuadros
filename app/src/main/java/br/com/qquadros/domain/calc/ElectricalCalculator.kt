@@ -143,6 +143,11 @@ object ElectricalCalculator {
         )
     }
 
+    fun suggestedBreaker(currentA: Double, sectionMm2: Double): Int? {
+        val iz = ampacityTable.firstOrNull { it.sectionMm2 == sectionMm2 }?.currentA ?: return null
+        return breakerRatings.firstOrNull { it + 1e-9 >= currentA && it <= iz }
+    }
+
     fun calculatePhaseBalance(loads: List<BoardElement>): PhaseBalance {
         val phases = mutableMapOf(LoadPhase.L1 to 0.0, LoadPhase.L2 to 0.0, LoadPhase.L3 to 0.0)
         loads.forEach { load ->
