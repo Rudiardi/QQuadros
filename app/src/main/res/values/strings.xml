@@ -54,4 +54,12 @@
     <string name="default_canvas">Canvas padrão</string>
     <string name="default_wire_color">Cor de fio padrão: %1$s</string>
     <string name="default_wire_section">Seção padrão: %1$s mm²</string>
+    <string name="show_grid">Mostrar grade</string>
+    <string name="snap_grid">Encaixar na grade</string>
+    <string name="snap_rail">Encaixar no trilho</string>
+    <string name="auto_save">Salvamento automático</string>
+    <string name="haptic">Vibração / háptico</string>
+    <string name="light">Claro</string>
+    <string name="dark">Escuro</string>
+    <string name="blueprint">Blueprint</string>
 </resources>
