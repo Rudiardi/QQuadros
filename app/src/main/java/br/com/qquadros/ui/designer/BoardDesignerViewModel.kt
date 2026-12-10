@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import br.com.qquadros.data.prefs.AppPreferences
 import br.com.qquadros.data.repo.ProjectRepository
 import br.com.qquadros.domain.calc.CalculationReport
+import br.com.qquadros.domain.calc.ElectricalCalculator
 import br.com.qquadros.domain.model.BoardElement
 import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.CanvasTheme
@@ -331,7 +332,7 @@ class BoardDesignerViewModel(
                 "DROP" -> circuit.voltageDropSectionMm2 ?: circuit.ampacitySectionMm2
                 else -> circuit.finalSectionMm2
             }
-            circuit.suggestedBreakerA?.let { circuit.protection.ratedCurrent = it }
+            ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, section)?.let { circuit.protection.ratedCurrent = it }
             val wireSection = section.toString().replace('.', ',')
             view.wires.filter { it.id in circuit.wireIds }.forEach { it.section = wireSection }
         }
