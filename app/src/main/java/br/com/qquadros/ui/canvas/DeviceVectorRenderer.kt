@@ -152,6 +152,8 @@ object DeviceVectorRenderer {
         when (e.loadKind) {
             LoadKind.LIGHTING -> {
                 hardwareOval(canvas, cx, cy - 1f, 6f, iconPaint)
+                drawScaledLine(canvas, cx - 3f, cy - 3f, cx + 3f, cy + 3f, iconPaint)
+                drawScaledLine(canvas, cx + 3f, cy - 3f, cx - 3f, cy + 3f, iconPaint)
                 drawScaledLine(canvas, cx - 3f, cy + 5f, cx + 3f, cy + 5f, iconPaint)
                 drawScaledLine(canvas, cx - 2f, cy + 8f, cx + 2f, cy + 8f, iconPaint)
                 drawScaledLine(canvas, cx, cy - 12f, cx, cy - 9f, iconPaint)
@@ -184,9 +186,10 @@ object DeviceVectorRenderer {
                 drawHorizontalText(canvas, "M", cx, cy + 4f, motorPaint, 12f)
             }
             LoadKind.OTHER -> {
-                drawScaledRect(canvas, cx - 7f, cy - 7f, cx + 7f, cy + 7f, iconPaint)
-                drawScaledLine(canvas, cx - 3f, cy, cx + 3f, cy, iconPaint)
-                drawScaledLine(canvas, cx, cy - 3f, cx, cy + 3f, iconPaint)
+                drawScaledRect(canvas, cx - 7f, cy - 5f, cx + 7f, cy + 7f, iconPaint)
+                drawScaledLine(canvas, cx - 3f, cy - 5f, cx - 3f, cy - 10f, iconPaint)
+                drawScaledLine(canvas, cx + 3f, cy - 5f, cx + 3f, cy - 10f, iconPaint)
+                drawScaledLine(canvas, cx, cy + 7f, cx, cy + 11f, iconPaint)
             }
         }
 
