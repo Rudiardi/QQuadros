@@ -275,13 +275,17 @@ fun ExportSheetContent(
     onShareImage: () -> Unit,
     onShareJson: () -> Unit,
     onGenerateQr: () -> Unit,
-    onScanner: () -> Unit
+    onScanner: () -> Unit,
+    onShareCsv: () -> Unit = {},
+    onSharePdf: () -> Unit = {}
 ) {
     Column(Modifier.padding(16.dp)) {
         Text("Exportar e compartilhar", style = MaterialTheme.typography.titleLarge)
         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
         Button(onClick = onShareImage, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Exportar como imagem") }
         Button(onClick = onShareJson, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Compartilhar JSON") }
+        Button(onClick = onShareCsv, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Exportar circuitos e BOM (CSV)") }
+        Button(onClick = onSharePdf, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Relatório técnico (PDF)") }
         Button(onClick = onGenerateQr, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Icon(Icons.Default.QrCode, null); Text("Gerar QR do projeto") }
         Button(onClick = onScanner, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Escanear QR (importar)") }
     }
