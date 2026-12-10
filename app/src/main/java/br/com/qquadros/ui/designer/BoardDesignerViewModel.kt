@@ -84,6 +84,9 @@ class BoardDesignerViewModel(
                 showGrid.value = s.showGrid
                 snapToGrid.value = s.snapToGrid
                 snapToRail.value = s.snapToRail
+                canvasView?.showGrid = s.showGrid
+                canvasView?.snapToGrid = s.snapToGrid
+                canvasView?.snapToRail = s.snapToRail
             }
         }
     }
@@ -119,6 +122,9 @@ class BoardDesignerViewModel(
         view.onSceneChanged = { markDirty() }
         view.supplyVoltage = voltage.value
         view.supplyType = supplyType.value
+        view.showGrid = showGrid.value
+        view.snapToGrid = snapToGrid.value
+        view.snapToRail = snapToRail.value
         view.onPendingConsumed = { element ->
             pendingKind.value = null
             pendingElementType.value = null
