@@ -7,6 +7,7 @@ import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.LoadPhase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -78,4 +79,29 @@ class ElectricalCalculatorTest {
         assertEquals(connected.id, result.circuits.single().load.id)
         assertEquals(listOf(disconnected.id), result.disconnectedLoads.map { it.id })
     }
+    @Test fun neutralBusbarExposesSixSingleFaceTerminals() {
+        val busbar = BoardElement(type = ElementType.DEVICE, kind = DeviceKind.BUSBAR_NEUTRAL, poles = 6)
+        assertEquals(6, busbar.terminalCount)
+        assertTrue(busbar.hasTerminal(0))
+        assertTrue(busbar.hasTerminal(5))
+        assertFalse(busbar.hasTerminal(6))
+    }
+
+    @Test fun neutralBusbarActsAsOneCommonNodeForSeveralBranches() {
+        val protection = breaker()
+        val busbar = BoardElement(type = ElementType.DEVICE, kind = DeviceKind.BUSBAR_NEUTRAL, poles = 6)
+        val firstLoad = BoardElement(type = ElementType.LOAD, loadPowerW = 1000)
+        val secondLoad = BoardElement(type = ElementType.LOAD, loadPowerW = 1500)
+        val scene = BoardScene(
+            elements = listOf(protection, busbar, firstLoad, secondLoad),
+            wires = listOf(
+                BoardWire(fromId = protection.id, toId = busbar.id, fromContactIndex = 1, toContactIndex = 0),
+                BoardWire(fromId = busbar.id, toId = firstLoad.id, fromContactIndex = 1, toContactIndex = 0),
+                BoardWire(fromId = busbar.id, toId = secondLoad.id, fromContactIndex = 5, toContactIndex = 0)
+            )
+        )
+        val result = CircuitTracer.trace(scene)
+        assertEquals(setOf(firstLoad.id, secondLoad.id), result.circuits.map { it.load.id }.toSet())
+    }
+
 }
