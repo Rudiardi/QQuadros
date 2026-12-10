@@ -924,7 +924,12 @@ class BoardCanvasView(context: Context) : View(context) {
                     invalidate()
                 } else {
                     downElement = null
-                    if (!multiSelect) { selectedIds.clear(); onSelectionChanged?.invoke(emptyList()) }
+                    // Um toque em área vazia sempre limpa a seleção; o modo
+                    // multisseleção só altera o comportamento ao tocar componentes.
+                    if (selectedIds.isNotEmpty()) {
+                        selectedIds.clear()
+                        onSelectionChanged?.invoke(emptyList())
+                    }
                     moving = null; movingGroup = emptyList()
                     marqueeStart = x to y; marqueeEnd = x to y
                     invalidate()
@@ -1173,7 +1178,7 @@ class BoardCanvasView(context: Context) : View(context) {
         const val MODULE_PX = 40f
         const val GRID_STEP_PX = 10f
         const val COMB_BUSBAR_HEIGHT_PX = 26f
-        const val SOURCE_HEIGHT_PX = 110f
+        const val SOURCE_HEIGHT_PX = 184f
         const val HEIGHT_PX = 184f
         const val DEVICE_HEIGHT_PX = 184f
         const val NON_DEVICE_HEIGHT_PX = 82f
