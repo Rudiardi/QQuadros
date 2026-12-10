@@ -398,9 +398,8 @@ fun ProjectsScreen(
         ConfirmDialog(
             title = "Excluir projeto",
             message = "Tem certeza? Esta ação não pode ser desfeita.",
-            onConfirm = { vm.delete(id) },
+            onConfirm = { vm.delete(id); pendingDelete = null },
             onDismiss = { pendingDelete = null }
         )
-        pendingDelete = null
     }
 }
