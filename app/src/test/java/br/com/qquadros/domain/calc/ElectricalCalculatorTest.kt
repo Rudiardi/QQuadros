@@ -15,20 +15,20 @@ class ElectricalCalculatorTest {
 
     @Test fun example220V4400W() {
         val load = BoardElement(type = ElementType.LOAD, loadPowerW = 4400, cosPhi = 1f, demandFactor = 1f)
-        val result = ElectricalCalculator.calculateCircuit(1, breaker(), load, BoardScene(voltage = 220))
-        assertTrue(result != null)
-        assertEquals(20.0, result!!.designCurrentA, 0.001)
+        val result = ElectricalCalculator.calculateCircuit(1, breaker(), load, BoardScene(voltage = 220)) ?: error("Circuito não calculado")
+        assertEquals(20.0, result.designCurrentA, 0.001)
         assertEquals(2.5, result.ampacitySectionMm2, 0.001)
         assertEquals(20, result.suggestedBreakerA)
     }
 
     @Test fun voltageDropSelectsLargerSection() {
         val load = BoardElement(type = ElementType.LOAD, loadPowerW = 4400, cableLengthM = 150.0)
-        val result = ElectricalCalculator.calculateCircuit(1, breaker(), load, BoardScene(voltage = 220))
-        assertTrue(result != null)
-        assertTrue(result!!.voltageDropSectionMm2!! > result.ampacitySectionMm2)
-        assertTrue(result.voltageDropPercent!! <= 4.0)
-        assertEquals(result.voltageDropSectionMm2, result.finalSectionMm2, 0.001)
+        val result = ElectricalCalculator.calculateCircuit(1, breaker(), load, BoardScene(voltage = 220)) ?: error("Circuito não calculado")
+        val dropSection = result.voltageDropSectionMm2 ?: error("Seção por queda não calculada")
+        val dropPercent = result.voltageDropPercent ?: error("Queda não calculada")
+        assertTrue(dropSection > result.ampacitySectionMm2)
+        assertTrue(dropPercent <= 4.0)
+        assertEquals(dropSection, result.finalSectionMm2, 0.001)
     }
 
     @Test fun phaseBalanceHonorsManualAndAutoAssignments() {
