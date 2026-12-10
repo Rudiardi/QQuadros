@@ -490,7 +490,7 @@ object DeviceVectorRenderer {
                 val pitch = r.width() / count
                 for (i in 0 until count) {
                     val cx = r.left + pitch * (i + .5f)
-                    for (cy in listOf(r.top + 17f, r.bottom - 17f)) {
+                    for (cy in listOf(r.top + 8f, r.bottom - 8f)) {
                         canvas.drawRoundRect(RectF(cx - 9f, cy - 7f, cx + 9f, cy + 7f), 2.5f, 2.5f, fill(darken(bodyColor, .18f)))
                         screw(canvas, cx, cy, 4.2f)
                     }
