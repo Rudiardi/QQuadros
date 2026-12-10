@@ -206,6 +206,9 @@ fun PropertiesDialog(
     editLabelStyle: br.com.qquadros.domain.model.LabelStyle, onEditLabelStyle: (br.com.qquadros.domain.model.LabelStyle) -> Unit,
     editIndicatorCount: String, onEditIndicatorCount: (String) -> Unit,
     editModuleCount: String, onEditModuleCount: (String) -> Unit,
+    editSourceVoltage: String, onEditSourceVoltage: (String) -> Unit,
+    editSourceSupplyType: br.com.qquadros.domain.model.SupplyType,
+    onEditSourceSupplyType: (br.com.qquadros.domain.model.SupplyType) -> Unit,
     onApply: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -223,6 +226,28 @@ fun PropertiesDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.OutlinedTextField(value = editLabel, onValueChange = onEditLabel, label = { Text("Identificação / circuito") }, singleLine = true)
+                if (element.type == br.com.qquadros.domain.model.ElementType.SOURCE) {
+                    Text("Fonte da concessionária", style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.material3.OutlinedTextField(
+                        value = editSourceVoltage,
+                        onValueChange = onEditSourceVoltage,
+                        label = { Text("Tensão nominal (V)") },
+                        singleLine = true
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = editSourceSupplyType == br.com.qquadros.domain.model.SupplyType.MONOPHASE,
+                            onClick = { onEditSourceSupplyType(br.com.qquadros.domain.model.SupplyType.MONOPHASE) },
+                            label = { Text("Monofásica") }
+                        )
+                        FilterChip(
+                            selected = editSourceSupplyType == br.com.qquadros.domain.model.SupplyType.THREE_PHASE,
+                            onClick = { onEditSourceSupplyType(br.com.qquadros.domain.model.SupplyType.THREE_PHASE) },
+                            label = { Text("Trifásica") }
+                        )
+                    }
+                    Text("Monofásica: L + N • Trifásica: L1 + L2 + L3 + N", style = MaterialTheme.typography.bodySmall)
+                }
                 if (element.category == br.com.qquadros.domain.model.DeviceCategory.BREAKERS) {
                     androidx.compose.material3.OutlinedTextField(value = editCurrent, onValueChange = onEditCurrent, label = { Text("Corrente nominal (A)") }, singleLine = true)
                     androidx.compose.material3.OutlinedTextField(value = editPoles, onValueChange = onEditPoles, label = { Text("Polos") }, singleLine = true)
