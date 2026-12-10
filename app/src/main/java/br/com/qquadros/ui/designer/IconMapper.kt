@@ -33,7 +33,13 @@ object IconMapper {
         DeviceKind.AMMETER -> R.drawable.ic_ammeter
         DeviceKind.RAIL -> R.drawable.ic_rail
         DeviceKind.BUSBAR_COMB_1P, DeviceKind.BUSBAR_COMB_2P, DeviceKind.BUSBAR_COMB_3P, DeviceKind.BUSBAR_COMB_4P,
-        DeviceKind.BUSBAR_SCREW, DeviceKind.BUSBAR_CLAMP -> R.drawable.ic_busbar
+        DeviceKind.BUSBAR_SCREW, DeviceKind.BUSBAR_CLAMP,
+        DeviceKind.BUSBAR_NEUTRAL, DeviceKind.BUSBAR_GROUND -> R.drawable.ic_busbar
+        DeviceKind.CONTROL_SWITCH_NO, DeviceKind.CONTROL_SWITCH_NC,
+        DeviceKind.CONTROL_PUSHBUTTON_NO, DeviceKind.CONTROL_PUSHBUTTON_NC,
+        DeviceKind.CONTROL_SELECTOR -> R.drawable.ic_obj_switch
+        DeviceKind.CONTROL_RELAY_NO, DeviceKind.CONTROL_RELAY_NC -> R.drawable.ic_impulse_relay
+        DeviceKind.CONTROL_TIMER -> R.drawable.ic_timer
         DeviceKind.DISTRIBUTION_BLOCK -> R.drawable.ic_distribution
         DeviceKind.TERMINAL -> R.drawable.ic_terminal
         DeviceKind.MARKING -> R.drawable.ic_obj_switch
@@ -55,6 +61,7 @@ object IconMapper {
         DeviceCategory.RESIDUAL -> R.drawable.ic_rcd
         DeviceCategory.SURGE -> R.drawable.ic_spd
         DeviceCategory.CONTACTORS -> R.drawable.ic_contactor
+        DeviceCategory.CONTROLS -> R.drawable.ic_timer
         DeviceCategory.METERS -> R.drawable.ic_meter
         DeviceCategory.INDICATORS -> R.drawable.ic_indicator
         DeviceCategory.RAILS -> R.drawable.ic_rail
