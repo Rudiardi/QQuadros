@@ -120,6 +120,21 @@ internal object WireRouter {
         }
 
         val existingCrossings = findCrossings(existingRoutes)
+        // Se existe um canal diretamente na direção do destino e a descida vertical
+        // está livre, prioriza sair do borne em linha reta antes da primeira curva.
+        val directChannel = horizontalChannels
+            .filter { channel ->
+                (channel - start.y) * (end.y - start.y) >= 0f &&
+                    abs(channel - start.y) <= abs(end.y - start.y) &&
+                    safeObstacles.none { segmentIntersectsRect(start, PointF(start.x, channel), it) }
+            }
+            .minByOrNull { abs(it - start.y) }
+        val preferredInitialDirection = when {
+            directChannel == null -> 0
+            directChannel < start.y -> 3
+            directChannel > start.y -> 4
+            else -> 0
+        }
 
         fun edgeCost(a: PointF, b: PointF): Float {
             val length = abs(b.x - a.x) + abs(b.y - a.y)
@@ -163,10 +178,10 @@ internal object WireRouter {
         }
 
         val queue = PriorityQueue<QueueEntry>(compareBy<QueueEntry> { it.estimate }.thenBy { it.cost }
-            .thenBy { it.state.node }.thenBy { it.state.direction })
+            .thenBy { it.state.node }.thenBy { it.state.direction }.thenBy { it.state.distanceSinceBend })
         val distances = HashMap<State, Float>()
         val previous = HashMap<State, State>()
-        val initial = State(startNode, 0, 40)
+        val initial = State(startNode, 0, 8)
         distances[initial] = 0f
         queue.add(QueueEntry(initial, 0f, heuristic(startNode)))
         var goal: State? = null
@@ -196,12 +211,13 @@ internal object WireRouter {
                     1 -> direction == 2; 2 -> direction == 1; 3 -> direction == 4; 4 -> direction == 3; else -> false
                 }
                 val bend = if (turned) {
-                    if (relaxed) BEND_COST * .35f else WireRouteQuality.antiZigZagPenalty(current.state.distanceSinceBend.toFloat(), BEND_COST)
+                    if (relaxed) BEND_COST * .35f else WireRouteQuality.antiZigZagPenalty(current.state.distanceSinceBend * 5f, BEND_COST)
                 } else 0f
                 val uTurn = if (reversed) BEND_COST * 2f else 0f
                 val segmentLength = abs(b.x - a.x) + abs(b.y - a.y)
-                val distanceSinceBend = if (turned) 0 else (current.state.distanceSinceBend + segmentLength.toInt()).coerceAtMost(40)
-                val nextCost = current.cost + edgeCost(a, b) + bend + uTurn
+                val distanceSinceBend = if (turned) 0 else (current.state.distanceSinceBend + (segmentLength / 5f).toInt()).coerceAtMost(8)
+                val straightLeadPenalty = if (current.state.node == startNode && preferredInitialDirection != 0 && direction != preferredInitialDirection) 5_000f else 0f
+                val nextCost = current.cost + edgeCost(a, b) + bend + uTurn + straightLeadPenalty
                 val nextState = State(nextNode, direction, distanceSinceBend)
                 if (nextCost + .01f < (distances[nextState] ?: Float.POSITIVE_INFINITY)) {
                     distances[nextState] = nextCost
