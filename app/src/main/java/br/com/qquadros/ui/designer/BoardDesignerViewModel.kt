@@ -192,7 +192,7 @@ class BoardDesignerViewModel(
 
     fun currentScene(): BoardScene {
         val view = canvasView ?: return BoardScene()
-        return BoardScene(elements = view.elements.toList(), wires = view.wires.toList(), theme = canvasTheme.value, showGrid = showGrid.value, voltage = voltage.value, supplyType = supplyType.value)
+        return BoardScene(elements = view.elements.toList(), wires = view.wires.toList(), theme = canvasTheme.value, showGrid = showGrid.value, voltage = view.supplyVoltage, supplyType = view.supplyType)
     }
 
     fun currentSceneJson(): String = br.com.qquadros.domain.model.SceneCodec.encode(currentScene())
@@ -288,8 +288,16 @@ class BoardDesignerViewModel(
     fun toggleContacts() { showContacts.value = !showContacts.value; canvasView?.showContacts = showContacts.value }
     fun setTheme(theme: CanvasTheme) { canvasTheme.value = theme; canvasView?.theme = theme; markDirty() }
     fun toggleGrid() { showGrid.value = !showGrid.value; canvasView?.showGrid = showGrid.value }
-    fun undo() { canvasView?.undo(); updateStats() }
-    fun redo() { canvasView?.redo(); updateStats() }
+    fun undo() {
+        canvasView?.undo()
+        canvasView?.let { voltage.value = it.supplyVoltage; supplyType.value = it.supplyType }
+        updateStats()
+    }
+    fun redo() {
+        canvasView?.redo()
+        canvasView?.let { voltage.value = it.supplyVoltage; supplyType.value = it.supplyType }
+        updateStats()
+    }
     fun deleteSelected() { canvasView?.deleteSelected(); updateStats() }
     fun duplicateSelected() { canvasView?.duplicateSelected(); updateStats() }
     fun rotateSelected() { canvasView?.rotateSelected(); markDirty() }
