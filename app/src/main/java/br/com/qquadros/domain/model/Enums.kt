@@ -6,6 +6,7 @@ enum class DeviceCategory(val title: String) {
     RESIDUAL("Dispositivos residuais"),
     SURGE("DPS"),
     CONTACTORS("Contatores"),
+    CONTROLS("Comandos e acionamentos"),
     METERS("Medidores"),
     INDICATORS("Indicadores"),
     RAILS("Trilhos"),

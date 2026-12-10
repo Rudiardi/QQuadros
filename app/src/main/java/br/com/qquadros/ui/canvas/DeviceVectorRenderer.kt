@@ -59,6 +59,7 @@ object DeviceVectorRenderer {
                 DeviceCategory.RESIDUAL -> drawResidual(canvas, e, local)
                 DeviceCategory.SURGE -> drawSurge(canvas, e, local)
                 DeviceCategory.CONTACTORS -> drawContactor(canvas, e, local)
+                DeviceCategory.CONTROLS -> drawControlDevice(canvas, e, local)
                 DeviceCategory.METERS -> drawMeter(canvas, e, local)
                 DeviceCategory.INDICATORS -> if (e.kind?.name == "VOLTMETER" || e.kind?.name == "AMMETER") drawMeter(canvas, e, local) else drawIndicator(canvas, e, local)
                 DeviceCategory.BUSBARS -> if (e.kind?.name == "DISTRIBUTION_BLOCK") drawDistributionBlock(canvas, e, local) else drawBusbar(canvas, e, local)
@@ -479,6 +480,25 @@ object DeviceVectorRenderer {
     private fun drawBusbar(canvas: Canvas, e: BoardElement, r: RectF) {
         val name = e.kind?.name.orEmpty()
         when {
+            name == "BUSBAR_NEUTRAL" || name == "BUSBAR_GROUND" -> {
+                val isGround = name == "BUSBAR_GROUND"
+                val bodyColor = if (isGround) 0xFF25834C.toInt() else 0xFF1678C8.toInt()
+                val darkColor = if (isGround) 0xFF145A35.toInt() else 0xFF104E82.toInt()
+                canvas.drawRoundRect(r, 4f, 4f, fill(bodyColor))
+                canvas.drawRoundRect(r, 4f, 4f, stroke(darkColor, 1.8f))
+                val count = e.poles.coerceIn(2, 8)
+                val pitch = r.width() / count
+                for (i in 0 until count) {
+                    val cx = r.left + pitch * (i + .5f)
+                    for (cy in listOf(r.top + 17f, r.bottom - 17f)) {
+                        canvas.drawRoundRect(RectF(cx - 9f, cy - 7f, cx + 9f, cy + 7f), 2.5f, 2.5f, fill(darken(bodyColor, .18f)))
+                        screw(canvas, cx, cy, 4.2f)
+                    }
+                    canvas.drawLine(cx, r.top + 27f, cx, r.bottom - 27f, stroke(0x55FFFFFF, 1f))
+                }
+                label(canvas, if (isGround) "PE • TERRA" else "N • NEUTRO",
+                    r.centerX(), r.centerY() + 3f, 7f, Color.WHITE, true, r.width() - 10f)
+            }
             name.contains("COMB") -> {
                 canvas.drawRoundRect(RectF(r.left + 2f, r.centerY() - 5f, r.right - 2f, r.centerY() + 5f), 2f, 2f, fill(0xFFC18A2C.toInt()))
                 val poles = e.poles.coerceIn(1, 4)
@@ -515,6 +535,49 @@ object DeviceVectorRenderer {
                 }
             }
         }
+    }
+
+    private fun drawControlDevice(canvas: Canvas, e: BoardElement, r: RectF) {
+        body(canvas, r, 4f, 0xFFF1F3F6.toInt())
+        val name = e.kind?.name.orEmpty()
+        val cx = r.centerX()
+        val cy = r.centerY() - 2f
+        val ink = 0xFF34465A.toInt()
+        val line = stroke(ink, 2.2f).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        label(canvas, e.kind?.title ?: "COMANDO", cx, r.top + 12f, 6.5f, ink, true, r.width() - 6f)
+        when {
+            name.contains("TIMER") -> {
+                canvas.drawCircle(cx, cy, 13f, stroke(0xFF5A31F4.toInt(), 2f))
+                canvas.drawLine(cx, cy, cx, cy - 8f, line)
+                canvas.drawLine(cx, cy, cx + 7f, cy + 4f, line)
+                label(canvas, "T", cx, cy + 4f, 10f, 0xFF5A31F4.toInt())
+            }
+            name.contains("RELAY") -> {
+                canvas.drawRoundRect(RectF(cx - 13f, cy - 11f, cx + 13f, cy + 11f), 3f, 3f, stroke(0xFF5A31F4.toInt(), 2f))
+                canvas.drawLine(cx - 8f, cy + 5f, cx + 7f, cy - 5f, line)
+                canvas.drawCircle(cx - 8f, cy + 5f, 2f, fill(ink))
+                canvas.drawCircle(cx + 8f, cy - 5f, 2f, fill(ink))
+            }
+            name.contains("SELECTOR") -> {
+                canvas.drawCircle(cx, cy, 12f, stroke(ink, 2f))
+                canvas.drawLine(cx, cy, cx + 8f, cy - 8f, line)
+                canvas.drawCircle(cx, cy, 2.5f, fill(ink))
+            }
+            else -> {
+                canvas.drawCircle(cx, cy, 11f, stroke(ink, 2f))
+                canvas.drawLine(cx - 7f, cy + 6f, cx + 7f, cy - 6f, line)
+                if (name.endsWith("_NC")) canvas.drawLine(cx - 9f, cy - 10f, cx + 9f, cy + 10f, stroke(0xFFD04444.toInt(), 1.8f))
+            }
+        }
+        val terminals = e.poles.coerceIn(1, 4)
+        val step = r.width() / terminals
+        for (i in 0 until terminals) {
+            val tx = r.left + step * (i + .5f)
+            terminal(canvas, tx, r.top + 7f, 3.7f)
+            terminal(canvas, tx, r.bottom - 7f, 3.7f)
+        }
+        label(canvas, if (name.endsWith("_NC")) "NF" else if (name.endsWith("_NO")) "NA" else "COMANDO",
+            cx, r.bottom - 1f, 5.5f, 0xFF65717B.toInt(), false)
     }
 
     private fun drawDistributionBlock(canvas: Canvas, e: BoardElement, r: RectF) {

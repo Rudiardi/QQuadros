@@ -68,6 +68,18 @@ enum class DeviceKind(
     BUSBAR_COMB_4P("Barramento pente 4P", 4, DeviceCategory.BUSBARS, 4),
     BUSBAR_SCREW("Barramento parafuso", 2, DeviceCategory.BUSBARS, 2),
     BUSBAR_CLAMP("Barramento autoclampante", 3, DeviceCategory.BUSBARS, 3),
+    BUSBAR_NEUTRAL("Barramento de neutro (azul)", 8, DeviceCategory.BUSBARS, 8),
+    BUSBAR_GROUND("Barramento de aterramento (verde)", 8, DeviceCategory.BUSBARS, 8),
+
+    CONTROL_SWITCH_NO("Interruptor de comando NA", 1, DeviceCategory.CONTROLS, 1),
+    CONTROL_SWITCH_NC("Interruptor de comando NF", 1, DeviceCategory.CONTROLS, 1),
+    CONTROL_PUSHBUTTON_NO("Botoeira NA", 1, DeviceCategory.CONTROLS, 1),
+    CONTROL_PUSHBUTTON_NC("Botoeira NF", 1, DeviceCategory.CONTROLS, 1),
+    CONTROL_RELAY_NO("Relé auxiliar NA", 2, DeviceCategory.CONTROLS, 2),
+    CONTROL_RELAY_NC("Relé auxiliar NF", 2, DeviceCategory.CONTROLS, 2),
+    CONTROL_TIMER("Temporizador de comando", 2, DeviceCategory.CONTROLS, 2),
+    CONTROL_SELECTOR("Seletora 2 posições", 1, DeviceCategory.CONTROLS, 1),
+
     DISTRIBUTION_BLOCK("Bloco de distribuição", 2, DeviceCategory.BUSBARS),
     TERMINAL("Terminal de passagem", 2, DeviceCategory.BUSBARS, 2),
 

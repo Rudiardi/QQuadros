@@ -161,6 +161,12 @@ class BoardCanvasView(context: Context) : View(context) {
     }
     private val marqueePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0xFF1682D4.toInt() }
     private val marqueeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0x221682D4 }
+    private val alignmentGuidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.6f
+        color = 0xFFE34B87.toInt()
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(7f, 5f), 0f)
+    }
     private val previewWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 4f; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = 0x882875C7.toInt() }
     private val behindWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 5f; strokeCap = Paint.Cap.ROUND
@@ -485,6 +491,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 drawWireRoute(c, preview, previewWirePaint)
             }
         }
+        if (dragStarted && moving != null) drawAlignmentGuides(c, moving!!)
         marqueeStart?.let { start ->
             marqueeEnd?.let { end ->
                 val left = min(start.first, end.first); val top = min(start.second, end.second)
@@ -494,6 +501,42 @@ class BoardCanvasView(context: Context) : View(context) {
             }
         }
         c.restore()
+    }
+
+    /**
+     * Guias inteligentes inspiradas nas Smart Guides do PowerPoint:
+     * alinham bordas e centros horizontal/verticalmente enquanto o item é movido.
+     */
+    private fun drawAlignmentGuides(canvas: Canvas, movingElement: BoardElement) {
+        val movingBounds = bounds(movingElement)
+        val others = elements.asSequence()
+            .filter { it.id != movingElement.id && !isRailElement(it) }
+            .map(::bounds)
+            .toList()
+        if (others.isEmpty()) return
+        val tolerance = 9f / scale.coerceAtLeast(.25f)
+        val xTargets = listOf(movingBounds.left, movingBounds.centerX(), movingBounds.right)
+        val yTargets = listOf(movingBounds.top, movingBounds.centerY(), movingBounds.bottom)
+        val xMatches = mutableListOf<Float>()
+        val yMatches = mutableListOf<Float>()
+        others.forEach { other ->
+            listOf(other.left, other.centerX(), other.right).forEach { target ->
+                xTargets.forEach { candidate -> if (abs(candidate - target) <= tolerance) xMatches += (candidate + target) / 2f }
+            }
+            listOf(other.top, other.centerY(), other.bottom).forEach { target ->
+                yTargets.forEach { candidate -> if (abs(candidate - target) <= tolerance) yMatches += (candidate + target) / 2f }
+            }
+        }
+        val left = -offsetX / scale
+        val top = -offsetY / scale
+        val right = (width - offsetX) / scale
+        val bottom = (height - offsetY) / scale
+        xMatches.distinctBy { (it * 2f).roundToInt() }.take(4).forEach { x ->
+            canvas.drawLine(x, top, x, bottom, alignmentGuidePaint)
+        }
+        yMatches.distinctBy { (it * 2f).roundToInt() }.take(4).forEach { y ->
+            canvas.drawLine(left, y, right, y, alignmentGuidePaint)
+        }
     }
 
     private fun drawElement(c: Canvas, e: BoardElement) {

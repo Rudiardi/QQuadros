@@ -65,6 +65,15 @@ data class BoardElement(
         val pole = (contactIndex / 2).coerceIn(0, poles.coerceIn(1, 8) - 1)
         val isOutput = contactIndex % 2 != 0
         val hasNeutralPole = kind?.name?.contains("1PN") == true || poles == 4
+        if (kind == DeviceKind.BUSBAR_NEUTRAL) return "N"
+        if (kind == DeviceKind.BUSBAR_GROUND) return "PE"
+        if (kind?.category == DeviceCategory.CONTROLS) {
+            return when (kind) {
+                DeviceKind.CONTROL_RELAY_NO, DeviceKind.CONTROL_RELAY_NC, DeviceKind.CONTROL_TIMER ->
+                    when (contactIndex) { 0 -> "A1"; 1 -> "A2"; 2 -> "13"; 3 -> if (kind == DeviceKind.CONTROL_RELAY_NC) "12" else "14"; else -> "—" }
+                else -> if (contactIndex % 2 == 0) "13" else if (kind == DeviceKind.CONTROL_SWITCH_NC || kind == DeviceKind.CONTROL_PUSHBUTTON_NC) "12" else "14"
+            }
+        }
         if (type == ElementType.LOAD) {
             return if (loadPhases >= 3) {
                 when (contactIndex) {
