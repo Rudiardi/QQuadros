@@ -389,7 +389,25 @@ fun BoardDesignerScreen(
                     }
                     vm.hideExport()
                 },
-                onScanner = { vm.hideExport(); onScanner() }
+                onScanner = { vm.hideExport(); onScanner() },
+                onShareCsv = {
+                    scope.launch {
+                        val scene = vm.currentScene()
+                        val report = ElectricalCalculator.calculate(scene)
+                        val file = withContext(Dispatchers.IO) { ExportUtils.exportCircuitsCsv(context, scene, report, name) }
+                        ExportUtils.shareFile(context, file, "text/csv", "Compartilhar circuitos e BOM")
+                    }
+                    vm.hideExport()
+                },
+                onSharePdf = {
+                    scope.launch {
+                        val scene = vm.currentScene()
+                        val report = ElectricalCalculator.calculate(scene)
+                        val file = withContext(Dispatchers.IO) { ExportUtils.exportEngineeringPdf(context, scene, report, name) }
+                        ExportUtils.shareFile(context, file, "application/pdf", "Compartilhar relatório técnico")
+                    }
+                    vm.hideExport()
+                }
             )
         }
     }
