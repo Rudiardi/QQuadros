@@ -91,6 +91,8 @@ dependencies {
 
     // Core
     implementation("androidx.core:core-ktx:1.17.0")
+    // Aplicação de idioma por AppCompatDelegate, sem trocar ComponentActivity.
+    implementation("androidx.appcompat:appcompat:1.7.1")
 
     // Navigation Compose
     implementation("androidx.navigation:navigation-compose:2.8.5")
