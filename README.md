@@ -72,7 +72,7 @@ br.com.qquadros
 - Contagem de indicadores/módulos, estilo de rótulo (sólido/grade/listras/tracejado), tamanho de texto, cor.
 
 ### Circuitos e dimensionamento preliminar
-- Elemento **Carga** no canvas (iluminação, tomadas, chuveiro, ar-condicionado, motor e outros), com potência, comprimento de cabo, fator de demanda, cos φ e fase.
+- Elemento **Carga** no canvas (iluminação, tomadas, chuveiro, ar-condicionado, motor e outros), com potência, comprimento de cabo, fator de demanda, cos φ e fase. Cargas e fonte usam pictogramas vetoriais com compensação de escala, círculos circulares e tipografia horizontal.
 - Alimentação do quadro configurável (monofásica/trifásica e tensão nominal), persistida no JSON da cena.
 - Rastreamento BFS por fios a partir das saídas dos dispositivos das categorias BREAKERS/RESIDUAL; cargas sem caminho protegido são destacadas.
 - Botão Play com corrente de projeto, bitola por ampacidade, bitola por queda de tensão, seção final e disjuntor sugerido.
@@ -116,10 +116,10 @@ br.com.qquadros
 
 - A interface de biblioteca ainda usa janela modal; gaveta inferior persistente e expansível pendente.
 - Fiação guiada em etapas e rotas manuais com múltiplos waypoints ainda pendentes; o waypoint único existente é validado e os dois trechos são roteados por A*.
-- Rotas automáticas usam cache por versão da cena em coordenadas de cena; zoom/pan não recalculam A*. O A* prioriza corredores horizontais entre fileiras e aplica margem de segurança externa às carcaças. A distribuição rígida de slots por seção, o agrupamento semântico por função e a segunda passada focada exclusivamente em colisões ainda precisam de validação/refinamento.
+- Rotas automáticas usam cache por versão da cena em coordenadas de cena; zoom/pan não recalculam A*. O A* prioriza canais horizontais, linhas-guia quantizadas, afastamento de carcaças, evita S-bends próximos e tenta uma busca relaxada quando o desvio excede 1,4× a distância Manhattan. A suavização remove zigue-zagues curtos quando existe corredor livre. Slots rígidos por seção e agrupamento semântico por função ainda exigem validação/refinamento.
 - PDF e CSV de circuitos/BOM implementados; PDF contém imagem do canvas e tabelas paginadas. A criação da View para captura do canvas ocorre na Main thread; geração do arquivo e renderização da prévia podem ocorrer em background. A metragem de cabos é uma estimativa geométrica e não inclui folgas, subidas/descidas, eletrodutos ou perdas.
 - Inspetor contextual não modal e migrações Room versionadas ainda pendentes.
-- Não há testes automatizados abrangentes nem validação em dispositivos físicos nesta entrega.
+- Testes JVM cobrem penalidade anti-zigue-zague, limite de desvio Manhattan e compensação geométrica de pictogramas; ainda não há validação automatizada abrangente nem teste visual em dispositivos físicos.
 
 ## Proteções de dados (0.1.16)
 
