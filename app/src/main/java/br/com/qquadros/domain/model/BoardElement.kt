@@ -39,7 +39,10 @@ data class BoardElement(
     var phase: LoadPhase = LoadPhase.AUTO,
     var loadName: String = "",
     var loadKind: LoadKind = LoadKind.OTHER,
-    var loadPhases: Int = 1
+    var loadPhases: Int = 1,
+    // Fonte da concessionária/rede externa conectada ao lado de entrada da proteção.
+    var sourceVoltage: Int = 220,
+    var sourceSupplyType: SupplyType = SupplyType.MONOPHASE
 ) {
     val modules: Int
         get() = when (type) {
@@ -51,6 +54,7 @@ data class BoardElement(
             ElementType.CUSTOM_DEVICE -> moduleCount.coerceAtLeast(1)
             ElementType.DISTRIBUTION_BLOCK -> (kind?.modules ?: 2).coerceAtLeast(1)
             ElementType.LOAD -> 2
+            ElementType.SOURCE -> 3
         }
 
     /**
@@ -61,6 +65,11 @@ data class BoardElement(
         val pole = (contactIndex / 2).coerceIn(0, poles.coerceIn(1, 8) - 1)
         val isOutput = contactIndex % 2 != 0
         val hasNeutralPole = kind?.name?.contains("1PN") == true || poles == 4
+        if (type == ElementType.SOURCE) {
+            if (sourceSupplyType == SupplyType.MONOPHASE) return if (pole == 0) "L" else "N"
+            if (pole == 3) return "N"
+            return "L" + (pole + 1)
+        }
         if (hasNeutralPole && pole == poles.coerceIn(1, 8) - 1) return "N"
         return (if (isOutput) "T" else "L") + (pole + 1)
     }
