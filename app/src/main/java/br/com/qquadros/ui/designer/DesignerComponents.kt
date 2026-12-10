@@ -307,6 +307,32 @@ fun CanvasSettingsSheet(
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Configurações do canvas", style = MaterialTheme.typography.titleLarge)
         Text("Alimentação do quadro", style = MaterialTheme.typography.titleMedium)
+        Text("Tensão de referência", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = selectedSupply == br.com.qquadros.domain.model.SupplyType.MONOPHASE && voltageText == "127",
+                onClick = { selectedSupply = br.com.qquadros.domain.model.SupplyType.MONOPHASE; voltageText = "127" },
+                label = { Text("127 V (110)") }
+            )
+            FilterChip(
+                selected = selectedSupply == br.com.qquadros.domain.model.SupplyType.MONOPHASE && voltageText == "220",
+                onClick = { selectedSupply = br.com.qquadros.domain.model.SupplyType.MONOPHASE; voltageText = "220" },
+                label = { Text("220 V mono") }
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = selectedSupply == br.com.qquadros.domain.model.SupplyType.THREE_PHASE && voltageText == "220",
+                onClick = { selectedSupply = br.com.qquadros.domain.model.SupplyType.THREE_PHASE; voltageText = "220" },
+                label = { Text("220/127 V") }
+            )
+            FilterChip(
+                selected = selectedSupply == br.com.qquadros.domain.model.SupplyType.THREE_PHASE && voltageText == "380",
+                onClick = { selectedSupply = br.com.qquadros.domain.model.SupplyType.THREE_PHASE; voltageText = "380" },
+                label = { Text("380/220 V") }
+            )
+        }
+        Text("Ou informe uma tensão personalizada:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             br.com.qquadros.domain.model.SupplyType.entries.forEach { item ->
                 FilterChip(selected = selectedSupply == item, onClick = { selectedSupply = item }, label = { Text(item.title) })
