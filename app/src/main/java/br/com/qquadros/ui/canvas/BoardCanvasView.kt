@@ -740,6 +740,9 @@ class BoardCanvasView(context: Context) : View(context) {
         val dy = y - r.centerY()
         val localX = r.centerX() + (dx * kotlin.math.cos(radians) - dy * kotlin.math.sin(radians)).toFloat()
         val localY = r.centerY() + (dx * kotlin.math.sin(radians) + dy * kotlin.math.cos(radians)).toFloat()
+        if (isNodeBusbar(element)) {
+            return (((localX - r.left) / r.width()) * 6).toInt().coerceIn(0, 5)
+        }
         val poles = element.poles.coerceIn(1, 8)
         val pole = (((localX - r.left) / r.width()) * poles).toInt().coerceIn(0, poles - 1)
         val bottom = kotlin.math.abs(localY - r.bottom) < kotlin.math.abs(localY - r.top)
