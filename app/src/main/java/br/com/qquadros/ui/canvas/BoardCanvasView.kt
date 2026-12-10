@@ -327,8 +327,10 @@ class BoardCanvasView(context: Context) : View(context) {
         e.type == ElementType.DEVICE && e.category == DeviceCategory.BUSBARS &&
             e.kind?.name?.startsWith("BUSBAR_COMB") == true
 
+    // Somente os novos modelos de seis vias usam a face única; polos > 6
+    // identifica cenas antigas e mantém seus 16 pontos de conexão originais.
     private fun isNodeBusbar(e: BoardElement): Boolean =
-        e.type == ElementType.DEVICE &&
+        e.type == ElementType.DEVICE && e.poles <= 6 &&
             (e.kind == DeviceKind.BUSBAR_NEUTRAL || e.kind == DeviceKind.BUSBAR_GROUND)
 
     private fun rawBounds(e: BoardElement): RectF {
