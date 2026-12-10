@@ -46,7 +46,9 @@ data class BoardElement(
 ) {
     val modules: Int
         get() = when (type) {
-            ElementType.DEVICE -> kind?.modules ?: 1
+            ElementType.DEVICE -> if (
+                (kind == DeviceKind.BUSBAR_NEUTRAL || kind == DeviceKind.BUSBAR_GROUND) && poles > 6
+            ) 8 else kind?.modules ?: 1
             ElementType.RAIL -> moduleCount.coerceAtLeast(1)
             ElementType.BUSBAR -> (kind?.modules ?: moduleCount).coerceAtLeast(1)
             ElementType.MARKING -> (kind?.modules ?: moduleCount).coerceAtLeast(1)
@@ -102,8 +104,9 @@ data class BoardElement(
 
     /** Barramentos N/PE são nós equipotenciais com seis bornes em uma única face. */
     val terminalCount: Int
-        get() = if (kind == DeviceKind.BUSBAR_NEUTRAL || kind == DeviceKind.BUSBAR_GROUND) 6
-        else poles.coerceIn(1, 8) * 2
+        get() = if (
+            (kind == DeviceKind.BUSBAR_NEUTRAL || kind == DeviceKind.BUSBAR_GROUND) && poles <= 6
+        ) 6 else poles.coerceIn(1, 8) * 2
 
     fun hasTerminal(contactIndex: Int): Boolean =
         contactIndex in 0 until terminalCount
