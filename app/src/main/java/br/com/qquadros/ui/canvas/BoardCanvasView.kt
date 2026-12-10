@@ -1046,7 +1046,9 @@ class BoardCanvasView(context: Context) : View(context) {
                         type = ElementType.DEVICE, kind = selectedKind,
                         x = matchingBreaker?.x ?: if (snapToGrid) (x / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else x,
                         y = matchingBreaker?.let { it.y - 8f } ?: if (snapToRail) snapToRail(y) else if (snapToGrid) (y / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else y,
-                        poles = selectedKind.poles, ratedCurrent = selectedKind.ratedCurrent,
+                        poles = selectedKind.poles,
+                        contactCount = if (selectedKind.category == DeviceCategory.BUSBARS) selectedKind.poles else 1,
+                        ratedCurrent = selectedKind.ratedCurrent,
                         tripCurve = if (selectedKind.category == DeviceCategory.BREAKERS) TripCurve.C else TripCurve.NONE
                     )
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingKind = null
