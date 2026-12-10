@@ -49,7 +49,6 @@ fun CircuitResultsSheet(
         }
     val hasChanges = report.circuits.any { circuit ->
         val section = selectedSection(circuit)
-        val breaker = ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, section)
         val installedBreaker = circuit.protection.ratedCurrent.toDouble()
         val breakerDiffers = installedBreaker + 1e-6 < circuit.designCurrentA ||
             installedBreaker > circuit.ampacityIzA + 1e-6
