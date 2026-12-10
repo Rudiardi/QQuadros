@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import br.com.qquadros.data.repo.ProjectRepository
 import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.DeviceKind
+import br.com.qquadros.domain.model.LoadKind
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.ProjectNote
 import br.com.qquadros.domain.model.ProjectPhoto
@@ -82,6 +83,7 @@ private fun categorySymbol(category: DeviceCategory): androidx.compose.ui.graphi
         "BUSBARS" -> Icons.Default.DeviceHub
         "MARKINGS" -> Icons.Default.Label
         "LABELS" -> Icons.Default.TextFields
+        "LOADS" -> Icons.Default.Power
         "CUSTOM" -> Icons.Default.Build
         else -> Icons.Default.Apps
     }
@@ -90,7 +92,8 @@ private fun categorySymbol(category: DeviceCategory): androidx.compose.ui.graphi
 @Composable
 fun PaletteSheetContent(
     onPickKind: (DeviceKind) -> Unit,
-    onPickElementType: (ElementType) -> Unit
+    onPickElementType: (ElementType) -> Unit,
+    onPickLoadKind: (LoadKind) -> Unit = {}
 ) {
     var category by remember { mutableStateOf(DeviceCategory.ALL) }
     Text("Catálogo de componentes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
@@ -113,6 +116,18 @@ fun PaletteSheetContent(
         }
     }
     LazyColumn(Modifier.heightIn(max = 520.dp)) {
+        if (category == DeviceCategory.LOADS) {
+            items(LoadKind.entries) { loadKind ->
+                ListItem(
+                    headlineContent = { Text(loadKind.title) },
+                    supportingContent = { Text("Carga elétrica • 2 módulos") },
+                    leadingContent = {
+                        Icon(categorySymbol(DeviceCategory.LOADS), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    trailingContent = { Button(onClick = { onPickLoadKind(loadKind) }) { Text("Inserir") } }
+                )
+            }
+        }
         if (category == DeviceCategory.ALL || category == DeviceCategory.LABELS || category == DeviceCategory.RAILS || category == DeviceCategory.MARKINGS) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
