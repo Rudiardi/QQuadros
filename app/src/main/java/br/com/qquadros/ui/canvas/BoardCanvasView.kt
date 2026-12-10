@@ -16,6 +16,7 @@ import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.LabelStyle
+import br.com.qquadros.domain.model.LoadKind
 import br.com.qquadros.domain.model.TripCurve
 import br.com.qquadros.domain.model.WireBendStyle
 import kotlin.math.abs
@@ -34,6 +35,7 @@ class BoardCanvasView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
     var pendingElementType: ElementType? = null
         set(value) { field = value; invalidate() }
+    var pendingLoadKind: LoadKind = LoadKind.OTHER
     var wireMode = false
         set(value) {
             if (field == value) return
@@ -58,7 +60,7 @@ class BoardCanvasView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
 
     var onSceneChanged: (() -> Unit)? = null
-    var onPendingConsumed: (() -> Unit)? = null
+    var onPendingConsumed: ((BoardElement) -> Unit)? = null
     var onSelectionChanged: ((List<BoardElement>) -> Unit)? = null
     var onWireLongPress: ((BoardWire) -> Unit)? = null
     var selectedWireId: String? = null
@@ -309,7 +311,7 @@ class BoardCanvasView(context: Context) : View(context) {
     private fun isRailElement(e: BoardElement): Boolean = e.type == ElementType.RAIL || e.kind == DeviceKind.RAIL
 
     private fun rawBounds(e: BoardElement): RectF {
-        val h = if (e.type == ElementType.DEVICE) DEVICE_HEIGHT_PX else NON_DEVICE_HEIGHT_PX
+        val h = if (e.type == ElementType.DEVICE || e.type == ElementType.LOAD) DEVICE_HEIGHT_PX else NON_DEVICE_HEIGHT_PX
         return RectF(e.x, e.y, e.x + max(1, e.modules) * MODULE_PX, e.y + h)
     }
 
@@ -996,7 +998,7 @@ class BoardCanvasView(context: Context) : View(context) {
                         tripCurve = if (pendingKind!!.category == DeviceCategory.BREAKERS) TripCurve.C else TripCurve.NONE
                     )
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingKind = null
-                    onPendingConsumed?.invoke()
+                    onPendingConsumed?.invoke(obj)
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements()); changed()
                 } else if (!pinch && !panning && downElement == null && moving == null &&
@@ -1006,10 +1008,12 @@ class BoardCanvasView(context: Context) : View(context) {
                         type = pendingElementType!!,
                         x = if (snapToGrid) (x / MODULE_PX).roundToInt() * MODULE_PX else x,
                         y = if (snapToRail) snapToRail(y) else y,
-                        moduleCount = if (pendingElementType == ElementType.RAIL) 12 else 1
+                        moduleCount = when (pendingElementType) { ElementType.RAIL -> 12; ElementType.LOAD -> 2; else -> 1 },
+                        poles = if (pendingElementType == ElementType.LOAD) 1 else 1,
+                        loadKind = pendingLoadKind
                     )
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingElementType = null
-                    onPendingConsumed?.invoke()
+                    onPendingConsumed?.invoke(obj)
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements()); changed()
                 } else if (moving != null && dragStarted) {
