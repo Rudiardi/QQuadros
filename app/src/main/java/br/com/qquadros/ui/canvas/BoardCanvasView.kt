@@ -366,7 +366,6 @@ class BoardCanvasView(context: Context) : View(context) {
         c.scale(scale, scale)
         if (showGrid) {
             gridPaint.color = gridColor()
-            val step = GRID_STEP_PX
             // Calcula os primeiros pontos com floor (e não truncamento para zero):
             // isso mantém a grade contínua também quando o canvas é deslocado para
             // coordenadas negativas ou ampliado/reduzido.
