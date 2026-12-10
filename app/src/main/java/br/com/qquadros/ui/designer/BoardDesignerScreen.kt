@@ -142,6 +142,29 @@ fun BoardDesignerScreen(
     var editModuleCount by remember { mutableStateOf("1") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
+    // Cada abertura do editor carrega os valores reais do elemento selecionado.
+    // Isso evita que um disjuntor 2P/3P apareça no formulário como 1P.
+    LaunchedEffect(selected?.id) {
+        selected?.let { element ->
+            editLabel = element.label
+            editCurrent = element.ratedCurrent.toString()
+            editPoles = element.poles.toString()
+            editCurve = element.tripCurve
+            editRcdType = element.rcdType
+            editSensitivity = element.sensitivityMa.toString()
+            editColor = element.color
+            editSpdClass = element.spdClass
+            editUp = element.upVoltage.toString()
+            editIn = element.inCurrent.toString()
+            editImax = element.imaxCurrent.toString()
+            editVoltageSystem = element.voltageSystem
+            editTextSize = element.textSize.toInt().toString()
+            editLabelStyle = element.labelStyle
+            editIndicatorCount = element.indicatorCount.toString()
+            editModuleCount = element.moduleCount.toString()
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         AndroidView(
             factory = { ctx ->
