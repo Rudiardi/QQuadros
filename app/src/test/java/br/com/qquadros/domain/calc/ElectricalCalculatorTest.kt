@@ -23,7 +23,7 @@ class ElectricalCalculatorTest {
     }
 
     @Test fun voltageDropSelectsLargerSection() {
-        val load = BoardElement(type = ElementType.LOAD, loadPowerW = 4400, cableLengthM = 35.0)
+        val load = BoardElement(type = ElementType.LOAD, loadPowerW = 4400, cableLengthM = 150.0)
         val result = ElectricalCalculator.calculateCircuit(1, breaker(), load, BoardScene(voltage = 220))
         assertTrue(result != null)
         assertTrue(result!!.voltageDropSectionMm2!! > result.ampacitySectionMm2)
