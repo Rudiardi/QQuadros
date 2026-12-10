@@ -37,6 +37,7 @@ object DeviceVectorRenderer {
         val logicalWidth = max(1, e.modules) * 52f
         val logicalHeight = when {
             e.type == ElementType.LOAD -> 184f
+            e.type == ElementType.SOURCE -> 110f
             e.type == ElementType.DEVICE && e.category == DeviceCategory.BUSBARS && e.kind?.name?.startsWith("BUSBAR_COMB") == true -> 26f
             else -> 82f
         }
@@ -89,8 +90,8 @@ object DeviceVectorRenderer {
         val poles = e.poles.coerceIn(2, 4)
         for (i in 0 until poles) {
             val tx = r.left + (i + .5f) * r.width() / poles
-            terminal(canvas, tx, r.top + 4f, 3.5f)
-            terminal(canvas, tx, r.bottom - 4f, 3.5f)
+            terminal(canvas, tx, r.top + 11f, 3.5f)
+            terminal(canvas, tx, r.bottom - 11f, 3.5f)
         }
     }
 
