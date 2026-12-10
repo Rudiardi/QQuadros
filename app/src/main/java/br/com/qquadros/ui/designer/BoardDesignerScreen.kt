@@ -445,8 +445,8 @@ fun BoardDesignerScreen(
             LoadDataSheet(
                 element = selected!!,
                 onDismiss = { vm.showLoadDataSheet.value = false },
-                onSave = { loadName, power, length, demand, cosPhi, phase ->
-                    vm.updateLoadData(loadName, power, length, demand, cosPhi, phase)
+                onSave = { loadName, power, length, demand, cosPhi, phase, phases ->
+                    vm.updateLoadData(loadName, power, length, demand, cosPhi, phase, phases)
                 }
             )
         }
