@@ -455,6 +455,7 @@ fun BoardDesignerScreen(
                 theme = theme,
                 onTheme = { vm.setTheme(it) },
                 onGrid = { vm.toggleGrid() },
+                showGrid = showGrid,
                 voltage = voltage,
                 supplyType = supplyType,
                 onSupply = { volts, type -> vm.setSupply(volts, type) }
