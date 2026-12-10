@@ -66,10 +66,10 @@ enum class DeviceKind(
     BUSBAR_COMB_2P("Barramento pente 2P", 2, DeviceCategory.BUSBARS, 2),
     BUSBAR_COMB_3P("Barramento pente 3P", 3, DeviceCategory.BUSBARS, 3),
     BUSBAR_COMB_4P("Barramento pente 4P", 4, DeviceCategory.BUSBARS, 4),
-    BUSBAR_SCREW("Barramento parafuso", 2, DeviceCategory.BUSBARS),
-    BUSBAR_CLAMP("Barramento autoclampante", 3, DeviceCategory.BUSBARS),
+    BUSBAR_SCREW("Barramento parafuso", 2, DeviceCategory.BUSBARS, 2),
+    BUSBAR_CLAMP("Barramento autoclampante", 3, DeviceCategory.BUSBARS, 3),
     DISTRIBUTION_BLOCK("Bloco de distribuição", 2, DeviceCategory.BUSBARS),
-    TERMINAL("Terminal de passagem", 2, DeviceCategory.BUSBARS),
+    TERMINAL("Terminal de passagem", 2, DeviceCategory.BUSBARS, 2),
 
     MARKING("Marcação de circuito", 2, DeviceCategory.MARKINGS),
     TEXT_LABEL("Rótulo de texto", 3, DeviceCategory.LABELS)
