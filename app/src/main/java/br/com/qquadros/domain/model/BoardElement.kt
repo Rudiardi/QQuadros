@@ -87,6 +87,7 @@ data class BoardElement(
             ElementType.CUSTOM_DEVICE -> DeviceCategory.CUSTOM
             ElementType.DISTRIBUTION_BLOCK -> DeviceCategory.BUSBARS
             ElementType.LOAD -> DeviceCategory.LOADS
+            ElementType.SOURCE -> DeviceCategory.ALL
         }
 
     companion object {
