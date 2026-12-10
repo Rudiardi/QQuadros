@@ -132,10 +132,11 @@ class BoardDesignerViewModel(
             if (element.type == ElementType.LOAD) showLoadDataSheet.value = true
         }
         view.onWireLongPress = { wire ->
+            val changingSelection = selectedWire.value?.id != wire.id
             selectedWire.value = wire.copy()
             wireColor.value = wire.color
             wireSection.value = wire.section
-            wirePathEditMode.value = false
+            if (changingSelection) wirePathEditMode.value = false
             view.selectedWireId = wire.id
         }
         view.onSelectionChanged = { list ->
