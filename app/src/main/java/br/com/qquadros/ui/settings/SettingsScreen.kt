@@ -16,7 +16,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,7 +32,6 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(prefs: AppPreferences, onBack: () -> Unit) {
     val settings by prefs.settings.collectAsState(initial = br.com.qquadros.data.prefs.AppSettings())
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     Scaffold(topBar = { QQuadrosTopBar(title = "Configuracoes", onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
