@@ -9,7 +9,7 @@ import br.com.qquadros.domain.model.SupplyType
 import kotlin.math.max
 import kotlin.math.sqrt
 
-data class TracedCircuit(val protection: BoardElement, val load: BoardElement, val wireIds: List<String> = emptyList())
+data class TracedCircuit(val protection: BoardElement, val load: BoardElement, val wireIds: List<String> = emptyList(), val source: BoardElement? = null)
 data class TraceResult(val circuits: List<TracedCircuit>, val disconnectedLoads: List<BoardElement>)
 
 /** Rastreamento em grafo. A origem é sempre um terminal de saída (índice ímpar)
@@ -30,6 +30,29 @@ object CircuitTracer {
             }
         }
         val found = mutableListOf<TracedCircuit>()
+        fun findSource(protector: BoardElement): BoardElement? {
+            val queue = ArrayDeque<String>()
+            val visited = mutableSetOf(protector.id)
+            scene.wires.forEach { wire ->
+                when {
+                    wire.fromId == protector.id && wire.fromContactIndex % 2 == 0 -> queue.add(wire.toId)
+                    wire.toId == protector.id && wire.toContactIndex % 2 == 0 -> queue.add(wire.fromId)
+                }
+            }
+            while (queue.isNotEmpty()) {
+                val id = queue.removeFirst()
+                if (!visited.add(id)) continue
+                val element = elements[id] ?: continue
+                if (element.type == ElementType.SOURCE) return element
+                if (element.type == ElementType.DEVICE &&
+                    (element.category == DeviceCategory.BREAKERS || element.category == DeviceCategory.RESIDUAL)) continue
+                scene.wires.filter { it.fromId == id || it.toId == id }.forEach { wire ->
+                    val next = if (wire.fromId == id) wire.toId else wire.fromId
+                    if (next !in visited) queue.add(next)
+                }
+            }
+            return null
+        }
         val protectedIds = mutableSetOf<String>()
         protectors.forEach { protector ->
             val queue = ArrayDeque<Pair<String, List<String>>>()
@@ -45,7 +68,7 @@ object CircuitTracer {
                 if (!visited.add(id)) continue
                 val element = elements[id] ?: continue
                 if (element.type == ElementType.LOAD) {
-                    found += TracedCircuit(protector, element, pathWires)
+                    found += TracedCircuit(protector, element, pathWires, findSource(protector))
                     protectedIds += element.id
                     continue
                 }
@@ -108,7 +131,7 @@ object ElectricalCalculator {
     fun calculate(scene: BoardScene): CalculationReport {
         val traced = CircuitTracer.trace(scene)
         val circuits = traced.circuits.mapIndexedNotNull { i, c ->
-            calculateCircuit(i + 1, c.protection, c.load, scene)?.copy(wireIds = c.wireIds)
+            calculateCircuit(i + 1, c.protection, c.load, scene, c.source)?.copy(wireIds = c.wireIds)
         }
         val balance = if (scene.supplyType == SupplyType.THREE_PHASE) {
             calculatePhaseBalance(scene.elements.filter { it.type == ElementType.LOAD })
@@ -116,14 +139,16 @@ object ElectricalCalculator {
         return CalculationReport(circuits, traced.disconnectedLoads, balance)
     }
 
-    fun calculateCircuit(number: Int, protection: BoardElement, load: BoardElement, scene: BoardScene): CircuitCalculation? {
+    fun calculateCircuit(number: Int, protection: BoardElement, load: BoardElement, scene: BoardScene, source: BoardElement? = null): CircuitCalculation? {
         val power = load.loadPowerW?.takeIf { it > 0 } ?: return null
         val cosPhi = load.cosPhi.coerceIn(0.1f, 1f).toDouble()
         val demand = load.demandFactor.coerceIn(0f, 1.5f).toDouble()
-        val threePhase = scene.supplyType == SupplyType.THREE_PHASE && load.loadPhases >= 3
-        val nominalVoltage = scene.voltage.coerceAtLeast(1).toDouble()
-        // Em alimentação 220/380 V, cargas monofásicas usam fase-neutro (380/√3).
-        val voltage = if (scene.supplyType == SupplyType.THREE_PHASE && !threePhase) nominalVoltage / sqrt(3.0) else nominalVoltage
+        val supplyType = source?.sourceSupplyType ?: scene.supplyType
+        val threePhase = supplyType == SupplyType.THREE_PHASE && load.loadPhases >= 3
+        val nominalVoltage = (source?.sourceVoltage ?: scene.voltage).coerceAtLeast(1).toDouble()
+        // Em alimentação trifásica, a tensão armazenada na fonte é fase-fase;
+        // cargas monofásicas usam a tensão fase-neutro (Vff/√3).
+        val voltage = if (supplyType == SupplyType.THREE_PHASE && !threePhase) nominalVoltage / sqrt(3.0) else nominalVoltage
         val divisor = if (threePhase) sqrt(3.0) * voltage * cosPhi else voltage * cosPhi
         val current = power * demand / divisor
         val ampacity = ampacityTable.firstOrNull { it.currentA >= current } ?: ampacityTable.last()
