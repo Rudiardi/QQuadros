@@ -69,8 +69,8 @@ data class BoardElement(
             return if (loadPhases >= 3) {
                 when (contactIndex) {
                     0 -> "L1"
-                    1 -> "L2"
-                    2 -> "L3"
+                    2 -> "L2"
+                    1 -> "L3"
                     3 -> "N"
                     else -> "—"
                 }
