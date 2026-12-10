@@ -287,8 +287,8 @@ object DeviceVectorRenderer {
     // O Canvas usa uma transformação não uniforme para respeitar 40x184 por módulo.
     // Compensamos os raios para parafusos e bornes continuarem circulares na tela.
     private fun hardwareOval(canvas: Canvas, x: Float, y: Float, radius: Float, paint: Paint) {
-        val rx = radius / (40f / 52f)
-        val ry = radius / (184f / 82f)
+        val rx = radius / DeviceGeometryMath.SCALE_X
+        val ry = radius / DeviceGeometryMath.SCALE_Y
         canvas.drawOval(RectF(x - rx, y - ry, x + rx, y + ry), paint)
     }
 
@@ -296,8 +296,8 @@ object DeviceVectorRenderer {
         hardwareOval(canvas, x, y, radius, fill(0xFF66727C.toInt()))
         hardwareOval(canvas, x, y, radius - 1f, fill(0xFFCAD0D5.toInt()))
         hardwareOval(canvas, x, y, radius - 1f, stroke(0xFF59636B.toInt(), .9f))
-        val dx = radius * .52f / (40f / 52f)
-        val dy = radius * .52f / (184f / 82f)
+        val dx = radius * .52f / DeviceGeometryMath.SCALE_X
+        val dy = radius * .52f / DeviceGeometryMath.SCALE_Y
         val p = stroke(0xFF46515A.toInt(), 1.3f)
         canvas.drawLine(x - dx, y - dy, x + dx, y + dy, p)
         canvas.drawLine(x - dx, y + dy, x + dx, y - dy, p)
@@ -315,8 +315,8 @@ object DeviceVectorRenderer {
     // A geometria dos dispositivos usa escala não uniforme (40/52 no eixo X
     // e 184/82 no eixo Y). O texto precisa neutralizar essa escala para que
     // a fonte mantenha proporções normais na tela.
-    private const val GEOMETRY_SCALE_X = 40f / 52f
-    private const val GEOMETRY_SCALE_Y = 184f / 82f
+    private const val GEOMETRY_SCALE_X = DeviceGeometryMath.SCALE_X
+    private const val GEOMETRY_SCALE_Y = DeviceGeometryMath.SCALE_Y
 
     private fun drawHorizontalText(
         canvas: Canvas,
