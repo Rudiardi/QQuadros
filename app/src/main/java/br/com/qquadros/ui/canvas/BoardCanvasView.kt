@@ -82,7 +82,7 @@ class BoardCanvasView(context: Context) : View(context) {
     private var snapRailId: String? = null
     private var mobileCheckPressed = false
     private var touchMoved = false
-    private val touchSlop = 12f
+    private val touchSlop = 6f
     private val mobileOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0xFF1682D4.toInt()
     }
@@ -367,22 +367,30 @@ class BoardCanvasView(context: Context) : View(context) {
         if (showGrid) {
             gridPaint.color = gridColor()
             val step = GRID_STEP_PX
-            val startX = ((-offsetX / scale) / step).toInt() * step - step
-            val startY = ((-offsetY / scale) / step).toInt() * step - step
+            // Calcula os primeiros pontos com floor (e não truncamento para zero):
+            // isso mantém a grade contínua também quando o canvas é deslocado para
+            // coordenadas negativas ou ampliado/reduzido.
+            val step = GRID_STEP_PX
+            val visibleLeft = -offsetX / scale
+            val visibleTop = -offsetY / scale
+            val visibleRight = (width - offsetX) / scale
+            val visibleBottom = (height - offsetY) / scale
+            val startX = kotlin.math.floor(visibleLeft / step).toInt() * step
+            val startY = kotlin.math.floor(visibleTop / step).toInt() * step
             var x = startX
-            while (x < width / scale + step) {
+            while (x <= visibleRight + step) {
                 val major = abs(x - (x / MODULE_PX).roundToInt() * MODULE_PX) < .1f
                 gridPaint.color = if (major) gridColor() else (gridColor() and 0x00FFFFFF) or 0x33000000
                 gridPaint.strokeWidth = if (major) 1.15f else .65f
-                c.drawLine(x, 0f, x, height / scale, gridPaint)
+                c.drawLine(x.toFloat(), visibleTop, x.toFloat(), visibleBottom, gridPaint)
                 x += step
             }
             var y = startY
-            while (y < height / scale + step) {
+            while (y <= visibleBottom + step) {
                 val major = abs(y - (y / MODULE_PX).roundToInt() * MODULE_PX) < .1f
                 gridPaint.color = if (major) gridColor() else (gridColor() and 0x00FFFFFF) or 0x33000000
                 gridPaint.strokeWidth = if (major) 1.15f else .65f
-                c.drawLine(0f, y, width / scale, y, gridPaint)
+                c.drawLine(visibleLeft, y.toFloat(), visibleRight, y.toFloat(), gridPaint)
                 y += step
             }
         }
@@ -973,7 +981,7 @@ class BoardCanvasView(context: Context) : View(context) {
                         invalidate()
                     }
                 } else if (!pinch && downElement == null && moving == null) {
-                    if (abs(totalDx) + abs(totalDy) > 2f) {
+                    if (kotlin.math.hypot(totalDx.toDouble(), totalDy.toDouble()) > 1.5) {
                         panning = true; marqueeStart = null; marqueeEnd = null
                         offsetX += totalDx; offsetY += totalDy
                         lastScreenX = screenX; lastScreenY = screenY
