@@ -64,6 +64,7 @@ import br.com.qquadros.domain.model.SpdClass
 import br.com.qquadros.domain.model.TripCurve
 import br.com.qquadros.domain.model.VoltageSystem
 import br.com.qquadros.ui.canvas.BoardCanvasView
+import br.com.qquadros.ui.canvas.CanvasSnapshots
 import br.com.qquadros.util.ExportUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -411,7 +412,19 @@ fun BoardDesignerScreen(
         ModalBottomSheet(onDismissRequest = { vm.hideExport() }) {
             ExportSheetContent(
                 onShareImage = {
-                    scope.launch { val file = withContext(Dispatchers.IO) { ExportUtils.exportSceneImage(context, vm.currentScene(), name) }; ExportUtils.shareFile(context, file, "image/png", "Compartilhar quadro") }
+                    scope.launch {
+                        val scene = vm.currentScene()
+                        // BoardCanvasView cria GestureDetector/ScaleGestureDetector:
+                        // toda construção e desenho da View deve ocorrer na Main thread.
+                        val snapshot = withContext(Dispatchers.Main.immediate) {
+                            CanvasSnapshots.renderToBitmap(context, scene)
+                        }
+                        val file = withContext(Dispatchers.IO) {
+                            ExportUtils.exportSceneImage(context, snapshot, name)
+                        }
+                        snapshot.recycle()
+                        ExportUtils.shareFile(context, file, "image/png", "Compartilhar quadro")
+                    }
                     vm.hideExport()
                 },
                 onShareJson = {
@@ -440,7 +453,14 @@ fun BoardDesignerScreen(
                     scope.launch {
                         val scene = vm.currentScene()
                         val report = ElectricalCalculator.calculate(scene)
-                        val file = withContext(Dispatchers.IO) { ExportUtils.exportEngineeringPdf(context, scene, report, name) }
+                        // A View customizada precisa ser criada/desenhada na thread principal.
+                        val boardSnapshot = withContext(Dispatchers.Main.immediate) {
+                            CanvasSnapshots.renderToBitmap(context, scene)
+                        }
+                        val file = withContext(Dispatchers.IO) {
+                            ExportUtils.exportEngineeringPdf(context, scene, report, name, boardSnapshot)
+                        }
+                        boardSnapshot.recycle()
                         val preview = withContext(Dispatchers.IO) { ExportUtils.renderPdfPreview(file) }
                         pdfPreviewFile = file
                         pdfPreviewBitmap = preview
