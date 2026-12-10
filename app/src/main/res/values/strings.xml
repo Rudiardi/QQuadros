@@ -62,4 +62,14 @@
     <string name="light">Claro</string>
     <string name="dark">Escuro</string>
     <string name="blueprint">Blueprint</string>
+    <string name="home_subtitle">Engenharia de quadros elétricos</string>
+    <string name="workspace_title">Seu espaço de projetos</string>
+    <string name="workspace_description">Organize, dimensione e monte seus quadros.</string>
+    <string name="search_project">Buscar projeto</string>
+    <string name="recent_boards">QUADROS RECENTES</string>
+    <string name="empty_next_board">Seu próximo quadro começa aqui</string>
+    <string name="empty_description">Ainda não há projetos salvos. Crie seu primeiro quadro elétrico e comece a montar.</string>
+    <string name="components_count">%1$d componentes</string>
+    <string name="open_project">Abrir projeto</string>
+    <string name="updated_at">Atualizado em %1$s</string>
 </resources>
