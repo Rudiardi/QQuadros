@@ -72,6 +72,7 @@ object CircuitTracer {
                     protectedIds += element.id
                     continue
                 }
+                if (element.type == ElementType.SOURCE) continue
                 val isOtherProtection = element.type == ElementType.DEVICE &&
                     (element.category == DeviceCategory.BREAKERS || element.category == DeviceCategory.RESIDUAL)
                 if (isOtherProtection) continue
@@ -133,7 +134,10 @@ object ElectricalCalculator {
         val circuits = traced.circuits.mapIndexedNotNull { i, c ->
             calculateCircuit(i + 1, c.protection, c.load, scene, c.source)?.copy(wireIds = c.wireIds)
         }
-        val balance = if (scene.supplyType == SupplyType.THREE_PHASE) {
+        val hasThreePhaseSource = scene.elements.any {
+            it.type == ElementType.SOURCE && it.sourceSupplyType == SupplyType.THREE_PHASE
+        }
+        val balance = if (scene.supplyType == SupplyType.THREE_PHASE || hasThreePhaseSource) {
             calculatePhaseBalance(scene.elements.filter { it.type == ElementType.LOAD })
         } else null
         return CalculationReport(circuits, traced.disconnectedLoads, balance)
