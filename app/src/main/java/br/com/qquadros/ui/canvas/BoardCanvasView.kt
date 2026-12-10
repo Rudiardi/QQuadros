@@ -974,7 +974,7 @@ class BoardCanvasView(context: Context) : View(context) {
         if (route.points.size < 2) return
         if (route.behindSegments.isEmpty()) {
             // Curva suave substitui cada quina de 90° sem mudar os pontos elétricos.
-            canvas.drawPath(roundedWirePath(route.points, 14f), foreground)
+            canvas.drawPath(roundedWirePath(route.points, 16f), foreground)
             return
         }
         // Mantém a indicação tracejada nos raros trechos que atravessam obstáculos.
