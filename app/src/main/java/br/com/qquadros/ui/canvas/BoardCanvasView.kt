@@ -327,8 +327,13 @@ class BoardCanvasView(context: Context) : View(context) {
         e.type == ElementType.DEVICE && e.category == DeviceCategory.BUSBARS &&
             e.kind?.name?.startsWith("BUSBAR_COMB") == true
 
+    private fun isNodeBusbar(e: BoardElement): Boolean =
+        e.type == ElementType.DEVICE &&
+            (e.kind == DeviceKind.BUSBAR_NEUTRAL || e.kind == DeviceKind.BUSBAR_GROUND)
+
     private fun rawBounds(e: BoardElement): RectF {
         val h = when {
+            isNodeBusbar(e) -> NODE_BUSBAR_HEIGHT_PX
             isCombBusbar(e) -> COMB_BUSBAR_HEIGHT_PX
             e.type == ElementType.DEVICE || e.type == ElementType.LOAD -> DEVICE_HEIGHT_PX
             e.type == ElementType.SOURCE -> SOURCE_HEIGHT_PX
@@ -576,19 +581,21 @@ class BoardCanvasView(context: Context) : View(context) {
 
     private fun drawContacts(c: Canvas, e: BoardElement) {
         val r = rawBounds(e)
-        val count = e.poles.coerceIn(1, 8)
+        val nodeBusbar = isNodeBusbar(e)
+        val count = if (nodeBusbar) 6 else e.poles.coerceIn(1, 8)
         c.save()
         c.rotate(e.rotation, r.centerX(), r.centerY())
         for (i in 0 until count) {
             val cx = r.left + (i + .5f) * (r.width() / count)
-            val terminalMargin = r.height() * (8f / 82f)
+            val terminalMargin = if (nodeBusbar) 7f else r.height() * (8f / 82f)
             val topY = r.top + terminalMargin
             val bottomY = r.bottom - terminalMargin
+            val contactYs = if (nodeBusbar) listOf(topY) else listOf(topY, bottomY)
             if (wireMode) {
                 val pulse = (0.72f + 0.28f * sin(System.currentTimeMillis() / 180.0).toFloat())
                 contactGlowPaint.alpha = (150 + 105 * pulse).toInt().coerceIn(0, 255)
                 contactPulsePaint.alpha = (35 + 35 * pulse).toInt().coerceIn(0, 90)
-                listOf(topY, bottomY).forEach { cy ->
+                contactYs.forEach { cy ->
                     c.drawCircle(cx, cy, 12f, contactPulsePaint)
                     c.drawCircle(cx, cy, 9f, contactGlowPaint)
                     contactPaint.color = 0xFFFFB300.toInt()
@@ -598,14 +605,18 @@ class BoardCanvasView(context: Context) : View(context) {
                 postInvalidateOnAnimation()
             } else {
                 contactPaint.color = if (e.id in selectedIds) 0xFF1682D4.toInt() else 0xFFFF8A00.toInt()
-                c.drawCircle(cx, topY, 6f, contactPaint)
-                c.drawCircle(cx, topY, 6f, contactStrokePaint)
-                c.drawCircle(cx, bottomY, 6f, contactPaint)
-                c.drawCircle(cx, bottomY, 6f, contactStrokePaint)
+                contactYs.forEach { cy ->
+                    c.drawCircle(cx, cy, 6f, contactPaint)
+                    c.drawCircle(cx, cy, 6f, contactStrokePaint)
+                }
             }
             if (wireMode || showContacts) {
-                drawTerminalLabel(c, cx, topY - 9f, e.terminalLabel(i * 2), true)
-                drawTerminalLabel(c, cx, bottomY + 9f, e.terminalLabel(i * 2 + 1), false)
+                if (nodeBusbar) {
+                    drawTerminalLabel(c, cx, topY - 10f, e.terminalLabel(i), true)
+                } else {
+                    drawTerminalLabel(c, cx, topY - 9f, e.terminalLabel(i * 2), true)
+                    drawTerminalLabel(c, cx, bottomY + 9f, e.terminalLabel(i * 2 + 1), false)
+                }
             }
         }
         c.restore()
@@ -613,11 +624,12 @@ class BoardCanvasView(context: Context) : View(context) {
 
     private fun terminalPoint(element: BoardElement, contactIndex: Int): Pair<Float, Float> {
         val r = rawBounds(element)
-        val poles = element.poles.coerceIn(1, 8)
-        val pole = (contactIndex / 2).coerceIn(0, poles - 1)
-        val x = r.left + (pole + .5f) * (r.width() / poles)
-        val terminalMargin = r.height() * (8f / 82f)
-        val y = if (contactIndex % 2 == 0) r.top + terminalMargin else r.bottom - terminalMargin
+        val nodeBusbar = isNodeBusbar(element)
+        val slots = if (nodeBusbar) 6 else element.poles.coerceIn(1, 8)
+        val slot = if (nodeBusbar) contactIndex.coerceIn(0, 5) else (contactIndex / 2).coerceIn(0, slots - 1)
+        val x = r.left + (slot + .5f) * (r.width() / slots)
+        val terminalMargin = if (nodeBusbar) 7f else r.height() * (8f / 82f)
+        val y = if (nodeBusbar || contactIndex % 2 == 0) r.top + terminalMargin else r.bottom - terminalMargin
         val radians = Math.toRadians(element.rotation.toDouble())
         val dx = x - r.centerX()
         val dy = y - r.centerY()
@@ -631,7 +643,7 @@ class BoardCanvasView(context: Context) : View(context) {
     /** Ponto de saída normal à face frontal: superior para cima, inferior para baixo. */
     private fun terminalExitPoint(element: BoardElement, contactIndex: Int): Pair<Float, Float> {
         val point = terminalPoint(element, contactIndex)
-        val localY = if (contactIndex % 2 == 0) -1f else 1f
+        val localY = if (isNodeBusbar(element) || contactIndex % 2 == 0) -1f else 1f
         val radians = Math.toRadians(element.rotation.toDouble())
         val normalX = (localY * -kotlin.math.sin(radians)).toFloat()
         val normalY = (localY * kotlin.math.cos(radians)).toFloat()
@@ -686,7 +698,7 @@ class BoardCanvasView(context: Context) : View(context) {
         elements.asSequence()
             .filter { !isRailElement(it) }
             .forEach { element ->
-                val count = element.poles.coerceIn(1, 8) * 2
+                val count = element.terminalCount
                 for (index in 0 until count) {
                     val point = terminalPoint(element, index)
                     val dx = point.first - x
@@ -703,7 +715,7 @@ class BoardCanvasView(context: Context) : View(context) {
     }
 
     private fun contactIndexNear(element: BoardElement, x: Float, y: Float): Int? {
-        val contactCount = element.poles.coerceIn(1, 8) * 2
+        val contactCount = element.terminalCount
         val hitRadius = 18f / scale.coerceAtLeast(0.25f)
         val maxDistanceSquared = hitRadius * hitRadius
         var nearestIndex: Int? = null
@@ -1221,6 +1233,7 @@ class BoardCanvasView(context: Context) : View(context) {
         const val MODULE_PX = 40f
         const val GRID_STEP_PX = 10f
         const val COMB_BUSBAR_HEIGHT_PX = 26f
+        const val NODE_BUSBAR_HEIGHT_PX = 38f
         const val SOURCE_HEIGHT_PX = 184f
         const val HEIGHT_PX = 184f
         const val DEVICE_HEIGHT_PX = 184f
