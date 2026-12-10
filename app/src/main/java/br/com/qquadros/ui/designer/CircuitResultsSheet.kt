@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import br.com.qquadros.R
 import br.com.qquadros.domain.calc.CalculationReport
 import java.util.Locale
 
@@ -37,13 +39,13 @@ fun CircuitResultsSheet(
     var criterion by remember { mutableStateOf("BOTH") }
     var confirmApply by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
-        Text("Cálculo e adequação", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.circuit_results), style = MaterialTheme.typography.titleLarge)
         Text("Alimentação: $voltage V", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = criterion == "AMPACITY", onClick = { criterion = "AMPACITY" }, label = { Text("Ampacidade") })
-            FilterChip(selected = criterion == "DROP", onClick = { criterion = "DROP" }, label = { Text("Queda de tensão") })
-            FilterChip(selected = criterion == "BOTH", onClick = { criterion = "BOTH" }, label = { Text("Ambos") })
+            FilterChip(selected = criterion == "AMPACITY", onClick = { criterion = "AMPACITY" }, label = { Text(stringResource(R.string.ampacity)) })
+            FilterChip(selected = criterion == "DROP", onClick = { criterion = "DROP" }, label = { Text(stringResource(R.string.voltage_drop)) })
+            FilterChip(selected = criterion == "BOTH", onClick = { criterion = "BOTH" }, label = { Text(stringResource(R.string.both_criteria)) })
         }
         Text(
             when (criterion) {
@@ -85,7 +87,7 @@ fun CircuitResultsSheet(
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                         Column(Modifier.padding(12.dp)) {
-                            Text("Equilíbrio de fases", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.phase_balance), style = MaterialTheme.typography.titleMedium)
                             Text("L1 ${fmt(balance.l1W)} W • L2 ${fmt(balance.l2W)} W • L3 ${fmt(balance.l3W)} W")
                             Text("Desequilíbrio: ${fmt(balance.imbalancePercent)}%")
                             if (balance.warning) Text("Atenção: distribuição de potência desequilibrada.", color = MaterialTheme.colorScheme.error)
@@ -94,7 +96,7 @@ fun CircuitResultsSheet(
                 }
             }
             if (report.disconnectedLoads.isNotEmpty()) {
-                item { Text("Desconectadas / sem proteção", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error) }
+                item { Text(stringResource(R.string.disconnected_unprotected), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error) }
                 items(report.disconnectedLoads, key = { it.id }) { load ->
                     Text("• ${load.loadName.ifBlank { load.loadKind.title }} — ${load.loadPowerW?.let { "$it W" } ?: "potência não informada"}")
                 }
@@ -104,7 +106,7 @@ fun CircuitResultsSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Fechar") }
             Button(onClick = { confirmApply = true }, modifier = Modifier.weight(1f), enabled = report.circuits.isNotEmpty()) {
-                Text("Aplicar adequação")
+                Text(stringResource(R.string.apply_adjustment))
             }
         }
     }
