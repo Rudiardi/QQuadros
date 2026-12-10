@@ -46,13 +46,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publicar APK Release numerado 0.1.25
+      - name: Identificar versão do aplicativo
+        id: app_version
+        run: |
+          VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          if [ -z "$VERSION_NAME" ]; then
+            echo "Não foi possível identificar versionName em app/build.gradle.kts"
+            exit 1
+          fi
+          echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar APK Release numerado
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.1.25' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.app_version.outputs.version) }}
           target_commitish: ${{ github.sha }}
-          name: QQuadros 0.1.25
+          name: QQuadros ${{ steps.app_version.outputs.version }}
           files: app/build/outputs/apk/release/*.apk
           overwrite_files: true
           make_latest: false
