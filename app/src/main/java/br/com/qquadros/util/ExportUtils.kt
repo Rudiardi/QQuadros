@@ -10,6 +10,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -176,8 +178,30 @@ object ExportUtils {
         val file = File(dir, fileName)
         FileOutputStream(file).use { document.writeTo(it) }
         document.close()
-        copyToPublicDownloads(context, file, fileName, "application/pdf")
         return file
+    }
+
+    /** Renderiza a primeira página para a pré-visualização dentro do aplicativo. */
+    fun renderPdfPreview(file: File, maxWidth: Int = 1100): Bitmap {
+        val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        descriptor.use { fd ->
+            PdfRenderer(fd).use { renderer ->
+                val page = renderer.openPage(0)
+                page.use {
+                    val width = maxWidth.coerceAtLeast(400)
+                    val height = (width.toFloat() * it.height / it.width).toInt().coerceAtLeast(1)
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(Color.WHITE)
+                    it.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    return bitmap
+                }
+            }
+        }
+    }
+
+    /** Salva explicitamente o PDF em Downloads (MediaStore nas versões atuais). */
+    fun savePdfToDownloads(context: Context, file: File) {
+        copyToPublicDownloads(context, file, file.name, "application/pdf")
     }
 
     private fun buildBom(scene: BoardScene, report: CalculationReport): List<BomLine> =
