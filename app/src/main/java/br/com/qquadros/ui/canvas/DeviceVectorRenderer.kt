@@ -462,7 +462,7 @@ object DeviceVectorRenderer {
             }
             name.contains("CLAMP") -> {
                 canvas.drawRoundRect(r, 4f, 4f, fill(0xFF286B9A.toInt()))
-                val count = max(4, e.contactCount.coerceIn(2, 26))
+                val count = e.contactCount.coerceIn(2, 26)
                 val step = r.width() / count
                 for (i in 0 until count) {
                     val cx = r.left + step * (i + .5f)
