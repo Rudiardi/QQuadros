@@ -17,6 +17,7 @@ import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.LabelStyle
 import br.com.qquadros.domain.model.LoadKind
+import br.com.qquadros.domain.model.SupplyType
 import br.com.qquadros.domain.model.TripCurve
 import br.com.qquadros.domain.model.WireBendStyle
 import kotlin.math.abs
@@ -49,6 +50,8 @@ class BoardCanvasView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
     var snapToGrid = true
     var snapToRail = true
+    var supplyVoltage: Int = 220
+    var supplyType: SupplyType = SupplyType.MONOPHASE
     var theme: CanvasTheme = CanvasTheme.LIGHT
         set(value) { field = value; invalidate() }
     var customBgColor: Int = Color.WHITE
@@ -283,15 +286,17 @@ class BoardCanvasView(context: Context) : View(context) {
         if (fitPending) applyFitView()
     }
 
-    fun loadElements(items: List<BoardElement>, wireList: List<BoardWire>) {
+    fun loadElements(items: List<BoardElement>, wireList: List<BoardWire>, voltage: Int = supplyVoltage, supply: SupplyType = supplyType) {
         elements.clear(); elements.addAll(items.map { it.copy() })
         wires.clear(); wires.addAll(wireList.map { it.copy() })
+        supplyVoltage = voltage
+        supplyType = supply
         history.clear(); redoStack.clear()
         fitView()
     }
 
     private fun snapshot(): String = br.com.qquadros.domain.model.SceneCodec.encode(
-        br.com.qquadros.domain.model.BoardScene(elements = elements, wires = wires, theme = theme, showGrid = showGrid)
+        br.com.qquadros.domain.model.BoardScene(elements = elements, wires = wires, theme = theme, showGrid = showGrid, voltage = supplyVoltage, supplyType = supplyType)
     )
     private fun pushHistory() {
         history.addLast(snapshot())
@@ -302,6 +307,8 @@ class BoardCanvasView(context: Context) : View(context) {
         val scene = br.com.qquadros.domain.model.SceneCodec.decode(raw)
         elements.clear(); elements.addAll(scene.elements)
         wires.clear(); wires.addAll(scene.wires)
+        supplyVoltage = scene.voltage
+        supplyType = scene.supplyType
         invalidate()
     }
     private fun changed() { invalidate(); onSceneChanged?.invoke() }
