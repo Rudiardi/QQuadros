@@ -9,7 +9,7 @@ import br.com.qquadros.domain.model.SupplyType
 import kotlin.math.max
 import kotlin.math.sqrt
 
-data class TracedCircuit(val protection: BoardElement, val load: BoardElement)
+data class TracedCircuit(val protection: BoardElement, val load: BoardElement, val wireIds: List<String> = emptyList())
 data class TraceResult(val circuits: List<TracedCircuit>, val disconnectedLoads: List<BoardElement>)
 
 /** Rastreamento em grafo. A origem é sempre um terminal de saída (índice ímpar)
@@ -32,28 +32,29 @@ object CircuitTracer {
         val found = mutableListOf<TracedCircuit>()
         val protectedIds = mutableSetOf<String>()
         protectors.forEach { protector ->
-            val queue = ArrayDeque<String>()
+            val queue = ArrayDeque<Pair<String, List<String>>>()
             val visited = mutableSetOf(protector.id)
             scene.wires.forEach { wire ->
                 when {
-                    wire.fromId == protector.id && wire.fromContactIndex % 2 == 1 -> queue.add(wire.toId)
-                    wire.toId == protector.id && wire.toContactIndex % 2 == 1 -> queue.add(wire.fromId)
+                    wire.fromId == protector.id && wire.fromContactIndex % 2 == 1 -> queue.add(wire.toId to listOf(wire.id))
+                    wire.toId == protector.id && wire.toContactIndex % 2 == 1 -> queue.add(wire.fromId to listOf(wire.id))
                 }
             }
             while (queue.isNotEmpty()) {
-                val id = queue.removeFirst()
+                val (id, pathWires) = queue.removeFirst()
                 if (!visited.add(id)) continue
                 val element = elements[id] ?: continue
                 if (element.type == ElementType.LOAD) {
-                    found += TracedCircuit(protector, element)
+                    found += TracedCircuit(protector, element, pathWires)
                     protectedIds += element.id
                     continue
                 }
                 val isOtherProtection = element.type == ElementType.DEVICE &&
                     (element.category == DeviceCategory.BREAKERS || element.category == DeviceCategory.RESIDUAL)
                 if (isOtherProtection) continue
-                adjacency[id].orEmpty().forEach { next ->
-                    if (next !in visited && next != protector.id) queue.add(next)
+                scene.wires.filter { it.fromId == id || it.toId == id }.forEach { wire ->
+                    val next = if (wire.fromId == id) wire.toId else wire.fromId
+                    if (next !in visited && next != protector.id) queue.add(next to (pathWires + wire.id))
                 }
             }
         }
@@ -69,6 +70,7 @@ data class CircuitCalculation(
     val number: Int,
     val protection: BoardElement,
     val load: BoardElement,
+    val wireIds: List<String>,
     val powerW: Int,
     val designCurrentA: Double,
     val ampacitySectionMm2: Double,
@@ -106,7 +108,7 @@ object ElectricalCalculator {
     fun calculate(scene: BoardScene): CalculationReport {
         val traced = CircuitTracer.trace(scene)
         val circuits = traced.circuits.mapIndexedNotNull { i, c ->
-            calculateCircuit(i + 1, c.protection, c.load, scene)
+            calculateCircuit(i + 1, c.protection, c.load, scene)?.copy(wireIds = c.wireIds)
         }
         val balance = if (scene.supplyType == SupplyType.THREE_PHASE) {
             calculatePhaseBalance(scene.elements.filter { it.type == ElementType.LOAD })
@@ -136,7 +138,7 @@ object ElectricalCalculator {
         val finalIz = ampacityTable.firstOrNull { it.sectionMm2 == finalSection }?.currentA ?: ampacity.currentA
         val suggested = breakerRatings.firstOrNull { it + 1e-9 >= current && it <= finalIz }
         return CircuitCalculation(
-            number, protection, load, power, current, ampacity.sectionMm2, ampacity.currentA,
+            number, protection, load, emptyList(), power, current, ampacity.sectionMm2, ampacity.currentA,
             drop?.first?.sectionMm2, drop?.second, finalSection, suggested, threePhase
         )
     }
