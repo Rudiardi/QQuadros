@@ -372,7 +372,7 @@ class BoardCanvasView(context: Context) : View(context) {
             var x = startX
             var column = 0
             while (x < width / scale + step) {
-                val major = column % majorEvery == 0
+                val major = abs(x - (x / MODULE_PX).roundToInt() * MODULE_PX) < .1f
                 gridPaint.color = if (major) gridColor() else (gridColor() and 0x00FFFFFF) or 0x33000000
                 gridPaint.strokeWidth = if (major) 1.15f else .65f
                 c.drawLine(x, 0f, x, height / scale, gridPaint)
@@ -382,7 +382,7 @@ class BoardCanvasView(context: Context) : View(context) {
             var y = startY
             var row = 0
             while (y < height / scale + step) {
-                val major = row % majorEvery == 0
+                val major = abs(y - (y / MODULE_PX).roundToInt() * MODULE_PX) < .1f
                 gridPaint.color = if (major) gridColor() else (gridColor() and 0x00FFFFFF) or 0x33000000
                 gridPaint.strokeWidth = if (major) 1.15f else .65f
                 c.drawLine(0f, y, width / scale, y, gridPaint)
