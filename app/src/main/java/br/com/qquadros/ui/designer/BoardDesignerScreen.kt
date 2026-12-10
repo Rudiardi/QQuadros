@@ -479,6 +479,7 @@ fun BoardDesignerScreen(
         ModalBottomSheet(onDismissRequest = { vm.showCircuitResults.value = false }) {
             CircuitResultsSheet(
                 report = calculationReport!!,
+                scene = vm.currentScene(),
                 voltage = voltage,
                 onDismiss = { vm.showCircuitResults.value = false },
                 onApply = { criterion ->
