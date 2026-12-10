@@ -120,11 +120,11 @@ fun PaletteSheetContent(
         }
     }
     LazyColumn(Modifier.heightIn(max = 520.dp)) {
-        if (category == DeviceCategory.ALL) {
+        if (category == DeviceCategory.ALL || category == DeviceCategory.BUSBARS) {
             item {
                 ListItem(
-                    headlineContent = { Text("Rede elétrica / Concessionária") },
-                    supportingContent = { Text("Fonte de alimentação externa • tensão configurável") },
+                    headlineContent = { Text("Rede da concessionária (L / N)") },
+                    supportingContent = { Text("Fonte externa • fase e neutro • tensão configurável") },
                     leadingContent = { Icon(Icons.Default.Power, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     trailingContent = { Button(onClick = { onPickElementType(ElementType.SOURCE) }) { Text("Inserir") } }
                 )
