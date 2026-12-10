@@ -31,13 +31,6 @@ internal object WireRouter {
         obstacles: List<RectF>,
         existingRoutes: List<List<PointF>>
     ): WireRoute {
-        if (abs(start.x - end.x) < .5f || abs(start.y - end.y) < .5f) {
-            val direct = listOf(PointF(start.x, start.y), PointF(end.x, end.y))
-            if (obstacles.none { segmentIntersectsRect(direct[0], direct[1], it) } &&
-                existingRoutes.sumOf { route -> route.zipWithNext().count { segmentsCross(direct[0], direct[1], it.first, it.second) } } == 0
-            ) return WireRoute(direct)
-        }
-
         val xs = buildList {
             add(start.x); add(end.x)
             obstacles.forEach { rect ->
