@@ -415,40 +415,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 c.drawRoundRect(railRect, 8f, 8f, snapRailPaint)
             }
         }
-        val routedWires = mutableMapOf<String, WireRoute>()
-        wires.forEach { w ->
-            val a = byId[w.fromId]; val b = byId[w.toId]
-            if (a != null && b != null) {
-                // Os dois primeiros/últimos trechos saem perpendicularmente da face frontal do borne.
-                val start = terminalPoint(a, w.fromContactIndex)
-                val end = terminalPoint(b, w.toContactIndex)
-                val startExit = terminalExitPoint(a, w.fromContactIndex)
-                val endExit = terminalExitPoint(b, w.toContactIndex)
-                // Trilhos são suporte físico, não obstáculo para o roteamento dos cabos.
-                val obstacles = elements.filter {
-                    it.id != a.id && it.id != b.id && !isRailElement(it)
-                }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
-                val route = if (w.id == selectedWireId && w.bendX != null && w.bendY != null) {
-                    WireRoute(listOf(
-                        android.graphics.PointF(start.first, start.second),
-                        android.graphics.PointF(startExit.first, startExit.second),
-                        android.graphics.PointF(w.bendX!!, startExit.second),
-                        android.graphics.PointF(w.bendX!!, w.bendY!!),
-                        android.graphics.PointF(endExit.first, w.bendY!!),
-                        android.graphics.PointF(endExit.first, endExit.second),
-                        android.graphics.PointF(end.first, end.second)
-                    ))
-                } else routeBetweenTerminals(
-                    android.graphics.PointF(start.first, start.second),
-                    android.graphics.PointF(startExit.first, startExit.second),
-                    android.graphics.PointF(endExit.first, endExit.second),
-                    android.graphics.PointF(end.first, end.second),
-                    obstacles,
-                    routedWires.values.map { route -> route.points.drop(1).dropLast(1) }
-                )
-                routedWires[w.id] = route
-            }
-        }
+        val routedWires = calculateWireRoutes(byId)
         // Camada 2: componentes, barramentos, etiquetas e demais elementos.
         elements.filter { !isRailElement(it) }.forEach { e -> drawElement(c, e) }
         // Camada 3: condutores por cima dos componentes. O roteador evita as carcaças;
@@ -471,9 +438,15 @@ class BoardCanvasView(context: Context) : View(context) {
                 drawCableFerrule(c, a, aExit, cableColor, cableWidth)
                 drawCableFerrule(c, b, bExit, cableColor, cableWidth)
                 if (wire.id == selectedWireId && wirePathEditMode) {
-                    val hx = wire.bendX ?: (a.first + b.first) / 2f
-                    val hy = wire.bendY ?: (a.second + b.second) / 2f
-                    c.drawCircle(hx, hy, 10f, wireHandleStrokePaint); c.drawCircle(hx, hy, 7f, wireHandlePaint)
+                    val route = routedWires[wire.id]
+                    val handle = if (wire.bendX != null && wire.bendY != null) {
+                        android.graphics.PointF(wire.bendX!!, wire.bendY!!)
+                    } else {
+                        route?.points?.getOrNull((route.points.size / 2).coerceAtMost(route.points.lastIndex))
+                            ?: android.graphics.PointF((a.first + b.first) / 2f, (a.second + b.second) / 2f)
+                    }
+                    c.drawCircle(handle.x, handle.y, 13f, wireHandleStrokePaint)
+                    c.drawCircle(handle.x, handle.y, 9f, wireHandlePaint)
                 }
             }
         }
@@ -685,6 +658,55 @@ class BoardCanvasView(context: Context) : View(context) {
         )
     }
 
+    /**
+     * Roteia primeiro os cabos mais longos, que normalmente têm menos alternativas.
+     * Os caminhos já calculados viram restrições de congestionamento para os seguintes.
+     * A ordem é estável para que a mesma cena sempre produza o mesmo desenho.
+     */
+    private fun calculateWireRoutes(byId: Map<String, BoardElement>): Map<String, WireRoute> {
+        val ordered = wires.mapNotNull { wire ->
+            val from = byId[wire.fromId] ?: return@mapNotNull null
+            val to = byId[wire.toId] ?: return@mapNotNull null
+            val a = terminalExitPoint(from, wire.fromContactIndex)
+            val b = terminalExitPoint(to, wire.toContactIndex)
+            val distance = kotlin.math.hypot((b.first - a.first).toDouble(), (b.second - a.second).toDouble())
+            Triple(wire, from, distance)
+        }.sortedWith(compareByDescending<Triple<BoardWire, BoardElement, Double>> { it.third }.thenBy { it.first.id })
+
+        val result = linkedMapOf<String, WireRoute>()
+        ordered.forEach { (wire, from, _) ->
+            val to = byId[wire.toId] ?: return@forEach
+            if (!from.hasTerminal(wire.fromContactIndex) || !to.hasTerminal(wire.toContactIndex)) return@forEach
+            val start = terminalPoint(from, wire.fromContactIndex)
+            val end = terminalPoint(to, wire.toContactIndex)
+            val startExit = terminalExitPoint(from, wire.fromContactIndex)
+            val endExit = terminalExitPoint(to, wire.toContactIndex)
+            val obstacles = elements.filter {
+                it.id != from.id && it.id != to.id && !isRailElement(it)
+            }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
+            val route = if (wire.bendX != null && wire.bendY != null) {
+                WireRoute(listOf(
+                    android.graphics.PointF(start.first, start.second),
+                    android.graphics.PointF(startExit.first, startExit.second),
+                    android.graphics.PointF(wire.bendX!!, startExit.second),
+                    android.graphics.PointF(wire.bendX!!, wire.bendY!!),
+                    android.graphics.PointF(endExit.first, wire.bendY!!),
+                    android.graphics.PointF(endExit.first, endExit.second),
+                    android.graphics.PointF(end.first, end.second)
+                ))
+            } else routeBetweenTerminals(
+                android.graphics.PointF(start.first, start.second),
+                android.graphics.PointF(startExit.first, startExit.second),
+                android.graphics.PointF(endExit.first, endExit.second),
+                android.graphics.PointF(end.first, end.second),
+                obstacles,
+                result.values.map { it.points.drop(1).dropLast(1) }
+            )
+            result[wire.id] = route
+        }
+        return result
+    }
+
     private fun drawTerminalLabel(canvas: Canvas, x: Float, y: Float, value: String, input: Boolean) {
         val width = terminalLabelText.measureText(value) + 8f
         val rect = RectF(x - width / 2f, y - 7f, x + width / 2f, y + 7f)
@@ -798,35 +820,29 @@ class BoardCanvasView(context: Context) : View(context) {
 
     private fun wireAt(x: Float, y: Float): BoardWire? {
         val byId = elements.associateBy { it.id }
-        val tolerance = 14f / scale.coerceAtLeast(.25f)
-        return wires.asReversed().firstOrNull { wire ->
-            val a = byId[wire.fromId] ?: return@firstOrNull false
-            val b = byId[wire.toId] ?: return@firstOrNull false
-            if (!a.hasTerminal(wire.fromContactIndex) || !b.hasTerminal(wire.toContactIndex)) return@firstOrNull false
-            val p1 = terminalPoint(a, wire.fromContactIndex)
-            val p2 = terminalPoint(b, wire.toContactIndex)
-            val e1 = terminalExitPoint(a, wire.fromContactIndex)
-            val e2 = terminalExitPoint(b, wire.toContactIndex)
-            val start = android.graphics.PointF(p1.first, p1.second)
-            val end = android.graphics.PointF(p2.first, p2.second)
-            val startExit = android.graphics.PointF(e1.first, e1.second)
-            val endExit = android.graphics.PointF(e2.first, e2.second)
-            val obstacles = elements.filter {
-                it.id != a.id && it.id != b.id && !isRailElement(it)
-            }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
-            val points = if (wire.bendX != null && wire.bendY != null) listOf(
-                start, startExit, android.graphics.PointF(wire.bendX!!, startExit.y),
-                android.graphics.PointF(wire.bendX!!,wire.bendY!!),
-                android.graphics.PointF(endExit.x,wire.bendY!!), endExit, end
-            ) else routeBetweenTerminals(start, startExit, endExit, end, obstacles, emptyList()).points
-            points.zipWithNext().any { (u,v) ->
-                val dx=v.x-u.x; val dy=v.y-u.y
-                val len2=dx*dx+dy*dy
-                val t=if(len2==0f) 0f else (((x-u.x)*dx+(y-u.y)*dy)/len2).coerceIn(0f,1f)
-                val qx=u.x+t*dx; val qy=u.y+t*dy
-                (qx-x)*(qx-x)+(qy-y)*(qy-y) <= tolerance*tolerance
+        val routes = calculateWireRoutes(byId)
+        val hits = wires.mapNotNull { wire ->
+            val route = routes[wire.id] ?: return@mapNotNull null
+            val tolerance = maxOf(24f, wireStrokeWidth(wire.section) * .5f + 14f) / scale.coerceAtLeast(.25f)
+            var nearestSquared = Float.POSITIVE_INFINITY
+            route.points.zipWithNext().forEach { (a, b) ->
+                val dx = b.x - a.x
+                val dy = b.y - a.y
+                val lengthSquared = dx * dx + dy * dy
+                val t = if (lengthSquared <= .001f) 0f else
+                    (((x - a.x) * dx + (y - a.y) * dy) / lengthSquared).coerceIn(0f, 1f)
+                val px = a.x + t * dx
+                val py = a.y + t * dy
+                val ex = px - x
+                val ey = py - y
+                nearestSquared = min(nearestSquared, ex * ex + ey * ey)
             }
+            if (nearestSquared <= tolerance * tolerance) wire to nearestSquared else null
         }
+        val nearest = hits.minByOrNull { it.second } ?: return null
+        // Se dois cabos passam muito próximos, manter o selecionado evita alternância acidental.
+        return hits.firstOrNull { it.first.id == selectedWireId && it.second <= nearest.second + 36f }?.first
+            ?: nearest.first
     }
 
     private fun drawBehindWireSegments(canvas: Canvas, route: WireRoute) {
@@ -898,19 +914,17 @@ class BoardCanvasView(context: Context) : View(context) {
                 wireLongPressHandled = false
                 val wireHit = if (wireMode) null else wireAt(x, y)
                 if (wireHit != null) {
+                    val wasAlreadySelected = selectedWireId == wireHit.id
                     wireDownId = wireHit.id
-                    val candidate = wireHit
-                    val task = Runnable {
-                        selectedWireId = candidate.id
-                        onWireLongPress?.invoke(candidate.copy())
-                        wireLongPressHandled = true
-                        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                        invalidate()
+                    selectedWireId = wireHit.id
+                    // Seleção no primeiro toque; não exige long-press preciso para abrir os controles.
+                    onWireLongPress?.invoke(wireHit.copy())
+                    if (wirePathEditMode && wasAlreadySelected) {
+                        pushHistory()
+                        dragStarted = false
                     }
-                    wireLongPressRunnable = task
-                    postDelayed(task, 520L)
-                    if (wirePathEditMode && selectedWireId == wireHit.id) { pushHistory(); dragStarted = false }
                     lastX = x; lastY = y; lastScreenX = screenX; lastScreenY = screenY
+                    invalidate()
                     return true
                 }
                 wireDownId = null
@@ -999,11 +1013,14 @@ class BoardCanvasView(context: Context) : View(context) {
 
             MotionEvent.ACTION_MOVE -> {
                 if (wireDownId != null && selectedWireId == wireDownId && wirePathEditMode) {
-                    wireLongPressRunnable?.let { removeCallbacks(it) }; wireLongPressRunnable = null
-                    wireLongPressHandled = true
+                    // Um toque simples apenas seleciona. O caminho só muda após arraste real.
+                    if (kotlin.math.hypot((screenX - lastScreenX).toDouble(), (screenY - lastScreenY).toDouble()) <= touchSlop) {
+                        return true
+                    }
                     val activeWire = wires.firstOrNull { it.id == wireDownId }
                     if (activeWire != null) {
-                        activeWire.bendX = x; activeWire.bendY = y
+                        activeWire.bendX = x
+                        activeWire.bendY = y
                         dragStarted = true
                         invalidate()
                     }
