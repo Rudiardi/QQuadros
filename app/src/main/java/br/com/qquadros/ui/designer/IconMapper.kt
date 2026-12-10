@@ -58,6 +58,7 @@ object IconMapper {
         DeviceCategory.INDICATORS -> R.drawable.ic_indicator
         DeviceCategory.RAILS -> R.drawable.ic_rail
         DeviceCategory.BUSBARS -> R.drawable.ic_busbar
+        DeviceCategory.LOADS -> R.drawable.ic_indicator
         DeviceCategory.MARKINGS -> R.drawable.ic_obj_switch
         DeviceCategory.LABELS -> R.drawable.ic_obj_switch
         DeviceCategory.CUSTOM -> R.drawable.ic_obj_switch
