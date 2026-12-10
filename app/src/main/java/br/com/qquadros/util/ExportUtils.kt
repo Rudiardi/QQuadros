@@ -22,7 +22,6 @@ import br.com.qquadros.domain.model.BoardElement
 import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.SceneCodec
-import br.com.qquadros.ui.canvas.CanvasSnapshots
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -31,8 +30,7 @@ import java.util.Locale
 
 object ExportUtils {
 
-    fun exportSceneImage(context: Context, scene: BoardScene, projectName: String): File {
-        val bitmap = CanvasSnapshots.renderToBitmap(context, scene)
+    fun exportSceneImage(context: Context, bitmap: Bitmap, projectName: String): File {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, "${safeFileName(projectName)}_${System.currentTimeMillis()}.png")
         FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
@@ -90,7 +88,7 @@ object ExportUtils {
         return file
     }
 
-    fun exportEngineeringPdf(context: Context, scene: BoardScene, report: CalculationReport, projectName: String): File {
+    fun exportEngineeringPdf(context: Context, scene: BoardScene, report: CalculationReport, projectName: String, boardBitmap: Bitmap): File {
         val document = PdfDocument()
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(26, 17, 75); textSize = 18f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 35, 50); textSize = 9f }
@@ -105,7 +103,7 @@ object ExportUtils {
         canvas.drawText("QQuadros • Relatório técnico • $date", 28f, 56f, mutedPaint)
         canvas.drawText("Alimentação: ${scene.supplyType.title} • ${scene.voltage} V", 28f, 72f, bodyPaint)
         canvas.drawLine(28f, 84f, 567f, 84f, linePaint)
-        val bitmap = CanvasSnapshots.renderToBitmap(context, scene)
+        val bitmap = boardBitmap
         val imageBounds = RectF(28f, 102f, 567f, 810f)
         val scale = minOf(imageBounds.width() / bitmap.width, imageBounds.height() / bitmap.height)
         val imageWidth = bitmap.width * scale
