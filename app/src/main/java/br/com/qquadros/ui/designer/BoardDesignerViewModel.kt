@@ -340,9 +340,19 @@ class BoardDesignerViewModel(
                 "DROP" -> circuit.voltageDropSectionMm2 ?: circuit.ampacitySectionMm2
                 else -> circuit.finalSectionMm2
             }
-            ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, section)?.let { circuit.protection.ratedCurrent = it }
-            val wireSection = section.toString().replace('.', ',')
-            view.wires.filter { it.id in circuit.wireIds }.forEach { it.section = wireSection }
+            val existingBreaker = circuit.protection.ratedCurrent.toDouble()
+            val breakerOutsideRange = existingBreaker + 1e-6 < circuit.designCurrentA ||
+                existingBreaker > circuit.ampacityIzA + 1e-6
+            if (breakerOutsideRange) {
+                ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, section)
+                    ?.let { circuit.protection.ratedCurrent = it }
+            }
+            view.wires.filter { it.id in circuit.wireIds }.forEach { wire ->
+                val existingSection = wire.section.replace(",", ".").toDoubleOrNull()
+                if (existingSection == null || existingSection + 1e-6 < section) {
+                    wire.section = section.toString().replace('.', ',')
+                }
+            }
         }
         view.invalidate()
         view.endEdit()
