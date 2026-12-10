@@ -1,0 +1,124 @@
+package br.com.qquadros.ui.designer
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import br.com.qquadros.domain.calc.CalculationReport
+import java.util.Locale
+
+@Composable
+fun CircuitResultsSheet(
+    report: CalculationReport,
+    voltage: Int,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit
+) {
+    var criterion by remember { mutableStateOf("BOTH") }
+    var confirmApply by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Text("Cálculo e adequação", style = MaterialTheme.typography.titleLarge)
+        Text("Alimentação: $voltage V", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = criterion == "AMPACITY", onClick = { criterion = "AMPACITY" }, label = { Text("Ampacidade") })
+            FilterChip(selected = criterion == "DROP", onClick = { criterion = "DROP" }, label = { Text("Queda de tensão") })
+            FilterChip(selected = criterion == "BOTH", onClick = { criterion = "BOTH" }, label = { Text("Ambos") })
+        }
+        Text(
+            when (criterion) {
+                "AMPACITY" -> "Exibe a seção mínima que suporta a corrente de projeto pela capacidade de condução."
+                "DROP" -> "Exibe a seção mínima que mantém a queda de tensão do trecho em até 4%."
+                else -> "A seção final considera o maior valor entre ampacidade e queda de tensão, atendendo aos dois critérios."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(
+            modifier = Modifier.weight(1f, fill = false).height(360.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(report.circuits, key = { "${it.protection.id}-${it.load.id}" }) { circuit ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Circuito ${circuit.number} • ${circuit.load.loadName.ifBlank { circuit.load.loadKind.title }}",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text("Potência: ${circuit.powerW} W   |   IB: ${fmt(circuit.designCurrentA)} A")
+                        Text("Proteção: ${circuit.protection.ratedCurrent} A → ${circuit.suggestedBreakerA?.let { "$it A" } ?: "sem sugestão segura"}")
+                        Text("Ampacidade: ${fmt(circuit.ampacitySectionMm2)} mm² (Iz ${fmt(circuit.ampacityIzA)} A)")
+                        Text("Queda: ${circuit.voltageDropSectionMm2?.let { fmt(it) + " mm²" } ?: "informe o comprimento"} • ${circuit.voltageDropPercent?.let { fmt(it) + "%" } ?: "—"}")
+                        Text("Seção final: ${fmt(circuit.finalSectionMm2)} mm²", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+            if (report.circuits.isEmpty()) {
+                item { Text("Nenhum circuito protegido com carga e potência cadastrada foi encontrado.") }
+            }
+            report.phaseBalance?.let { balance ->
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("Equilíbrio de fases", style = MaterialTheme.typography.titleMedium)
+                            Text("L1 ${fmt(balance.l1W)} W • L2 ${fmt(balance.l2W)} W • L3 ${fmt(balance.l3W)} W")
+                            Text("Desequilíbrio: ${fmt(balance.imbalancePercent)}%")
+                            if (balance.warning) Text("Atenção: distribuição de potência desequilibrada.", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+            if (report.disconnectedLoads.isNotEmpty()) {
+                item { Text("Desconectadas / sem proteção", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error) }
+                items(report.disconnectedLoads, key = { it.id }) { load ->
+                    Text("• ${load.loadName.ifBlank { load.loadKind.title }} — ${load.loadPowerW?.let { "$it W" } ?: "potência não informada"}")
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Fechar") }
+            Button(onClick = { confirmApply = true }, modifier = Modifier.weight(1f), enabled = report.circuits.isNotEmpty()) {
+                Text("Aplicar adequação")
+            }
+        }
+    }
+    if (confirmApply) {
+        AlertDialog(
+            onDismissRequest = { confirmApply = false },
+            title = { Text("Aplicar adequação?") },
+            text = { Text("Os disjuntores e as bitolas dos fios rastreados serão atualizados em uma única operação, que poderá ser desfeita pelo Undo.") },
+            confirmButton = {
+                TextButton(onClick = { confirmApply = false; onApply(criterion) }) { Text("Aplicar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmApply = false }) { Text("Cancelar") } }
+        )
+    }
+}
+
+private fun fmt(value: Double): String = String.format(Locale("pt", "BR"), "%.2f", value)
