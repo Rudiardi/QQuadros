@@ -17,7 +17,7 @@ import kotlin.math.min
 internal object WireRouter {
     private const val CLEARANCE = 18f
     private const val PARALLEL_GAP = 30f
-    private const val BEND_COST = 42f
+    private const val BEND_COST = 68f
     private const val CROSSING_COST = 12_000f
     private const val OVERLAP_COST = 18_000f
     private const val CLOSE_PARALLEL_COST = 11_500f
@@ -40,11 +40,38 @@ internal object WireRouter {
         obstacles: List<RectF>,
         existingRoutes: List<List<PointF>>
     ): WireRoute {
+        // Prioriza reta ou um único cotovelo quando o trajeto está livre.
+        // Isso evita construir a grade A* nos casos comuns de ligação.
+        quickRoute(start, end, obstacles, existingRoutes)?.let { return it }
         val first = routeInternal(start, end, obstacles, existingRoutes, relaxed = false)
         val manhattan = abs(end.x - start.x) + abs(end.y - start.y)
         if (!WireRouteQuality.shouldRetryRelaxed(pathLength(first.points), manhattan)) return first
         val relaxed = routeInternal(start, end, obstacles, existingRoutes, relaxed = true)
         return if (pathLength(relaxed.points) < pathLength(first.points)) relaxed else first
+    }
+
+    private fun quickRoute(
+        start: PointF,
+        end: PointF,
+        obstacles: List<RectF>,
+        existingRoutes: List<List<PointF>>
+    ): WireRoute? {
+        val candidates = if (abs(start.x - end.x) < .5f || abs(start.y - end.y) < .5f) {
+            listOf(listOf(start, end))
+        } else listOf(
+            listOf(start, PointF(end.x, start.y), end),
+            listOf(start, PointF(start.x, end.y), end)
+        )
+        val valid = candidates.map(::simplify).filter { path ->
+            path.zipWithNext().all { (a, b) ->
+                obstacles.none { segmentIntersectsRect(a, b, it) } &&
+                    existingRoutes.none { route -> route.zipWithNext().any { (c, d) ->
+                        segmentsCross(a, b, c, d) ||
+                            (parallelSeparation(a, b, c, d)?.let { it < MIN_PARALLEL_SEPARATION } == true)
+                    } }
+            }
+        }
+        return valid.minByOrNull(::pathLength)?.let { WireRoute(it) }
     }
 
     private fun routeInternal(
@@ -97,6 +124,8 @@ internal object WireRouter {
         val nx = xs.size
         val ny = ys.size
         val nodeCount = nx * ny
+        // Limite de segurança para evitar explosão quadrática da grade em quadros densos.
+        if (nodeCount > 24_000) return fallback(start, end, safeObstacles)
         val blocked = BooleanArray(nodeCount)
         fun nodeIndex(ix: Int, iy: Int) = iy * nx + ix
         fun point(index: Int) = PointF(xs[index % nx], ys[index / nx])
