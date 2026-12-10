@@ -11,7 +11,7 @@ class DeviceGeometryMathTest {
             0f to -radius, radius to 0f, 0f to radius, -radius to 0f
         ).map { DeviceGeometryMath.preDistort(it.first, it.second) }
             .map(DeviceGeometryMath::afterCanvasScale)
-        val distances = points.map { hypot(it.first, it.second) }
+        val distances = points.map { hypot(it.first.toDouble(), it.second.toDouble()).toFloat() }
         distances.forEach { assertEquals(radius, it, 0.001f) }
     }
 }
