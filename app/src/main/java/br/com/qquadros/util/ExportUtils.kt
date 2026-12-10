@@ -15,6 +15,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import br.com.qquadros.domain.calc.CalculationReport
+import br.com.qquadros.domain.model.BoardElement
 import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.SceneCodec
