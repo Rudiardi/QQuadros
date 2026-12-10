@@ -41,7 +41,12 @@ fun SettingsScreen(prefs: AppPreferences, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("pt-BR" to "Português", "en" to "English", "es" to "Español").forEach { (code, label) ->
                     androidx.compose.material3.FilterChip(selected = settings.language == code,
-                        onClick = {\n                            scope.launch {\n                                prefs.setLanguage(code)\n                                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))\n                            }\n                        }, label = { Text(label) })
+                        onClick = {
+                            scope.launch {
+                                prefs.setLanguage(code)
+                                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
+                            }
+                        }, label = { Text(label) })
                 }
             }
             HorizontalDivider()
