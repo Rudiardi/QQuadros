@@ -46,6 +46,7 @@ object IconMapper {
         ElementType.MARKING -> R.drawable.ic_obj_switch
         ElementType.BUSBAR -> R.drawable.ic_busbar
         ElementType.DISTRIBUTION_BLOCK -> R.drawable.ic_distribution
+        ElementType.SOURCE -> R.drawable.ic_indicator
         else -> R.drawable.ic_breaker
     }
 
