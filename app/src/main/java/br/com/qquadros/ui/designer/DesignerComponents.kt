@@ -291,12 +291,32 @@ fun ExportSheetContent(
 fun CanvasSettingsSheet(
     theme: br.com.qquadros.domain.model.CanvasTheme,
     onTheme: (br.com.qquadros.domain.model.CanvasTheme) -> Unit,
-    onGrid: () -> Unit
+    onGrid: () -> Unit,
+    voltage: Int = 220,
+    supplyType: br.com.qquadros.domain.model.SupplyType = br.com.qquadros.domain.model.SupplyType.MONOPHASE,
+    onSupply: (Int, br.com.qquadros.domain.model.SupplyType) -> Unit = { _, _ -> }
 ) {
-    Column(Modifier.padding(16.dp)) {
+    var voltageText by remember(voltage) { mutableStateOf(voltage.toString()) }
+    var selectedSupply by remember(supplyType) { mutableStateOf(supplyType) }
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Configurações do canvas", style = MaterialTheme.typography.titleLarge)
-        androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
-        Text("Tema")
+        Text("Alimentação do quadro", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            br.com.qquadros.domain.model.SupplyType.entries.forEach { item ->
+                FilterChip(selected = selectedSupply == item, onClick = { selectedSupply = item }, label = { Text(item.title) })
+            }
+        }
+        OutlinedTextField(
+            value = voltageText,
+            onValueChange = { voltageText = it.filter(Char::isDigit).take(4) },
+            label = { Text(if (selectedSupply == br.com.qquadros.domain.model.SupplyType.THREE_PHASE) "Tensão fase-fase (V)" else "Tensão nominal (V)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(onClick = { onSupply(voltageText.toIntOrNull() ?: voltage, selectedSupply) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Salvar alimentação")
+        }
+        Text("Tema", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             br.com.qquadros.domain.model.CanvasTheme.entries.forEach { t ->
                 FilterChip(selected = theme == t, onClick = { onTheme(t) }, label = { Text(t.name) })
