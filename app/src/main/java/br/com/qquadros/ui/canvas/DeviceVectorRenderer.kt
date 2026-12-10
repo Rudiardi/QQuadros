@@ -280,6 +280,7 @@ object DeviceVectorRenderer {
             canvas.drawRoundRect(RectF(left + 4f, r.top + 18f, right - 4f, r.top + 29f), 2f, 2f, fill(0xFF343D45.toInt()))
             val poleLabel = when {
                 e.kind?.name?.contains("1PN") == true && i == 1 -> "N"
+                e.poles == 4 && i == 3 -> "N"
                 else -> "L" + (i + 1)
             }
             label(canvas, poleLabel, cx, r.top + 26f, 6.2f, Color.WHITE)
