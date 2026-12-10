@@ -317,8 +317,16 @@ class BoardCanvasView(context: Context) : View(context) {
     private fun wy(y: Float) = (y - offsetY) / scale
     private fun isRailElement(e: BoardElement): Boolean = e.type == ElementType.RAIL || e.kind == DeviceKind.RAIL
 
+    private fun isCombBusbar(e: BoardElement): Boolean =
+        e.type == ElementType.DEVICE && e.category == DeviceCategory.BUSBARS &&
+            e.kind?.name?.startsWith("BUSBAR_COMB") == true
+
     private fun rawBounds(e: BoardElement): RectF {
-        val h = if (e.type == ElementType.DEVICE || e.type == ElementType.LOAD) DEVICE_HEIGHT_PX else NON_DEVICE_HEIGHT_PX
+        val h = when {
+            isCombBusbar(e) -> COMB_BUSBAR_HEIGHT_PX
+            e.type == ElementType.DEVICE || e.type == ElementType.LOAD -> DEVICE_HEIGHT_PX
+            else -> NON_DEVICE_HEIGHT_PX
+        }
         return RectF(e.x, e.y, e.x + max(1, e.modules) * MODULE_PX, e.y + h)
     }
 
@@ -1025,12 +1033,26 @@ class BoardCanvasView(context: Context) : View(context) {
                 marqueeStart = null; marqueeEnd = null
                 if (!pinch && !panning && downElement == null && moving == null && pendingKind != null) {
                     pushHistory()
+                    val selectedKind = pendingKind!!
+                    val matchingBreaker = if (selectedKind.name.startsWith("BUSBAR_COMB")) {
+                        elements.asSequence()
+                            .filter { it.type == ElementType.DEVICE && it.category == DeviceCategory.BREAKERS && it.poles == selectedKind.poles }
+                            .minByOrNull { element ->
+                                val dx = element.x + element.modules * MODULE_PX / 2f - x
+                                val dy = element.y + DEVICE_HEIGHT_PX / 2f - y
+                                dx * dx + dy * dy
+                            }?.takeIf { element ->
+                                val dx = element.x + element.modules * MODULE_PX / 2f - x
+                                val dy = element.y + DEVICE_HEIGHT_PX / 2f - y
+                                dx * dx + dy * dy <= 90f * 90f
+                            }
+                    } else null
                     val obj = BoardElement(
-                        type = ElementType.DEVICE, kind = pendingKind,
-                        x = if (snapToGrid) (x / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else x,
-                        y = if (snapToRail) snapToRail(y) else if (snapToGrid) (y / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else y,
-                        poles = pendingKind!!.poles, ratedCurrent = pendingKind!!.ratedCurrent,
-                        tripCurve = if (pendingKind!!.category == DeviceCategory.BREAKERS) TripCurve.C else TripCurve.NONE
+                        type = ElementType.DEVICE, kind = selectedKind,
+                        x = matchingBreaker?.x ?: if (snapToGrid) (x / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else x,
+                        y = matchingBreaker?.let { it.y - 8f } ?: if (snapToRail) snapToRail(y) else if (snapToGrid) (y / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else y,
+                        poles = selectedKind.poles, ratedCurrent = selectedKind.ratedCurrent,
+                        tripCurve = if (selectedKind.category == DeviceCategory.BREAKERS) TripCurve.C else TripCurve.NONE
                     )
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingKind = null
                     onPendingConsumed?.invoke(obj)
@@ -1126,6 +1148,7 @@ class BoardCanvasView(context: Context) : View(context) {
     companion object {
         const val MODULE_PX = 40f
         const val GRID_STEP_PX = 10f
+        const val COMB_BUSBAR_HEIGHT_PX = 26f
         const val HEIGHT_PX = 184f
         const val DEVICE_HEIGHT_PX = 184f
         const val NON_DEVICE_HEIGHT_PX = 82f
