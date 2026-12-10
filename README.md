@@ -115,9 +115,9 @@ br.com.qquadros
 ## Limitações conhecidas
 
 - A interface de biblioteca ainda usa janela modal; gaveta inferior persistente e expansível pendente.
-- Fiação guiada em etapas, rotas manuais com múltiplos pontos e anilhas ainda pendentes.
-- Rotas automáticas ainda são calculadas durante o desenho; cache por versão da cena pendente.
-- PDF e CSV de circuitos/BOM implementados; PDF contém imagem do canvas e tabelas paginadas. A metragem de cabos é uma estimativa geométrica e não inclui folgas, subidas/descidas, eletrodutos ou perdas.
+- Fiação guiada em etapas e rotas manuais com múltiplos waypoints ainda pendentes; o waypoint único existente é validado e os dois trechos são roteados por A*.
+- Rotas automáticas usam cache por versão da cena em coordenadas de cena; zoom/pan não recalculam A*. O A* prioriza corredores horizontais entre fileiras e aplica margem de segurança externa às carcaças. A distribuição rígida de slots por seção, o agrupamento semântico por função e a segunda passada focada exclusivamente em colisões ainda precisam de validação/refinamento.
+- PDF e CSV de circuitos/BOM implementados; PDF contém imagem do canvas e tabelas paginadas. A criação da View para captura do canvas ocorre na Main thread; geração do arquivo e renderização da prévia podem ocorrer em background. A metragem de cabos é uma estimativa geométrica e não inclui folgas, subidas/descidas, eletrodutos ou perdas.
 - Inspetor contextual não modal e migrações Room versionadas ainda pendentes.
 - Não há testes automatizados abrangentes nem validação em dispositivos físicos nesta entrega.
 
