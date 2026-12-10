@@ -49,6 +49,8 @@
     <string name="board_circuits">Circuitos do quadro</string>
     <string name="board_bom">BOM do quadro</string>
     <string name="technical_report">Relatório técnico (PDF)</string>
+    <string name="reorganize_wiring">Reorganizar fiação</string>
+    <string name="reorganize_wiring_warning">Os trajetos manuais dos cabos serão descartados. O aplicativo calculará novamente todas as rotas. Essa operação pode ser desfeita.</string>
     <string name="circuits_bom_csv">Circuitos e BOM (CSV)</string>
     <string name="language">Idioma</string>
     <string name="default_canvas">Canvas padrão</string>
