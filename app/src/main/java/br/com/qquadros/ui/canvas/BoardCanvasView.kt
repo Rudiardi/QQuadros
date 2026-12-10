@@ -431,7 +431,7 @@ class BoardCanvasView(context: Context) : View(context) {
                     android.graphics.PointF(endExit.first, endExit.second),
                     android.graphics.PointF(end.first, end.second),
                     obstacles,
-                    routedWires.values.map { it.points }
+                    routedWires.values.map { route -> route.points.drop(1).dropLast(1) }
                 )
                 routedWires[w.id] = route
             }
@@ -967,11 +967,9 @@ class BoardCanvasView(context: Context) : View(context) {
                         val primary = moving!!
                         val targetX = primary.x + dx
                         val targetY = primary.y + dy
-                        val snappedX = if (snapToGrid) (targetX / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else targetX
-                        val railY = snapElementToNearestRail(primary, snappedX, targetY)
-                        val snappedY = if (snapToRail) railY else if (snapToGrid) (targetY / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else targetY
-                        val moveX = snappedX - primary.x
-                        val moveY = snappedY - primary.y
+                        // Mantém o movimento contínuo enquanto o dedo está pressionado.
+                        val moveX = targetX - primary.x
+                        val moveY = targetY - primary.y
                         movingGroup.forEach { item ->
                             item.x += moveX
                             item.y += moveY
@@ -988,6 +986,16 @@ class BoardCanvasView(context: Context) : View(context) {
                     } else if (marqueeStart != null && !panning) {
                         marqueeEnd = x to y; invalidate()
                     }
+                } else if (!pinch && downElement != null && moving == null &&
+                    downElement?.id != mobileElementId && touchMoved
+                ) {
+                    // Permite pan iniciado sobre um componente; o arraste do
+                    // componente só começa após o long-press.
+                    panning = true
+                    marqueeStart = null; marqueeEnd = null
+                    offsetX += totalDx; offsetY += totalDy
+                    lastScreenX = screenX; lastScreenY = screenY
+                    invalidate()
                 } else if (marqueeStart != null && !panning && downElement == null) {
                     marqueeEnd = x to y; invalidate()
                 }
@@ -1081,6 +1089,15 @@ class BoardCanvasView(context: Context) : View(context) {
                     performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     onSelectionChanged?.invoke(selectedElements()); changed()
                 } else if (moving != null && dragStarted) {
+                    val primary = moving!!
+                    val snappedX = if (snapToGrid) (primary.x / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else primary.x
+                    val railY = if (snapToRail) snapElementToNearestRail(primary, snappedX, primary.y) else primary.y
+                    val snappedY = if (snapToRail && snapRailId != null) railY
+                        else if (snapToGrid) (primary.y / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else primary.y
+                    val dx = snappedX - primary.x
+                    val dy = snappedY - primary.y
+                    movingGroup.forEach { item -> item.x += dx; item.y += dy }
+                    snapRailId = null
                     changed()
                 }
                 moving = null; movingGroup = emptyList(); downElement = null

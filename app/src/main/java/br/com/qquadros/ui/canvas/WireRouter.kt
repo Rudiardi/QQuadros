@@ -15,7 +15,7 @@ import kotlin.math.min
  */
 internal object WireRouter {
     private const val CLEARANCE = 14f
-    private const val PARALLEL_GAP = 18f
+    private const val PARALLEL_GAP = 28f
     private const val COLLISION_COST = 1_000_000f
     private const val CROSSING_COST = 80_000f
 
@@ -89,7 +89,9 @@ internal object WireRouter {
                     } else {
                         val separation = parallelSeparation(a, b, c, d)
                         if (separation != null && separation < PARALLEL_GAP) {
-                            total += if (separation < 0.5f) COLLISION_COST else (PARALLEL_GAP - separation) * 2_500f
+                            // Não permite que dois trechos paralelos compartilhem
+                            // a mesma faixa; cruzamentos ortogonais continuam válidos.
+                            total += COLLISION_COST + (PARALLEL_GAP - separation) * 500f
                         }
                     }
                 }
