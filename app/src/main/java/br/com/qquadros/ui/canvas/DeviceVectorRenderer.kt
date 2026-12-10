@@ -15,6 +15,7 @@ import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.LoadKind
+import br.com.qquadros.domain.model.SupplyType
 import kotlin.math.max
 
 /** Desenhos vetoriais individuais para os componentes elétricos do quadro. */
@@ -50,6 +51,7 @@ object DeviceVectorRenderer {
             ElementType.CUSTOM_DEVICE -> drawCustom(canvas, e, local)
             ElementType.DISTRIBUTION_BLOCK -> drawDistributionBlock(canvas, e, local)
             ElementType.LOAD -> drawLoad(canvas, e, local)
+            ElementType.SOURCE -> drawSource(canvas, e, local)
             ElementType.BUSBAR -> drawBusbar(canvas, e, local)
             ElementType.DEVICE -> when (e.category) {
                 DeviceCategory.BREAKERS -> if (e.kind?.name?.startsWith("SWITCH_DISC") == true) drawSwitchDisconnector(canvas, e, local) else drawBreaker(canvas, e, local)
@@ -64,6 +66,32 @@ object DeviceVectorRenderer {
             }
         }
         canvas.restore()
+    }
+
+    private fun drawSource(canvas: Canvas, e: BoardElement, r: RectF) {
+        body(canvas, r, 7f)
+        val cx = r.centerX()
+        val cy = r.centerY() - 8f
+        canvas.drawCircle(cx, cy, 17f, fill(0xFFE7F1FF.toInt()))
+        val bolt = Path().apply {
+            moveTo(cx + 3f, cy - 12f)
+            lineTo(cx - 5f, cy + 1f)
+            lineTo(cx + 1f, cy + 1f)
+            lineTo(cx - 2f, cy + 12f)
+            lineTo(cx + 7f, cy - 3f)
+            lineTo(cx + 1f, cy - 3f)
+            close()
+        }
+        canvas.drawPath(bolt, fill(0xFF2563EB.toInt()))
+        label(canvas, e.label.ifBlank { "REDE" }, cx, r.top + 18f, 8f, 0xFF26364A.toInt(), true)
+        label(canvas, "${e.sourceVoltage} V", cx, r.bottom - 18f, 10f, 0xFF174EA6.toInt(), true)
+        label(canvas, if (e.sourceSupplyType == SupplyType.THREE_PHASE) "3F + N" else "F + N", cx, r.bottom - 6f, 6f, 0xFF64748B.toInt(), false)
+        val poles = e.poles.coerceIn(2, 4)
+        for (i in 0 until poles) {
+            val tx = r.left + (i + .5f) * r.width() / poles
+            terminal(canvas, tx, r.top + 4f, 3.5f)
+            terminal(canvas, tx, r.bottom - 4f, 3.5f)
+        }
     }
 
     private fun drawLoad(canvas: Canvas, e: BoardElement, r: RectF) {
