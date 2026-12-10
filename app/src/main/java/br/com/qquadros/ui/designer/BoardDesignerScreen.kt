@@ -112,6 +112,7 @@ fun BoardDesignerScreen(
     val showQrDialog by vm.showQrDialog.collectAsState()
     val showActionMenu by vm.showActionMenu.collectAsState()
     var showWireFabMenu by remember { mutableStateOf(false) }
+    var showReorganizeWiringConfirm by remember { mutableStateOf(false) }
 
     // Fecha o menu ao entrar no modo de fiação e respeita o botão Voltar do Android.
     LaunchedEffect(wireMode) {
@@ -222,6 +223,7 @@ fun BoardDesignerScreen(
                 DropdownMenu(expanded = showActionMenu, onDismissRequest = { vm.hideActionMenu() }) {
                     DropdownMenuItem(text = { Text("Adicionar componente", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showPalette(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Fiação", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.toggleWireMode(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Reorganizar fiação", color = MaterialTheme.colorScheme.onSurface) }, onClick = { showReorganizeWiringConfirm = true; vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Materiais / BOM", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onSpecifications(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Legenda", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onLegends(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Exportar / QR", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showExport(); vm.hideActionMenu() })
@@ -347,6 +349,23 @@ fun BoardDesignerScreen(
             Text("${stats.first} comp - ${stats.second} fios", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
             if (locked) Text(" - Bloqueado", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         }
+    }
+
+    if (showReorganizeWiringConfirm) {
+        AlertDialog(
+            onDismissRequest = { showReorganizeWiringConfirm = false },
+            title = { Text("Reorganizar fiação") },
+            text = { Text("Os trajetos manuais dos cabos serão descartados. O aplicativo calculará novamente todas as rotas. Essa operação pode ser desfeita com Desfazer.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showReorganizeWiringConfirm = false
+                    vm.reorganizeWiring()
+                }) { Text("Reorganizar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReorganizeWiringConfirm = false }) { Text("Cancelar") }
+            }
+        )
     }
 
     if (showPalette) {
