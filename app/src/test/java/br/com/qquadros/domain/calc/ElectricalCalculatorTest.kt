@@ -31,6 +31,26 @@ class ElectricalCalculatorTest {
         assertEquals(dropSection, result.finalSectionMm2, 0.001)
     }
 
+    @Test fun connectedUtilitySourceOverridesBoardReferenceVoltage() {
+        val source = BoardElement(
+            type = ElementType.SOURCE,
+            poles = 2,
+            sourceVoltage = 127
+        )
+        val protection = breaker()
+        val load = BoardElement(type = ElementType.LOAD, loadPowerW = 1270, cosPhi = 1f, demandFactor = 1f)
+        val scene = BoardScene(
+            elements = listOf(source, protection, load),
+            wires = listOf(
+                BoardWire(fromId = source.id, toId = protection.id, fromContactIndex = 1, toContactIndex = 0),
+                BoardWire(fromId = protection.id, toId = load.id, fromContactIndex = 1, toContactIndex = 0)
+            )
+        )
+        val report = ElectricalCalculator.calculate(scene)
+        assertEquals(1, report.circuits.size)
+        assertEquals(10.0, report.circuits.single().designCurrentA, 0.001)
+    }
+
     @Test fun phaseBalanceHonorsManualAndAutoAssignments() {
         val loads = listOf(
             BoardElement(type = ElementType.LOAD, loadPowerW = 1000, phase = LoadPhase.AUTO),
