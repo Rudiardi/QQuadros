@@ -37,10 +37,12 @@ object BomCalculator {
             val key = wire.color to wire.section
             wireMeters[key] = (wireMeters[key] ?: 0.0) + meters
         }
-        report.circuits.forEach { circuit ->
-            val length = circuit.load.cableLengthM ?: 0.0
+        val calculationsByLoad = report.circuits.associateBy { it.load.id }
+        scene.elements.filter { it.type == ElementType.LOAD }.forEach { load ->
+            val length = load.cableLengthM ?: 0.0
             if (length > 0.0) {
-                val key = "#2875C7" to circuit.finalSectionMm2.toString().replace('.', ',')
+                val section = calculationsByLoad[load.id]?.finalSectionMm2?.toString()?.replace('.', ',') ?: "2,5"
+                val key = "#2875C7" to section
                 wireMeters[key] = (wireMeters[key] ?: 0.0) + length
             }
         }
