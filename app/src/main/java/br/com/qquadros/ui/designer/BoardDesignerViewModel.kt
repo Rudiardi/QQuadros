@@ -15,7 +15,9 @@ import br.com.qquadros.domain.model.ProjectLockState
 import br.com.qquadros.domain.model.LoadKind
 import br.com.qquadros.domain.model.SupplyType
 import br.com.qquadros.ui.canvas.BoardCanvasView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -108,7 +110,7 @@ class BoardDesignerViewModel(
             val project = repository.getProject(projectId) ?: return@launch
             projectName.value = project.name
             isLocked.value = project.isLocked
-            val scene = decodeScene(project.sceneJson) ?: return@launch
+            val scene = withContext(Dispatchers.Default) { decodeScene(project.sceneJson) } ?: return@launch
             canvasTheme.value = scene.theme
             voltage.value = scene.voltage
             supplyType.value = scene.supplyType
@@ -148,7 +150,7 @@ class BoardDesignerViewModel(
             pendingDetachSave?.join()
             val project = repository.getProject(projectId)
             project?.let {
-                val scene = decodeScene(it.sceneJson)
+                val scene = withContext(Dispatchers.Default) { decodeScene(it.sceneJson) }
                 if (scene != null) {
                     voltage.value = scene.voltage
                     supplyType.value = scene.supplyType
