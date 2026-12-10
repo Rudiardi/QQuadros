@@ -1064,7 +1064,9 @@ class BoardCanvasView(context: Context) : View(context) {
                         x = if (snapToGrid) (x / MODULE_PX).roundToInt() * MODULE_PX else x,
                         y = if (snapToRail) snapToRail(y) else y,
                         moduleCount = when (pendingElementType) { ElementType.RAIL -> 12; ElementType.LOAD -> 2; else -> 1 },
-                        poles = if (pendingElementType == ElementType.LOAD) 1 else 1,
+                        poles = if (pendingElementType == ElementType.SOURCE) 2 else 1,
+                        sourceVoltage = 220,
+                        sourceSupplyType = SupplyType.MONOPHASE,
                         loadKind = pendingLoadKind
                     )
                     elements.add(obj); selectedIds.clear(); selectedIds.add(obj.id); pendingElementType = null
