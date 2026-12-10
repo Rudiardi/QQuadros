@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.qquadros.data.prefs.AppPreferences
 import br.com.qquadros.data.repo.ProjectRepository
+import br.com.qquadros.domain.calc.CalculationReport
 import br.com.qquadros.domain.model.BoardElement
 import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.CanvasTheme
@@ -315,6 +316,24 @@ class BoardDesignerViewModel(
         supplyType.value = type
         view.supplyVoltage = voltage.value
         view.supplyType = type
+        view.invalidate()
+        view.endEdit()
+        markDirty()
+    }
+
+    fun applyAdequacy(report: CalculationReport, criterion: String = "BOTH") {
+        val view = canvasView ?: return
+        view.beginEdit()
+        report.circuits.forEach { circuit ->
+            val section = when (criterion) {
+                "AMPACITY" -> circuit.ampacitySectionMm2
+                "DROP" -> circuit.voltageDropSectionMm2 ?: circuit.ampacitySectionMm2
+                else -> circuit.finalSectionMm2
+            }
+            circuit.suggestedBreakerA?.let { circuit.protection.ratedCurrent = it }
+            val wireSection = section.toString().replace('.', ',')
+            view.wires.filter { it.id in circuit.wireIds }.forEach { it.section = wireSection }
+        }
         view.invalidate()
         view.endEdit()
         markDirty()
