@@ -20,7 +20,9 @@ internal object WireRouter {
     private const val BEND_COST = 42f
     private const val CROSSING_COST = 12_000f
     private const val OVERLAP_COST = 18_000f
-    private const val CLOSE_PARALLEL_COST = 900f
+    private const val CLOSE_PARALLEL_COST = 11_500f
+    private const val OBSTACLE_EDGE_MARGIN = 9f
+    private const val CLOSE_WIRE_DISTANCE = 6f
 
     private data class State(val node: Int, val direction: Int)
     private data class QueueEntry(val state: State, val cost: Float, val estimate: Float)
@@ -31,9 +33,11 @@ internal object WireRouter {
         obstacles: List<RectF>,
         existingRoutes: List<List<PointF>>
     ): WireRoute {
+        // Afastamento externo da carcaça: evita condutores colados à borda do módulo.
+        val safeObstacles = obstacles.map { RectF(it).apply { inset(-OBSTACLE_EDGE_MARGIN, -OBSTACLE_EDGE_MARGIN) } }
         val xs = buildList {
             add(start.x); add(end.x)
-            obstacles.forEach { rect ->
+            safeObstacles.forEach { rect ->
                 add(rect.left - CLEARANCE); add(rect.right + CLEARANCE)
                 add(rect.left); add(rect.right)
             }
@@ -56,7 +60,7 @@ internal object WireRouter {
             }
         }.sorted().distinctBy { (it * 10f).toInt() }
 
-        if (xs.isEmpty() || ys.isEmpty()) return fallback(start, end, obstacles)
+        if (xs.isEmpty() || ys.isEmpty()) return fallback(start, end, safeObstacles)
         val nx = xs.size
         val ny = ys.size
         val nodeCount = nx * ny
@@ -74,13 +78,13 @@ internal object WireRouter {
             val index = nodeIndex(ix, iy)
             if (index == startNode || index == endNode) continue
             val p = point(index)
-            blocked[index] = obstacles.any { p.x > it.left + .5f && p.x < it.right - .5f &&
+            blocked[index] = safeObstacles.any { p.x > it.left + .5f && p.x < it.right - .5f &&
                 p.y > it.top + .5f && p.y < it.bottom - .5f }
         }
 
         fun canMove(from: Int, to: Int): Boolean {
             if (blocked[to]) return false
-            return obstacles.none { segmentIntersectsRect(point(from), point(to), it) }
+            return safeObstacles.none { segmentIntersectsRect(point(from), point(to), it) }
         }
 
         fun edgeCost(a: PointF, b: PointF): Float {
@@ -94,7 +98,7 @@ internal object WireRouter {
                         val separation = parallelSeparation(a, b, c, d)
                         if (separation != null && separation < PARALLEL_GAP) {
                             val overlap = overlapLength(a, b, c, d)
-                            penalty += if (separation < 2f) {
+                            penalty += if (separation < CLOSE_WIRE_DISTANCE) {
                                 OVERLAP_COST + overlap * 8f
                             } else {
                                 CLOSE_PARALLEL_COST + (PARALLEL_GAP - separation) * 28f
@@ -150,7 +154,7 @@ internal object WireRouter {
             }
         }
 
-        val finalState = goal ?: return fallback(start, end, obstacles)
+        val finalState = goal ?: return fallback(start, end, safeObstacles)
         val reversed = mutableListOf<PointF>()
         var cursor: State? = finalState
         while (cursor != null) {
@@ -159,7 +163,7 @@ internal object WireRouter {
         }
         val path = simplify(reversed.asReversed())
         val behind = (0 until path.lastIndex).filter { i ->
-            obstacles.any { segmentIntersectsRect(path[i], path[i + 1], it) }
+            safeObstacles.any { segmentIntersectsRect(path[i], path[i + 1], it) }
         }.toSet()
         return WireRoute(path, behind)
     }
