@@ -120,6 +120,16 @@ fun PaletteSheetContent(
         }
     }
     LazyColumn(Modifier.heightIn(max = 520.dp)) {
+        if (category == DeviceCategory.ALL) {
+            item {
+                ListItem(
+                    headlineContent = { Text("Rede elétrica / Concessionária") },
+                    supportingContent = { Text("Fonte de alimentação externa • tensão configurável") },
+                    leadingContent = { Icon(Icons.Default.Power, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Button(onClick = { onPickElementType(ElementType.SOURCE) }) { Text("Inserir") } }
+                )
+            }
+        }
         if (category == DeviceCategory.LOADS) {
             items(LoadKind.entries) { loadKind ->
                 ListItem(
