@@ -140,6 +140,8 @@ fun BoardDesignerScreen(
     var editLabelStyle by remember { mutableStateOf(LabelStyle.SOLID) }
     var editIndicatorCount by remember { mutableStateOf("1") }
     var editModuleCount by remember { mutableStateOf("1") }
+    var editSourceVoltage by remember { mutableStateOf("220") }
+    var editSourceSupplyType by remember { mutableStateOf(br.com.qquadros.domain.model.SupplyType.MONOPHASE) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     // Cada abertura do editor carrega os valores reais do elemento selecionado.
@@ -162,6 +164,8 @@ fun BoardDesignerScreen(
             editLabelStyle = element.labelStyle
             editIndicatorCount = element.indicatorCount.toString()
             editModuleCount = element.moduleCount.toString()
+            editSourceVoltage = element.sourceVoltage.toString()
+            editSourceSupplyType = element.sourceSupplyType
         }
     }
 
@@ -370,6 +374,8 @@ fun BoardDesignerScreen(
             editLabelStyle = editLabelStyle, onEditLabelStyle = { editLabelStyle = it },
             editIndicatorCount = editIndicatorCount, onEditIndicatorCount = { editIndicatorCount = it.filter(Char::isDigit).take(1) },
             editModuleCount = editModuleCount, onEditModuleCount = { editModuleCount = it.filter(Char::isDigit).take(2) },
+            editSourceVoltage = editSourceVoltage, onEditSourceVoltage = { editSourceVoltage = it.filter(Char::isDigit).take(4) },
+            editSourceSupplyType = editSourceSupplyType, onEditSourceSupplyType = { editSourceSupplyType = it },
             onApply = {
                 vm.updateSelectedElement { e ->
                     e.label = editLabel
@@ -386,6 +392,11 @@ fun BoardDesignerScreen(
                     e.labelStyle = editLabelStyle
                     e.indicatorCount = editIndicatorCount.toIntOrNull() ?: e.indicatorCount
                     e.moduleCount = editModuleCount.toIntOrNull() ?: e.moduleCount
+                    if (e.type == br.com.qquadros.domain.model.ElementType.SOURCE) {
+                        e.sourceVoltage = (editSourceVoltage.toIntOrNull() ?: e.sourceVoltage).coerceIn(1, 1000)
+                        e.sourceSupplyType = editSourceSupplyType
+                        e.poles = if (editSourceSupplyType == br.com.qquadros.domain.model.SupplyType.THREE_PHASE) 4 else 2
+                    }
                 }
                 vm.showProperties.value = false
             },
