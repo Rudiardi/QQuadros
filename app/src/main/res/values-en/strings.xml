@@ -28,4 +28,26 @@
     <string name="saving">Saving...</string>
     <string name="locked">Locked</string>
     <string name="editable">Editable</string>
+    <string name="loads">Loads</string>
+    <string name="load_data">Load data</string>
+    <string name="load_equipment">Equipment / description</string>
+    <string name="load_power_w">Power (W)</string>
+    <string name="load_cable_length">Distance to breaker (m)</string>
+    <string name="load_demand_factor">Demand factor</string>
+    <string name="load_power_factor">Power factor (cos φ)</string>
+    <string name="load_phase">Phase</string>
+    <string name="save_load">Save load</string>
+    <string name="calculate_circuits">Calculate and size circuits</string>
+    <string name="circuit_results">Circuit results</string>
+    <string name="ampacity">Ampacity</string>
+    <string name="voltage_drop">Voltage drop</string>
+    <string name="both_criteria">Both</string>
+    <string name="apply_adjustment">Apply sizing</string>
+    <string name="supply_configuration">Board supply</string>
+    <string name="phase_balance">Phase balance</string>
+    <string name="disconnected_unprotected">Disconnected / unprotected</string>
+    <string name="board_circuits">Board circuits</string>
+    <string name="board_bom">Board BOM</string>
+    <string name="technical_report">Technical report (PDF)</string>
+    <string name="circuits_bom_csv">Circuits and BOM (CSV)</string>
 </resources>
