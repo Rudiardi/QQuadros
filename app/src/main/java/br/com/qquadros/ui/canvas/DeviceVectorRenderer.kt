@@ -457,7 +457,8 @@ object DeviceVectorRenderer {
                 for (i in 0 until poles) {
                     val x = r.left + step * (i + .5f)
                     canvas.drawRoundRect(RectF(x - 2.4f, r.centerY(), x + 2.4f, r.bottom - 1f), 1.2f, 1.2f, fill(0xFFD5A33D.toInt()))
-                    canvas.drawCircle(x, r.bottom - 2f, 2.8f, fill(0xFF9B6B20.toInt()))
+                    terminal(canvas, x, r.top + 8f, 3.5f)
+                    terminal(canvas, x, r.bottom - 8f, 3.5f)
                 }
             }
             name.contains("CLAMP") -> {
@@ -478,6 +479,8 @@ object DeviceVectorRenderer {
                     val cx = r.left + step * (i + .5f)
                     canvas.drawCircle(cx, r.centerY(), 4f, fill(0xFF3A454D.toInt()))
                     screw(canvas, cx, r.centerY(), 3f)
+                    terminal(canvas, cx, r.top + 8f, 3.5f)
+                    terminal(canvas, cx, r.bottom - 8f, 3.5f)
                 }
             }
         }
