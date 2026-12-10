@@ -23,6 +23,8 @@ internal object WireRouter {
     private const val CLOSE_PARALLEL_COST = 11_500f
     private const val OBSTACLE_EDGE_MARGIN = 9f
     private const val CLOSE_WIRE_DISTANCE = 6f
+    private const val CHANNEL_COST_FACTOR = 0.55f
+    private const val OUTSIDE_CHANNEL_COST_FACTOR = 1.18f
 
     private data class State(val node: Int, val direction: Int)
     private data class QueueEntry(val state: State, val cost: Float, val estimate: Float)
@@ -35,6 +37,9 @@ internal object WireRouter {
     ): WireRoute {
         // Afastamento externo da carcaça: evita condutores colados à borda do módulo.
         val safeObstacles = obstacles.map { RectF(it).apply { inset(-OBSTACLE_EDGE_MARGIN, -OBSTACLE_EDGE_MARGIN) } }
+        // Canais horizontais inferidos pelas folgas entre faixas Y de componentes.
+        // Cada linha central vira uma coordenada candidata para o A*.
+        val horizontalChannels = detectHorizontalChannels(safeObstacles)
         val xs = buildList {
             add(start.x); add(end.x)
             safeObstacles.forEach { rect ->
@@ -53,6 +58,7 @@ internal object WireRouter {
                 add(rect.top - CLEARANCE); add(rect.bottom + CLEARANCE)
                 add(rect.top); add(rect.bottom)
             }
+            horizontalChannels.forEach(::add)
             existingRoutes.forEach { route ->
                 route.forEach { point ->
                     add(point.y); add(point.y - PARALLEL_GAP); add(point.y + PARALLEL_GAP)
@@ -89,6 +95,9 @@ internal object WireRouter {
 
         fun edgeCost(a: PointF, b: PointF): Float {
             val length = abs(b.x - a.x) + abs(b.y - a.y)
+            val isHorizontal = abs(a.y - b.y) < .5f
+            val inChannel = isHorizontal && horizontalChannels.any { abs(it - a.y) < .5f }
+            val baseCost = length * if (inChannel) CHANNEL_COST_FACTOR else OUTSIDE_CHANNEL_COST_FACTOR
             var penalty = 0f
             existingRoutes.forEach { route ->
                 route.zipWithNext().forEach { (c, d) ->
@@ -107,7 +116,7 @@ internal object WireRouter {
                     }
                 }
             }
-            return length + penalty
+            return baseCost + penalty
         }
 
         fun heuristic(node: Int): Float {
@@ -166,6 +175,32 @@ internal object WireRouter {
             safeObstacles.any { segmentIntersectsRect(path[i], path[i + 1], it) }
         }.toSet()
         return WireRoute(path, behind)
+    }
+
+    /**
+     * Agrupa retângulos que pertencem à mesma fileira e encontra o centro das
+     * folgas horizontais entre elas. Inclui corredor de saída abaixo da última.
+     */
+    private fun detectHorizontalChannels(obstacles: List<RectF>): List<Float> {
+        if (obstacles.isEmpty()) return emptyList()
+        val sorted = obstacles.sortedWith(compareBy<RectF> { it.top }.thenBy { it.left })
+        val rows = mutableListOf<RectF>()
+        sorted.forEach { rect ->
+            val row = rows.lastOrNull()
+            if (row != null && rect.top <= row.bottom + 24f) {
+                row.union(rect)
+            } else {
+                rows += RectF(rect)
+            }
+        }
+        val channels = mutableListOf<Float>()
+        rows.zipWithNext().forEach { (upper, lower) ->
+            val gap = lower.top - upper.bottom
+            if (gap >= 24f) channels += (upper.bottom + lower.top) / 2f
+        }
+        val last = rows.last()
+        channels += last.bottom + max(CLEARANCE, 28f)
+        return channels.distinct().sorted()
     }
 
     private fun fallback(start: PointF, end: PointF, obstacles: List<RectF>): WireRoute {
