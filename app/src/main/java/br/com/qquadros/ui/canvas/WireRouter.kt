@@ -54,7 +54,7 @@ internal object WireRouter {
         }.sorted().distinctBy { (it * 10f).toInt() }
         val ys = buildList {
             add(start.y); add(end.y)
-            obstacles.forEach { rect ->
+            safeObstacles.forEach { rect ->
                 add(rect.top - CLEARANCE); add(rect.bottom + CLEARANCE)
                 add(rect.top); add(rect.bottom)
             }
@@ -121,7 +121,7 @@ internal object WireRouter {
 
         fun heuristic(node: Int): Float {
             val p = point(node)
-            return abs(end.x - p.x) + abs(end.y - p.y)
+            return (abs(end.x - p.x) + abs(end.y - p.y)) * CHANNEL_COST_FACTOR
         }
 
         val queue = PriorityQueue<QueueEntry>(compareBy<QueueEntry> { it.estimate }.thenBy { it.cost }
