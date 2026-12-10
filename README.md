@@ -71,8 +71,17 @@ br.com.qquadros
 - Classe DPS + Up/In/Imax, sistema de tensão mono/tri.
 - Contagem de indicadores/módulos, estilo de rótulo (sólido/grade/listras/tracejado), tamanho de texto, cor.
 
+### Circuitos e dimensionamento preliminar
+- Elemento **Carga** no canvas (iluminação, tomadas, chuveiro, ar-condicionado, motor e outros), com potência, comprimento de cabo, fator de demanda, cos φ e fase.
+- Alimentação do quadro configurável (monofásica/trifásica e tensão nominal), persistida no JSON da cena.
+- Rastreamento BFS por fios a partir das saídas dos dispositivos das categorias BREAKERS/RESIDUAL; cargas sem caminho protegido são destacadas.
+- Botão Play com corrente de projeto, bitola por ampacidade, bitola por queda de tensão, seção final e disjuntor sugerido.
+- Equilíbrio de potência por fase, comparação Ampacidade/Queda/Ambos e aplicação agrupada com Undo.
+- **Limitação técnica:** ampacidades são aproximações de referência PVC/B1/30 °C, sem fatores de correção de agrupamento, temperatura, número de condutores carregados ou condições reais. Não é um verificador completo de conformidade NBR 5410; conferir tabelas e critérios aplicáveis ao projeto real.
+
 ### Especificações/BOM
-- Lista, editor completo, sugestão derivada do quadro, **seletor de ícones** com 2 abas: Componentes (22) + Cargas/Objetos (24: ar-cond., quarto, cozinha, banheiro, TV, geladeira, etc.).
+- Lista e editor de especificações, sugestão derivada do quadro, seletor de ícones com abas Componentes e Cargas/Objetos.
+- Abas de circuitos calculados e BOM agregado a partir dos dispositivos, cargas e metragem geométrica estimada dos condutores.
 
 ### Legendas
 - Lista, editor (título/símbolo/descrição/ícone).
@@ -108,7 +117,7 @@ br.com.qquadros
 - A interface de biblioteca ainda usa janela modal; gaveta inferior persistente e expansível pendente.
 - Fiação guiada em etapas, rotas manuais com múltiplos pontos e anilhas ainda pendentes.
 - Rotas automáticas ainda são calculadas durante o desenho; cache por versão da cena pendente.
-- Exportação PDF/JPG, BOM por especificação completa e QR multipartes ainda pendentes.
+- PDF e CSV de circuitos/BOM implementados; PDF contém imagem do canvas e tabelas paginadas. A metragem de cabos é uma estimativa geométrica e não inclui folgas, subidas/descidas, eletrodutos ou perdas.
 - Inspetor contextual não modal e migrações Room versionadas ainda pendentes.
 - Não há testes automatizados abrangentes nem validação em dispositivos físicos nesta entrega.
 
@@ -130,10 +139,11 @@ br.com.qquadros
 Requer JDK 17, Gradle 8.13 e Android SDK Platform 36:
 
 ```bash
+gradle --no-daemon testDebugUnitTest
 gradle --no-daemon assembleRelease
 ```
 
-O APK fica em `app/build/outputs/apk/release/`. O GitHub Actions publica o APK como artefato e atualiza as Releases numeradas e `latest` a partir da branch principal.
+O teste JVM deve passar antes da compilação Release. O APK fica em `app/build/outputs/apk/release/`. O GitHub Actions publica o APK como artefato e atualiza as Releases numeradas e `latest` a partir da branch principal.
 
 ## Princípios
 
