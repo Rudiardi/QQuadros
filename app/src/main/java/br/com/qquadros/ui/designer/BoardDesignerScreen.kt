@@ -220,7 +220,7 @@ fun BoardDesignerScreen(
                     DropdownMenuItem(text = { Text("Scanner QR", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onScanner(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Notas", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showNotes(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Fotos", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showPhotos(); vm.hideActionMenu() })
-                    DropdownMenuItem(text = { Text("Configurações do canvas", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showSettings(); vm.hideActionMenu() })
+                    DropdownMenuItem(text = { Text("Alimentação, tensão e grade", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.showSettings(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Configurações do app", color = MaterialTheme.colorScheme.onSurface) }, onClick = { onSettings(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text(if (locked) "Desbloquear projeto" else "Bloquear projeto", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.toggleProjectLock(); vm.hideActionMenu() })
                     DropdownMenuItem(text = { Text("Bloquear todos elementos", color = MaterialTheme.colorScheme.onSurface) }, onClick = { vm.lockAllElements(); vm.hideActionMenu() })
