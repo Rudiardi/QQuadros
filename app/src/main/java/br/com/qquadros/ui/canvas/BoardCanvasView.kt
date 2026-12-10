@@ -357,11 +357,30 @@ class BoardCanvasView(context: Context) : View(context) {
         c.scale(scale, scale)
         if (showGrid) {
             gridPaint.color = gridColor()
-            val step = MODULE_PX
-            var x = -offsetX / scale % step
-            while (x < width / scale + step) { c.drawLine(x, 0f, x, height / scale, gridPaint); x += step }
-            var y = -offsetY / scale % step
-            while (y < height / scale + step) { c.drawLine(0f, y, width / scale, y, gridPaint); y += step }
+            val step = GRID_STEP_PX
+            val majorEvery = (MODULE_PX / step).roundToInt().coerceAtLeast(1)
+            val startX = ((-offsetX / scale) / step).toInt() * step - step
+            val startY = ((-offsetY / scale) / step).toInt() * step - step
+            var x = startX
+            var column = 0
+            while (x < width / scale + step) {
+                val major = column % majorEvery == 0
+                gridPaint.color = if (major) gridColor() else (gridColor() and 0x00FFFFFF) or 0x33000000
+                gridPaint.strokeWidth = if (major) 1.15f else .65f
+                c.drawLine(x, 0f, x, height / scale, gridPaint)
+                x += step
+                column++
+            }
+            var y = startY
+            var row = 0
+            while (y < height / scale + step) {
+                val major = row % majorEvery == 0
+                gridPaint.color = if (major) gridColor() else (gridColor() and 0x00FFFFFF) or 0x33000000
+                gridPaint.strokeWidth = if (major) 1.15f else .65f
+                c.drawLine(0f, y, width / scale, y, gridPaint)
+                y += step
+                row++
+            }
         }
         val byId = elements.associateBy { it.id }
         // Camada 0: trilhos DIN. Eles ficam sempre atrás de todo o restante.
@@ -826,7 +845,13 @@ class BoardCanvasView(context: Context) : View(context) {
                 wireDownId = null
                 lastX = x; lastY = y; lastScreenX = screenX; lastScreenY = screenY
                 pinch = false; panning = false; touchMoved = false; mobileCheckPressed = false
-                val hit = elements.lastOrNull { bounds(it).contains(x, y) }
+                // Componentes ficam visualmente à frente dos trilhos: priorize-os no hit-test.
+                // O trilho só recebe o toque quando nenhum elemento frontal ocupa a área.
+                val hit = elements.asReversed().firstOrNull {
+                    !isRailElement(it) && bounds(it).contains(x, y)
+                } ?: elements.asReversed().firstOrNull {
+                    isRailElement(it) && bounds(it).contains(x, y)
+                }
                 if (wireMode) {
                     val contact = contactAt(x, y)
                     contact?.let { (target, contactIndex) ->
@@ -931,10 +956,13 @@ class BoardCanvasView(context: Context) : View(context) {
                         val primary = moving!!
                         val targetX = primary.x + dx
                         val targetY = primary.y + dy
-                        val snappedY = snapElementToNearestRail(primary, targetX, targetY)
+                        val snappedX = if (snapToGrid) (targetX / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else targetX
+                        val railY = snapElementToNearestRail(primary, snappedX, targetY)
+                        val snappedY = if (snapToRail) railY else if (snapToGrid) (targetY / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else targetY
+                        val moveX = snappedX - primary.x
                         val moveY = snappedY - primary.y
                         movingGroup.forEach { item ->
-                            item.x += dx
+                            item.x += moveX
                             item.y += moveY
                         }
                         lastX = x; lastY = y
@@ -999,8 +1027,8 @@ class BoardCanvasView(context: Context) : View(context) {
                     pushHistory()
                     val obj = BoardElement(
                         type = ElementType.DEVICE, kind = pendingKind,
-                        x = if (snapToGrid) (x / MODULE_PX).roundToInt() * MODULE_PX else x,
-                        y = if (snapToRail) snapToRail(y) else if (snapToGrid) (y / MODULE_PX).roundToInt() * MODULE_PX else y,
+                        x = if (snapToGrid) (x / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else x,
+                        y = if (snapToRail) snapToRail(y) else if (snapToGrid) (y / GRID_STEP_PX).roundToInt() * GRID_STEP_PX else y,
                         poles = pendingKind!!.poles, ratedCurrent = pendingKind!!.ratedCurrent,
                         tripCurve = if (pendingKind!!.category == DeviceCategory.BREAKERS) TripCurve.C else TripCurve.NONE
                     )
@@ -1097,6 +1125,7 @@ class BoardCanvasView(context: Context) : View(context) {
 
     companion object {
         const val MODULE_PX = 40f
+        const val GRID_STEP_PX = 10f
         const val HEIGHT_PX = 184f
         const val DEVICE_HEIGHT_PX = 184f
         const val NON_DEVICE_HEIGHT_PX = 82f
