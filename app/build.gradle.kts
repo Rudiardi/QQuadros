@@ -25,8 +25,8 @@ android {
         applicationId = "br.com.qquadros"
         minSdk = 28
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.1.22"
+        versionCode = 13
+        versionName = "0.1.23"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -88,6 +88,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+
+    // App locale: aplicação efetiva do idioma selecionado em todas as telas.
+    implementation("androidx.appcompat:appcompat:1.7.1")
 
     // Core
     implementation("androidx.core:core-ktx:1.17.0")
