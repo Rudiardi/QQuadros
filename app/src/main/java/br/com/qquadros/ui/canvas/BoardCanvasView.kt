@@ -325,6 +325,7 @@ class BoardCanvasView(context: Context) : View(context) {
         val h = when {
             isCombBusbar(e) -> COMB_BUSBAR_HEIGHT_PX
             e.type == ElementType.DEVICE || e.type == ElementType.LOAD -> DEVICE_HEIGHT_PX
+            e.type == ElementType.SOURCE -> SOURCE_HEIGHT_PX
             else -> NON_DEVICE_HEIGHT_PX
         }
         return RectF(e.x, e.y, e.x + max(1, e.modules) * MODULE_PX, e.y + h)
@@ -1146,6 +1147,7 @@ class BoardCanvasView(context: Context) : View(context) {
         const val MODULE_PX = 40f
         const val GRID_STEP_PX = 10f
         const val COMB_BUSBAR_HEIGHT_PX = 26f
+        const val SOURCE_HEIGHT_PX = 110f
         const val HEIGHT_PX = 184f
         const val DEVICE_HEIGHT_PX = 184f
         const val NON_DEVICE_HEIGHT_PX = 82f
