@@ -14,8 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,7 +37,7 @@ fun SettingsScreen(prefs: AppPreferences, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("pt-BR" to "Portugues", "en" to "English", "es" to "Espanhol").forEach { (code, label) ->
                     androidx.compose.material3.FilterChip(selected = settings.language == code,
-                        onClick = { scope.launch { prefs.setLanguage(code); AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code)) } }, label = { Text(label) })
+                        onClick = { scope.launch { prefs.setLanguage(code) } }, label = { Text(label) })
                 }
             }
             HorizontalDivider()
