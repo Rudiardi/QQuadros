@@ -23,6 +23,7 @@ internal object WireRouter {
     private const val CLOSE_PARALLEL_COST = 11_500f
     private const val OBSTACLE_EDGE_MARGIN = 9f
     private const val CLOSE_WIRE_DISTANCE = 6f
+    private const val MIN_PARALLEL_SEPARATION = 12f
     private const val CHANNEL_COST_FACTOR = 0.55f
     private const val OUTSIDE_CHANNEL_COST_FACTOR = 1.18f
     private const val CLOSE_OBSTACLE_DISTANCE = 6f
@@ -154,10 +155,13 @@ internal object WireRouter {
                         val separation = parallelSeparation(a, b, c, d)
                         if (separation != null && separation < PARALLEL_GAP) {
                             val overlap = overlapLength(a, b, c, d)
-                            penalty += if (separation < CLOSE_WIRE_DISTANCE) {
-                                (if (relaxed) 1_800f else OVERLAP_COST) + overlap * 8f
-                            } else {
-                                (if (relaxed) 1_200f else CLOSE_PARALLEL_COST) + (PARALLEL_GAP - separation) * 28f
+                            penalty += when {
+                                separation < CLOSE_WIRE_DISTANCE ->
+                                    (if (relaxed) 1_800f else OVERLAP_COST) + overlap * 8f
+                                separation < MIN_PARALLEL_SEPARATION ->
+                                    if (relaxed) 8_500f else 24_000f
+                                else ->
+                                    (if (relaxed) 1_200f else CLOSE_PARALLEL_COST) + (PARALLEL_GAP - separation) * 28f
                             }
                         }
                     }
