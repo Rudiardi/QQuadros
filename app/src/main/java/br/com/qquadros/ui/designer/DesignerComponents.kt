@@ -413,7 +413,7 @@ fun PhotosSheetContent(projectId: String, repository: ProjectRepository) {
 fun LoadDataSheet(
     element: BoardElement,
     onDismiss: () -> Unit,
-    onSave: (String, Int?, Double?, Float, Float, LoadPhase) -> Unit
+    onSave: (String, Int?, Double?, Float, Float, LoadPhase, Int) -> Unit
 ) {
     var name by remember(element.id) { mutableStateOf(element.loadName.ifBlank { element.loadKind.title }) }
     var power by remember(element.id) { mutableStateOf(element.loadPowerW?.toString().orEmpty()) }
@@ -421,6 +421,7 @@ fun LoadDataSheet(
     var demand by remember(element.id) { mutableStateOf(element.demandFactor.toString()) }
     var cosPhi by remember(element.id) { mutableStateOf(element.cosPhi.toString()) }
     var phase by remember(element.id) { mutableStateOf(element.phase) }
+    var phases by remember(element.id) { mutableStateOf(element.loadPhases) }
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -434,6 +435,11 @@ fun LoadDataSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(value = demand, onValueChange = { demand = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5) }, label = { Text(stringResource(R.string.load_demand_factor)) }, singleLine = true, modifier = Modifier.weight(1f))
             OutlinedTextField(value = cosPhi, onValueChange = { cosPhi = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5) }, label = { Text(stringResource(R.string.load_power_factor)) }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        Text("Configuração de fases", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = phases == 1, onClick = { phases = 1 }, label = { Text("Monofásica") })
+            FilterChip(selected = phases == 3, onClick = { phases = 3 }, label = { Text("Trifásica") })
         }
         Text(stringResource(R.string.load_phase), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -451,7 +457,8 @@ fun LoadDataSheet(
                         length.replace(',', '.').toDoubleOrNull(),
                         demand.replace(',', '.').toFloatOrNull() ?: 1f,
                         cosPhi.replace(',', '.').toFloatOrNull() ?: 1f,
-                        phase
+                        phase,
+                        phases
                     )
                 },
                 modifier = Modifier.weight(1f)
