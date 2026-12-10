@@ -146,7 +146,7 @@ object ElectricalCalculator {
     fun calculatePhaseBalance(loads: List<BoardElement>): PhaseBalance {
         val phases = mutableMapOf(LoadPhase.L1 to 0.0, LoadPhase.L2 to 0.0, LoadPhase.L3 to 0.0)
         loads.forEach { load ->
-            val watts = (load.loadPowerW ?: 0).coerceAtLeast(0) * load.demandFactor.coerceAtLeast(0f)
+            val watts = (load.loadPowerW ?: 0).coerceAtLeast(0).toDouble() * load.demandFactor.coerceAtLeast(0f).toDouble()
             val phase = when (load.phase) {
                 LoadPhase.L1 -> LoadPhase.L1
                 LoadPhase.L2 -> LoadPhase.L2
