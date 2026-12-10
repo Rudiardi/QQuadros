@@ -121,7 +121,9 @@ object ElectricalCalculator {
         val cosPhi = load.cosPhi.coerceIn(0.1f, 1f).toDouble()
         val demand = load.demandFactor.coerceIn(0f, 1.5f).toDouble()
         val threePhase = scene.supplyType == SupplyType.THREE_PHASE && load.loadPhases >= 3
-        val voltage = scene.voltage.coerceAtLeast(1).toDouble()
+        val nominalVoltage = scene.voltage.coerceAtLeast(1).toDouble()
+        // Em alimentação 220/380 V, cargas monofásicas usam fase-neutro (380/√3).
+        val voltage = if (scene.supplyType == SupplyType.THREE_PHASE && !threePhase) nominalVoltage / sqrt(3.0) else nominalVoltage
         val divisor = if (threePhase) sqrt(3.0) * voltage * cosPhi else voltage * cosPhi
         val current = power * demand / divisor
         val ampacity = ampacityTable.firstOrNull { it.currentA >= current } ?: ampacityTable.last()
