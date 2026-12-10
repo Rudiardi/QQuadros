@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import br.com.qquadros.R
 import br.com.qquadros.domain.calc.CalculationReport
+import br.com.qquadros.domain.calc.ElectricalCalculator
 import java.util.Locale
 
 @Composable
@@ -62,6 +63,12 @@ fun CircuitResultsSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(report.circuits, key = { "${it.protection.id}-${it.load.id}" }) { circuit ->
+                val selectedSection = when (criterion) {
+                    "AMPACITY" -> circuit.ampacitySectionMm2
+                    "DROP" -> circuit.voltageDropSectionMm2 ?: circuit.ampacitySectionMm2
+                    else -> circuit.finalSectionMm2
+                }
+                val selectedBreaker = ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, selectedSection)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -77,6 +84,7 @@ fun CircuitResultsSheet(
                         Text("Ampacidade: ${fmt(circuit.ampacitySectionMm2)} mm² (Iz ${fmt(circuit.ampacityIzA)} A)")
                         Text("Queda: ${circuit.voltageDropSectionMm2?.let { fmt(it) + " mm²" } ?: "informe o comprimento"} • ${circuit.voltageDropPercent?.let { fmt(it) + "%" } ?: "—"}")
                         Text("Seção final: ${fmt(circuit.finalSectionMm2)} mm²", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                        Text("Pelo critério selecionado: ${fmt(selectedSection)} mm² • disjuntor ${selectedBreaker?.let { "$it A" } ?: "sem opção compatível"}", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
