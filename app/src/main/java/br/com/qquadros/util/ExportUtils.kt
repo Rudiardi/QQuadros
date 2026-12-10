@@ -15,6 +15,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import br.com.qquadros.domain.calc.CalculationReport
+import br.com.qquadros.domain.calc.BomCalculator
 import br.com.qquadros.domain.model.BoardElement
 import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.ElementType
@@ -179,39 +180,8 @@ object ExportUtils {
         return file
     }
 
-    private fun buildBom(scene: BoardScene, report: CalculationReport): List<BomLine> {
-        val lines = mutableListOf<BomLine>()
-        scene.elements.filter { it.type != ElementType.LOAD }.groupBy {
-            Triple(it.kind?.title ?: it.type.name, it.ratedCurrent, it.poles)
-        }.forEach { (key, items) ->
-            lines += BomLine(key.first, items.size.toDouble(), "un", "\${key.second} A • \${key.third}P")
-        }
-        val wireMeters = mutableMapOf<Pair<String, String>, Double>()
-        val elements = scene.elements.associateBy { it.id }
-        scene.wires.forEach { wire ->
-            val a = elements[wire.fromId] ?: return@forEach
-            val b = elements[wire.toId] ?: return@forEach
-            val start = terminalXY(a, wire.fromContactIndex)
-            val end = terminalXY(b, wire.toContactIndex)
-            val lengthPx = if (wire.bendX != null && wire.bendY != null) {
-                distance(start.first, start.second, wire.bendX!!.toDouble(), wire.bendY!!.toDouble()) +
-                    distance(wire.bendX!!.toDouble(), wire.bendY!!.toDouble(), end.first, end.second)
-            } else distance(start.first, start.second, end.first, end.second)
-            val key = wire.color to wire.section
-            wireMeters[key] = (wireMeters[key] ?: 0.0) + lengthPx / BoardElement.MODULE_PX * 0.0175
-        }
-        report.circuits.forEach { circuit ->
-            val length = circuit.load.cableLengthM ?: 0.0
-            if (length > 0.0) {
-                val key = "#2875C7" to circuit.finalSectionMm2.toString().replace('.', ',')
-                wireMeters[key] = (wireMeters[key] ?: 0.0) + length
-            }
-        }
-        wireMeters.forEach { (key, meters) ->
-            lines += BomLine("Condutor elétrico", meters, "m", "Cor \${key.first} • \${key.second} mm²")
-        }
-        return lines
-    }
+    private fun buildBom(scene: BoardScene, report: CalculationReport): List<BomLine> =
+        BomCalculator.calculate(scene, report).map { BomLine(it.description, it.quantity, it.unit, it.detail) }
 
     private fun terminalXY(element: br.com.qquadros.domain.model.BoardElement, contact: Int): Pair<Double, Double> {
         val poles = element.poles.coerceIn(1, 8)
