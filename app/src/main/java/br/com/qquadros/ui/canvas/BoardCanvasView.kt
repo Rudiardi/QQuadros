@@ -680,11 +680,22 @@ class BoardCanvasView(context: Context) : View(context) {
         obstacles: List<RectF>,
         existingRoutes: List<List<android.graphics.PointF>>
     ): WireRoute {
-        val middle = WireRouter.route(startExit, endExit, obstacles, existingRoutes)
-        return WireRoute(
-            listOf(start, startExit) + middle.points.drop(1) + listOf(end),
-            middle.behindSegments.map { it + 1 }.toSet()
+        // Os leads também passam pelo roteador para evitar que raspem em outras carcaças.
+        val startLead = WireRouter.route(start, startExit, obstacles, existingRoutes)
+        val endLead = WireRouter.route(endExit, end, obstacles, existingRoutes + listOf(startLead.points))
+        val middle = WireRouter.route(
+            startLead.points.lastOrNull() ?: startExit,
+            endLead.points.firstOrNull() ?: endExit,
+            obstacles,
+            existingRoutes + listOf(startLead.points, endLead.points)
         )
+        val joined = startLead.points + middle.points.drop(1) + endLead.points.drop(1)
+        val middleOffset = startLead.points.lastIndex
+        val endOffset = middleOffset + middle.points.lastIndex
+        val behind = startLead.behindSegments +
+            middle.behindSegments.map { it + middleOffset } +
+            endLead.behindSegments.map { it + endOffset }
+        return WireRoute(joined, behind.toSet())
     }
 
     /**
