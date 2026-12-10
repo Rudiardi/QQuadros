@@ -321,6 +321,9 @@ class BoardDesignerViewModel(
             element.cosPhi = cosPhiValue
             element.phase = phaseValue
             element.loadPhases = if (phases >= 3) 3 else 1
+            // Carga monofásica: fase + neutro (2 bornes).
+            // Carga trifásica: L1 + L2 + L3 + neutro (4 bornes).
+            element.poles = if (phases >= 3) 2 else 1
         }
         showLoadDataSheet.value = false
     }
