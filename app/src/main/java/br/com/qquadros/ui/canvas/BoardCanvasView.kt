@@ -366,28 +366,23 @@ class BoardCanvasView(context: Context) : View(context) {
         if (showGrid) {
             gridPaint.color = gridColor()
             val step = GRID_STEP_PX
-            val majorEvery = (MODULE_PX / step).roundToInt().coerceAtLeast(1)
             val startX = ((-offsetX / scale) / step).toInt() * step - step
             val startY = ((-offsetY / scale) / step).toInt() * step - step
             var x = startX
-            var column = 0
             while (x < width / scale + step) {
                 val major = abs(x - (x / MODULE_PX).roundToInt() * MODULE_PX) < .1f
                 gridPaint.color = if (major) gridColor() else (gridColor() and 0x00FFFFFF) or 0x33000000
                 gridPaint.strokeWidth = if (major) 1.15f else .65f
                 c.drawLine(x, 0f, x, height / scale, gridPaint)
                 x += step
-                column++
             }
             var y = startY
-            var row = 0
             while (y < height / scale + step) {
                 val major = abs(y - (y / MODULE_PX).roundToInt() * MODULE_PX) < .1f
                 gridPaint.color = if (major) gridColor() else (gridColor() and 0x00FFFFFF) or 0x33000000
                 gridPaint.strokeWidth = if (major) 1.15f else .65f
                 c.drawLine(0f, y, width / scale, y, gridPaint)
                 y += step
-                row++
             }
         }
         val byId = elements.associateBy { it.id }
