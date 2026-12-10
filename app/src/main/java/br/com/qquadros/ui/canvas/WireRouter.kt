@@ -89,7 +89,7 @@ internal object WireRouter {
                     } else {
                         val separation = parallelSeparation(a, b, c, d)
                         if (separation != null && separation < PARALLEL_GAP) {
-                            total += (PARALLEL_GAP - separation) * 180f
+                            total += if (separation < 0.5f) COLLISION_COST else (PARALLEL_GAP - separation) * 2_500f
                         }
                     }
                 }
