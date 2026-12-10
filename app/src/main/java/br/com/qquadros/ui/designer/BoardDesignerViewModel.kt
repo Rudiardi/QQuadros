@@ -296,7 +296,7 @@ class BoardDesignerViewModel(
     fun clearSelection() { canvasView?.clearSelection() }
     fun fitView() { canvasView?.fitView() }
 
-    fun updateLoadData(name: String, powerW: Int?, lengthM: Double?, demand: Float, cosPhiValue: Float, phaseValue: br.com.qquadros.domain.model.LoadPhase) {
+    fun updateLoadData(name: String, powerW: Int?, lengthM: Double?, demand: Float, cosPhiValue: Float, phaseValue: br.com.qquadros.domain.model.LoadPhase, phases: Int) {
         updateSelectedElement { element ->
             element.loadName = name
             element.label = name
@@ -305,6 +305,7 @@ class BoardDesignerViewModel(
             element.demandFactor = demand
             element.cosPhi = cosPhiValue
             element.phase = phaseValue
+            element.loadPhases = if (phases >= 3) 3 else 1
         }
         showLoadDataSheet.value = false
     }
