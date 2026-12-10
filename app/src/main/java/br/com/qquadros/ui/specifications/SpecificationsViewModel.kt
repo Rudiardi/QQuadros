@@ -3,8 +3,14 @@ package br.com.qquadros.ui.specifications
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.qquadros.data.repo.ProjectRepository
+import br.com.qquadros.domain.calc.BomCalculator
+import br.com.qquadros.domain.calc.CalculationReport
+import br.com.qquadros.domain.calc.ElectricalCalculator
+import br.com.qquadros.domain.calc.MaterialLine
+import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.Specification
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -14,6 +20,23 @@ class SpecificationsViewModel(
     private val repository: ProjectRepository,
     private val projectId: String
 ) : ViewModel() {
+
+    val circuitReport = MutableStateFlow<CalculationReport?>(null)
+    val bomLines = MutableStateFlow<List<MaterialLine>>(emptyList())
+    val boardScene = MutableStateFlow(BoardScene())
+
+    init { refreshCircuitData() }
+
+    fun refreshCircuitData() {
+        viewModelScope.launch {
+            val project = repository.getProject(projectId) ?: return@launch
+            val scene = br.com.qquadros.domain.model.SceneCodec.decodeOrNull(project.sceneJson) ?: return@launch
+            boardScene.value = scene
+            val report = ElectricalCalculator.calculate(scene)
+            circuitReport.value = report
+            bomLines.value = BomCalculator.calculate(scene, report)
+        }
+    }
 
     val specifications: StateFlow<List<Specification>> =
         repository.observeSpecifications(projectId)
