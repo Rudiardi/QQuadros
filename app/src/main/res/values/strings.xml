@@ -28,4 +28,26 @@
     <string name="saving">Salvando...</string>
     <string name="locked">Bloqueado</string>
     <string name="editable">Editável</string>
+    <string name="loads">Cargas</string>
+    <string name="load_data">Dados da carga</string>
+    <string name="load_equipment">Equipamento / identificação</string>
+    <string name="load_power_w">Potência (W)</string>
+    <string name="load_cable_length">Distância até o disjuntor (m)</string>
+    <string name="load_demand_factor">Fator de demanda</string>
+    <string name="load_power_factor">Fator de potência (cos φ)</string>
+    <string name="load_phase">Fase</string>
+    <string name="save_load">Salvar carga</string>
+    <string name="calculate_circuits">Calcular e adequar circuitos</string>
+    <string name="circuit_results">Resultados dos circuitos</string>
+    <string name="ampacity">Ampacidade</string>
+    <string name="voltage_drop">Queda de tensão</string>
+    <string name="both_criteria">Ambos</string>
+    <string name="apply_adjustment">Aplicar adequação</string>
+    <string name="supply_configuration">Alimentação do quadro</string>
+    <string name="phase_balance">Equilíbrio de fases</string>
+    <string name="disconnected_unprotected">Desconectadas / sem proteção</string>
+    <string name="board_circuits">Circuitos do quadro</string>
+    <string name="board_bom">BOM do quadro</string>
+    <string name="technical_report">Relatório técnico (PDF)</string>
+    <string name="circuits_bom_csv">Circuitos e BOM (CSV)</string>
 </resources>
