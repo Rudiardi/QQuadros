@@ -30,7 +30,15 @@ data class BoardElement(
     var imaxCurrent: Int = 40,
     var voltageSystem: VoltageSystem = VoltageSystem.MONOPHASE,
     var note: String = "",
-    var locked: Boolean = false
+    var locked: Boolean = false,
+    // Campos de carga: defaults preservam a leitura de cenas JSON anteriores.
+    var loadPowerW: Int? = null,
+    var cableLengthM: Double? = null,
+    var demandFactor: Float = 1f,
+    var cosPhi: Float = 1f,
+    var phase: LoadPhase = LoadPhase.AUTO,
+    var loadName: String = "",
+    var loadKind: LoadKind = LoadKind.OTHER
 ) {
     val modules: Int
         get() = when (type) {
@@ -41,12 +49,12 @@ data class BoardElement(
             ElementType.TEXT_LABEL -> moduleCount.coerceAtLeast(1)
             ElementType.CUSTOM_DEVICE -> moduleCount.coerceAtLeast(1)
             ElementType.DISTRIBUTION_BLOCK -> (kind?.modules ?: 2).coerceAtLeast(1)
+            ElementType.LOAD -> 2
         }
 
     /**
-     * Identifica cada borne físico pelo índice persistido no BoardWire.
-     * Índices pares são a face superior (entrada L); ímpares são a face
-     * inferior (saída T). Assim, a identidade permanece estável ao salvar cenas.
+     * Índices pares representam entrada e ímpares representam saída.
+     * A ordem e os índices persistidos em BoardWire permanecem estáveis.
      */
     fun terminalLabel(contactIndex: Int): String {
         val pole = (contactIndex / 2).coerceIn(0, poles.coerceIn(1, 8) - 1)
@@ -68,6 +76,7 @@ data class BoardElement(
             ElementType.TEXT_LABEL -> DeviceCategory.LABELS
             ElementType.CUSTOM_DEVICE -> DeviceCategory.CUSTOM
             ElementType.DISTRIBUTION_BLOCK -> DeviceCategory.BUSBARS
+            ElementType.LOAD -> DeviceCategory.LOADS
         }
 
     companion object {
