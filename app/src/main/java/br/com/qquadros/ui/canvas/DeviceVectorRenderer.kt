@@ -14,6 +14,7 @@ import br.com.qquadros.domain.model.CanvasTheme
 import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
+import br.com.qquadros.domain.model.LoadKind
 import kotlin.math.max
 
 /** Desenhos vetoriais individuais para os componentes elétricos do quadro. */
@@ -44,6 +45,7 @@ object DeviceVectorRenderer {
             ElementType.TEXT_LABEL -> drawTextLabel(canvas, e, local, textColor)
             ElementType.CUSTOM_DEVICE -> drawCustom(canvas, e, local)
             ElementType.DISTRIBUTION_BLOCK -> drawDistributionBlock(canvas, e, local)
+            ElementType.LOAD -> drawLoad(canvas, e, local)
             ElementType.BUSBAR -> drawBusbar(canvas, e, local)
             ElementType.DEVICE -> when (e.category) {
                 DeviceCategory.BREAKERS -> if (e.kind?.name?.startsWith("SWITCH_DISC") == true) drawSwitchDisconnector(canvas, e, local) else drawBreaker(canvas, e, local)
@@ -58,6 +60,58 @@ object DeviceVectorRenderer {
             }
         }
         canvas.restore()
+    }
+
+    private fun drawLoad(canvas: Canvas, e: BoardElement, r: RectF) {
+        val panel = RectF(r.left + 3f, r.top + 3f, r.right - 3f, r.bottom - 3f)
+        canvas.drawRoundRect(panel, 7f, 7f, fill(0xFFF8F7FF.toInt()))
+        canvas.drawRoundRect(panel, 7f, 7f, stroke(0xFF6552A6.toInt(), 1.8f))
+        val cx = r.centerX()
+        val cy = r.centerY() - 7f
+        val iconPaint = stroke(0xFF5A31F4.toInt(), 3f).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        when (e.loadKind) {
+            LoadKind.LIGHTING -> {
+                canvas.drawCircle(cx, cy - 3f, 10f, iconPaint)
+                canvas.drawLine(cx - 5f, cy + 7f, cx + 5f, cy + 7f, iconPaint)
+                canvas.drawLine(cx - 4f, cy + 11f, cx + 4f, cy + 11f, iconPaint)
+                canvas.drawLine(cx, cy - 19f, cx, cy - 15f, iconPaint)
+            }
+            LoadKind.OUTLETS -> {
+                canvas.drawCircle(cx, cy, 13f, iconPaint)
+                canvas.drawCircle(cx - 4f, cy - 2f, 1.8f, fill(0xFF5A31F4.toInt()))
+                canvas.drawCircle(cx + 4f, cy - 2f, 1.8f, fill(0xFF5A31F4.toInt()))
+                canvas.drawLine(cx, cy + 2f, cx, cy + 7f, iconPaint)
+            }
+            LoadKind.SHOWER -> {
+                canvas.drawLine(cx - 7f, cy - 11f, cx + 7f, cy - 11f, iconPaint)
+                canvas.drawLine(cx + 7f, cy - 11f, cx + 7f, cy - 2f, iconPaint)
+                canvas.drawLine(cx - 7f, cy - 11f, cx - 7f, cy - 2f, iconPaint)
+                for (i in -2..2) canvas.drawLine(cx + i * 4f, cy + 1f, cx + i * 4f, cy + 8f, iconPaint)
+            }
+            LoadKind.AIR_CONDITIONER -> {
+                canvas.drawRoundRect(RectF(cx - 15f, cy - 9f, cx + 15f, cy + 8f), 4f, 4f, iconPaint)
+                for (i in -1..1) canvas.drawLine(cx + i * 8f, cy + 12f, cx + i * 8f, cy + 17f, iconPaint)
+            }
+            LoadKind.MOTOR -> {
+                canvas.drawCircle(cx, cy, 13f, iconPaint)
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5A31F4.toInt(); textSize = 16f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+                canvas.drawText("M", cx, cy + 5f, p)
+            }
+            LoadKind.OTHER -> {
+                canvas.drawRoundRect(RectF(cx - 13f, cy - 13f, cx + 13f, cy + 13f), 4f, 4f, iconPaint)
+                canvas.drawLine(cx - 7f, cy, cx + 7f, cy, iconPaint)
+                canvas.drawLine(cx, cy - 7f, cx, cy + 7f, iconPaint)
+            }
+        }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF2A2450.toInt(); textSize = 8.5f; textAlign = Paint.Align.CENTER; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        val title = e.loadName.ifBlank { e.label.ifBlank { e.loadKind.title } }
+        canvas.drawText(title.take(22), cx, r.bottom - 15f, titlePaint)
+        val power = e.loadPowerW?.let { "$it W" } ?: "Pendente"
+        titlePaint.textSize = 7f
+        titlePaint.color = 0xFF77738C.toInt()
+        canvas.drawText(power, cx, r.bottom - 5f, titlePaint)
     }
 
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }
