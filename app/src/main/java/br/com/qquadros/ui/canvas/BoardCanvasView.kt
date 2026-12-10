@@ -860,21 +860,53 @@ class BoardCanvasView(context: Context) : View(context) {
         }
     }
 
+    /**
+     * Desenha o percurso ortogonal com cotovelos arredondados.
+     * O roteamento continua ortogonal para manter afastamentos e colisões previsíveis;
+     * somente a representação gráfica suaviza cada mudança de direção.
+     */
+    private fun roundedWirePath(points: List<android.graphics.PointF>, radius: Float): Path {
+        val path = Path()
+        if (points.size < 2) return path
+        path.moveTo(points.first().x, points.first().y)
+        for (i in 1 until points.lastIndex) {
+            val previous = points[i - 1]
+            val corner = points[i]
+            val next = points[i + 1]
+            val inLength = kotlin.math.hypot((corner.x - previous.x).toDouble(), (corner.y - previous.y).toDouble()).toFloat()
+            val outLength = kotlin.math.hypot((next.x - corner.x).toDouble(), (next.y - corner.y).toDouble()).toFloat()
+            val r = min(radius, min(inLength * .42f, outLength * .42f))
+            if (r < .5f) {
+                path.lineTo(corner.x, corner.y)
+            } else {
+                val inX = corner.x - (corner.x - previous.x) / inLength * r
+                val inY = corner.y - (corner.y - previous.y) / inLength * r
+                val outX = corner.x + (next.x - corner.x) / outLength * r
+                val outY = corner.y + (next.y - corner.y) / outLength * r
+                path.lineTo(inX, inY)
+                path.quadTo(corner.x, corner.y, outX, outY)
+            }
+        }
+        path.lineTo(points.last().x, points.last().y)
+        return path
+    }
+
     private fun drawWireRoute(canvas: Canvas, route: WireRoute, foreground: Paint) {
         if (route.points.size < 2) return
+        if (route.behindSegments.isEmpty()) {
+            // Curva suave substitui cada quina de 90° sem mudar os pontos elétricos.
+            canvas.drawPath(roundedWirePath(route.points, 14f), foreground)
+            return
+        }
+        // Mantém a indicação tracejada nos raros trechos que atravessam obstáculos.
         for (index in 0 until route.points.lastIndex) {
-            val a = route.points[index]
-            val b = route.points[index + 1]
-            val path = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y) }
+            val segment = listOf(route.points[index], route.points[index + 1])
+            val path = roundedWirePath(segment, 0f)
             if (index in route.behindSegments) {
-                // Só colisões inevitáveis usam a cor real do cabo com transparência.
-                // O tracejado sinaliza visualmente que o trecho passa por trás de um obstáculo.
                 behindWirePaint.color = (foreground.color and 0x00FFFFFF) or (118 shl 24)
                 behindWirePaint.strokeWidth = foreground.strokeWidth
                 canvas.drawPath(path, behindWirePaint)
-            } else {
-                canvas.drawPath(path, foreground)
-            }
+            } else canvas.drawPath(path, foreground)
         }
     }
 
