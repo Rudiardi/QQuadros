@@ -143,6 +143,9 @@ fun BoardDesignerScreen(
     var editSourceVoltage by remember { mutableStateOf("220") }
     var editSourceSupplyType by remember { mutableStateOf(br.com.qquadros.domain.model.SupplyType.MONOPHASE) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var pdfPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var pdfPreviewFile by remember { mutableStateOf<java.io.File?>(null) }
+    var pdfSaved by remember { mutableStateOf(false) }
 
     // Cada abertura do editor carrega os valores reais do elemento selecionado.
     // Isso evita que um disjuntor 2P/3P apareça no formulário como 1P.
@@ -438,12 +441,46 @@ fun BoardDesignerScreen(
                         val scene = vm.currentScene()
                         val report = ElectricalCalculator.calculate(scene)
                         val file = withContext(Dispatchers.IO) { ExportUtils.exportEngineeringPdf(context, scene, report, name) }
-                        ExportUtils.shareFile(context, file, "application/pdf", "Compartilhar relatório técnico")
+                        val preview = withContext(Dispatchers.IO) { ExportUtils.renderPdfPreview(file) }
+                        pdfPreviewFile = file
+                        pdfPreviewBitmap = preview
+                        pdfSaved = false
                     }
                     vm.hideExport()
                 }
             )
         }
+    }
+
+    if (pdfPreviewBitmap != null && pdfPreviewFile != null) {
+        AlertDialog(
+            onDismissRequest = { pdfPreviewBitmap?.recycle(); pdfPreviewBitmap = null; pdfPreviewFile = null; pdfSaved = false },
+            title = { Text("Pré-visualização do desenho técnico") },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    Text("Confira a primeira página do documento. O PDF completo inclui o desenho, os circuitos e a lista de materiais.")
+                    Spacer(Modifier.padding(4.dp))
+                    Image(
+                        bitmap = pdfPreviewBitmap!!.asImageBitmap(),
+                        contentDescription = "Pré-visualização do PDF",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (pdfSaved) Text("PDF salvo na pasta Downloads.", color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val file = pdfPreviewFile ?: return@TextButton
+                    ExportUtils.savePdfToDownloads(context, file)
+                    pdfSaved = true
+                }) { Text(if (pdfSaved) "Salvo" else "Baixar PDF") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pdfPreviewFile?.let { ExportUtils.shareFile(context, it, "application/pdf", "Compartilhar desenho técnico") }
+                }) { Text("Compartilhar") }
+            }
+        )
     }
 
     if (showQrDialog && qrBitmap != null) {
