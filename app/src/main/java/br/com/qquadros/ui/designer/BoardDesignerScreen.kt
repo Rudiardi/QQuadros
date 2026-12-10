@@ -144,8 +144,8 @@ fun BoardDesignerScreen(
 
     // Cada abertura do editor carrega os valores reais do elemento selecionado.
     // Isso evita que um disjuntor 2P/3P apareça no formulário como 1P.
-    LaunchedEffect(selected?.id) {
-        selected?.let { element ->
+    LaunchedEffect(selected?.id, showProperties) {
+        if (showProperties) selected?.let { element ->
             editLabel = element.label
             editCurrent = element.ratedCurrent.toString()
             editPoles = element.poles.toString()
