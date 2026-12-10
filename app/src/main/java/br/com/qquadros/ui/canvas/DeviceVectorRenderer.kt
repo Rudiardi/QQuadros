@@ -39,7 +39,7 @@ object DeviceVectorRenderer {
         // DIN; o Canvas externo aplica a altura física comum de 184 px.
         val logicalHeight = when {
             e.type == ElementType.DEVICE && e.category == DeviceCategory.BUSBARS && e.kind?.name?.startsWith("BUSBAR_COMB") == true -> 26f
-            e.type == ElementType.DEVICE && (e.kind == DeviceKind.BUSBAR_NEUTRAL || e.kind == DeviceKind.BUSBAR_GROUND) -> 38f
+            e.type == ElementType.DEVICE && e.poles <= 6 && (e.kind == DeviceKind.BUSBAR_NEUTRAL || e.kind == DeviceKind.BUSBAR_GROUND) -> 38f
             else -> 82f
         }
         canvas.save()
@@ -485,8 +485,24 @@ object DeviceVectorRenderer {
                 val isGround = name == "BUSBAR_GROUND"
                 val bodyColor = if (isGround) 0xFF25834C.toInt() else 0xFF1678C8.toInt()
                 val darkColor = if (isGround) 0xFF145A35.toInt() else 0xFF104E82.toInt()
-                canvas.drawRoundRect(r, 4f, 4f, fill(bodyColor))
-                canvas.drawRoundRect(r, 4f, 4f, stroke(darkColor, 1.8f))
+                if (e.poles > 6) {
+                    // Compatibilidade visual com quadros antigos já salvos (8 pares de bornes).
+                    canvas.drawRoundRect(r, 4f, 4f, fill(bodyColor))
+                    canvas.drawRoundRect(r, 4f, 4f, stroke(darkColor, 1.8f))
+                    val legacyCount = e.poles.coerceIn(2, 8)
+                    val legacyPitch = r.width() / legacyCount
+                    for (i in 0 until legacyCount) {
+                        val cx = r.left + legacyPitch * (i + .5f)
+                        for (cy in listOf(r.top + 8f, r.bottom - 8f)) {
+                            canvas.drawRoundRect(RectF(cx - 9f, cy - 7f, cx + 9f, cy + 7f), 2.5f, 2.5f, fill(darken(bodyColor, .18f)))
+                            screw(canvas, cx, cy, 4.2f)
+                        }
+                        canvas.drawLine(cx, r.top + 27f, cx, r.bottom - 27f, stroke(0x55FFFFFF, 1f))
+                    }
+                    label(canvas, if (isGround) "PE • TERRA" else "N • NEUTRO",
+                        r.centerX(), r.centerY() + 3f, 7f, Color.WHITE, true, r.width() - 10f)
+                    return
+                }
                 // Barra compacta tipo pente: seis bornes igualmente espaçados,
                 // todos na mesma face e ligados à mesma peça condutora interna.
                 val count = 6
