@@ -356,6 +356,48 @@ class BoardDesignerViewModel(
                 ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, section)
                     ?.let { circuit.protection.ratedCurrent = it }
             }
+
+            // Quando a proteção diretamente ligada à carga é um DR, coordena
+            // também o disjuntor imediatamente a montante. A corrente do DR é
+            // apenas referência de capacidade: nunca elevamos o disjuntor acima
+            // da ampacidade calculada do circuito.
+            if (circuit.protection.category == br.com.qquadros.domain.model.DeviceCategory.RESIDUAL) {
+                val queue = ArrayDeque<String>()
+                val visited = mutableSetOf(circuit.protection.id)
+                view.wires.forEach { wire ->
+                    when {
+                        wire.fromId == circuit.protection.id && wire.fromContactIndex % 2 == 0 ->
+                            queue.add(wire.toId)
+                        wire.toId == circuit.protection.id && wire.toContactIndex % 2 == 0 ->
+                            queue.add(wire.fromId)
+                    }
+                }
+                var upstreamBreaker: BoardElement? = null
+                while (queue.isNotEmpty() && upstreamBreaker == null) {
+                    val id = queue.removeFirst()
+                    if (!visited.add(id)) continue
+                    val element = view.elements.firstOrNull { it.id == id } ?: continue
+                    if (element.type == ElementType.DEVICE &&
+                        element.category == br.com.qquadros.domain.model.DeviceCategory.BREAKERS) {
+                        upstreamBreaker = element
+                        break
+                    }
+                    if (element.type == ElementType.DEVICE &&
+                        element.category == br.com.qquadros.domain.model.DeviceCategory.RESIDUAL) continue
+                    view.wires.filter { it.fromId == id || it.toId == id }.forEach { wire ->
+                        val next = if (wire.fromId == id) wire.toId else wire.fromId
+                        if (next !in visited) queue.add(next)
+                    }
+                }
+                upstreamBreaker?.let { breaker ->
+                    val coordinatedRating = circuit.protection.ratedCurrent
+                    if (coordinatedRating > breaker.ratedCurrent &&
+                        coordinatedRating <= circuit.ampacityIzA + 1e-6) {
+                        breaker.ratedCurrent = coordinatedRating
+                    }
+                }
+            }
+
             view.wires.filter { it.id in circuit.wireIds }.forEach { wire ->
                 val existingSection = wire.section.replace(",", ".").toDoubleOrNull()
                 if (existingSection == null || existingSection + 1e-6 < section) {
