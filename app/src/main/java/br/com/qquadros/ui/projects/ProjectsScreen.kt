@@ -51,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import br.com.qquadros.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -102,7 +104,7 @@ fun ProjectsScreen(
         topBar = {
             QQuadrosTopBar(
                 title = "QQuadros",
-                subtitle = "Engenharia de quadros elétricos",
+                subtitle = stringResource(R.string.home_subtitle),
                 actions = {
                     IconButton(onClick = onOpenTemplates) {
                         Icon(Icons.Default.ViewQuilt, "Templates", tint = MaterialTheme.colorScheme.primary)
@@ -117,7 +119,7 @@ fun ProjectsScreen(
             ExtendedFloatingActionButton(
                 onClick = { showNew = true },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Novo quadro") },
+                text = { Text(stringResource(R.string.new_project)) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
@@ -128,12 +130,12 @@ fun ProjectsScreen(
         ) {
             Spacer(Modifier.height(10.dp))
             Text(
-                "Seu espaço de projetos",
+                stringResource(R.string.workspace_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                "Organize, dimensione e monte seus quadros.",
+                stringResource(R.string.workspace_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 18.dp)
@@ -147,7 +149,7 @@ fun ProjectsScreen(
                 OutlinedTextField(
                     value = search,
                     onValueChange = vm::setSearch,
-                    placeholder = { Text("Buscar projeto") },
+                    placeholder = { Text(stringResource(R.string.search_project)) },
                     leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
@@ -158,7 +160,7 @@ fun ProjectsScreen(
             Spacer(Modifier.height(10.dp))
             AssistChip(
                 onClick = onOpenCustomDevices,
-                label = { Text("Dispositivos personalizados") },
+                label = { Text(stringResource(R.string.custom_devices)) },
                 leadingIcon = { Icon(Icons.Default.Settings, null, modifier = Modifier.size(18.dp)) }
             )
             Spacer(Modifier.height(16.dp))
@@ -168,7 +170,7 @@ fun ProjectsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "QUADROS RECENTES",
+                    stringResource(R.string.recent_boards),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.sp
@@ -213,13 +215,13 @@ fun ProjectsScreen(
                         }
                         Spacer(Modifier.height(18.dp))
                         Text(
-                            "Seu próximo quadro começa aqui",
+                            stringResource(R.string.empty_next_board),
                             style = MaterialTheme.typography.titleLarge,
                             textAlign = TextAlign.Center
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Ainda não há projetos salvos. Crie seu primeiro quadro elétrico e comece a montar.",
+                            stringResource(R.string.empty_description),
                             style = MaterialTheme.typography.bodyMedium,
                             lineHeight = 24.sp,
                             textAlign = TextAlign.Center,
@@ -278,7 +280,7 @@ fun ProjectsScreen(
                                             }
                                         }
                                         Text(
-                                            "Atualizado em " + SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", Locale("pt", "BR")).format(Date(project.updatedAt)),
+                                            stringResource(R.string.updated_at, SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(project.updatedAt))),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(top = 3.dp)
@@ -286,7 +288,7 @@ fun ProjectsScreen(
                                     }
                                     Icon(
                                         Icons.Default.ArrowForward,
-                                        contentDescription = "Abrir quadro",
+                                        contentDescription = stringResource(R.string.open_project),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -300,7 +302,7 @@ fun ProjectsScreen(
                                         shape = CircleShape
                                     ) {
                                         Text(
-                                            "$count componentes",
+                                            stringResource(R.string.components_count, count),
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                             color = Color(0xFF087A56),
                                             style = MaterialTheme.typography.labelSmall,
@@ -309,7 +311,7 @@ fun ProjectsScreen(
                                     }
                                     Spacer(Modifier.weight(1f))
                                     Text(
-                                        "Abrir projeto",
+                                        stringResource(R.string.open_project),
                                         color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.labelLarge
                                     )
