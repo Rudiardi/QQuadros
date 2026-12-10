@@ -5,15 +5,25 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import br.com.qquadros.domain.calc.CalculationReport
 import br.com.qquadros.domain.model.BoardScene
+import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.SceneCodec
 import br.com.qquadros.ui.canvas.CanvasSnapshots
 import java.io.File
 import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object ExportUtils {
 
@@ -39,20 +49,194 @@ object ExportUtils {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, fileName)
         file.writeText(json)
-        copyToPublicDownloads(context, file, fileName)
+        copyToPublicDownloads(context, file, fileName, "application/json")
         return file
     }
+
+
+    data class BomLine(val description: String, val quantity: Double, val unit: String, val detail: String = "")
+
+    fun exportCircuitsCsv(context: Context, scene: BoardScene, report: CalculationReport, projectName: String): File {
+        val out = StringBuilder()
+        fun row(vararg values: String) {
+            out.append(values.joinToString(";") { value ->
+                "\"" + value.replace("\"", "\"\"").replace("\n", " ") + "\""
+            }).append("\r\n")
+        }
+        row("QQuadros - Lista de circuitos", projectName)
+        row("Tensão", scene.voltage.toString() + " V", "Alimentação", scene.supplyType.title)
+        row("LISTA DE CIRCUITOS")
+        row("Nº", "Carga", "Potência (W)", "Fase", "IB (A)", "Disjuntor atual (A)", "Sugerido (A)", "Seção ampacidade (mm²)", "Seção queda (mm²)", "ΔV (%)", "Seção final (mm²)")
+        report.circuits.forEach { circuit ->
+            row(circuit.number.toString(), circuit.load.loadName.ifBlank { circuit.load.loadKind.title },
+                circuit.powerW.toString(), circuit.load.phase.name, fmtCsv(circuit.designCurrentA),
+                circuit.protection.ratedCurrent.toString(), circuit.suggestedBreakerA?.toString().orEmpty(),
+                fmtCsv(circuit.ampacitySectionMm2), circuit.voltageDropSectionMm2?.let(::fmtCsv).orEmpty(),
+                circuit.voltageDropPercent?.let(::fmtCsv).orEmpty(), fmtCsv(circuit.finalSectionMm2))
+        }
+        row()
+        row("BOM - LISTA DE MATERIAIS")
+        row("Descrição", "Quantidade", "Unidade", "Detalhes")
+        buildBom(scene, report).forEach { item -> row(item.description, fmtCsv(item.quantity), item.unit, item.detail) }
+        val name = "\${safeFileName(projectName)}_circuitos_BOM_\${System.currentTimeMillis()}.csv"
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(dir, name)
+        file.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + out.toString().toByteArray(Charsets.UTF_8))
+        copyToPublicDownloads(context, file, name, "text/csv")
+        return file
+    }
+
+    fun exportEngineeringPdf(context: Context, scene: BoardScene, report: CalculationReport, projectName: String): File {
+        val document = PdfDocument()
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(26, 17, 75); textSize = 18f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 35, 50); textSize = 9f }
+        val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(115, 117, 138); textSize = 8f }
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(225, 227, 236); strokeWidth = 0.8f }
+        val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(Date())
+        var pageNumber = 1
+        fun startPage() = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber++).create())
+        var page = startPage()
+        var canvas = page.canvas
+        canvas.drawText(projectName.take(60), 28f, 38f, titlePaint)
+        canvas.drawText("QQuadros • Relatório técnico • $date", 28f, 56f, mutedPaint)
+        canvas.drawText("Alimentação: \${scene.supplyType.title} • \${scene.voltage} V", 28f, 72f, bodyPaint)
+        canvas.drawLine(28f, 84f, 567f, 84f, linePaint)
+        val bitmap = CanvasSnapshots.renderToBitmap(context, scene)
+        val imageBounds = RectF(28f, 102f, 567f, 810f)
+        val scale = minOf(imageBounds.width() / bitmap.width, imageBounds.height() / bitmap.height)
+        val imageWidth = bitmap.width * scale
+        val imageHeight = bitmap.height * scale
+        val destination = RectF(imageBounds.centerX() - imageWidth / 2f, imageBounds.centerY() - imageHeight / 2f,
+            imageBounds.centerX() + imageWidth / 2f, imageBounds.centerY() + imageHeight / 2f)
+        canvas.drawBitmap(bitmap, null, destination, Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true })
+        bitmap.recycle()
+        document.finishPage(page)
+
+        page = startPage()
+        canvas = page.canvas
+        var y = 38f
+        fun heading(text: String) {
+            titlePaint.textSize = 14f
+            canvas.drawText(text, 28f, y, titlePaint)
+            y += 22f
+        }
+        fun ensureSpace(height: Float) {
+            if (y + height > 810f) {
+                document.finishPage(page)
+                page = startPage()
+                canvas = page.canvas
+                y = 38f
+                canvas.drawText("$projectName • Relatório técnico", 28f, 22f, mutedPaint)
+            }
+        }
+        heading("Lista de circuitos")
+        report.circuits.forEach { circuit ->
+            ensureSpace(48f)
+            bodyPaint.textSize = 10f
+            bodyPaint.typeface = Typeface.DEFAULT_BOLD
+            canvas.drawText("Circuito \${circuit.number} • \${circuit.load.loadName.ifBlank { circuit.load.loadKind.title }}", 28f, y, bodyPaint)
+            y += 14f
+            bodyPaint.textSize = 8f
+            bodyPaint.typeface = Typeface.DEFAULT
+            canvas.drawText("P=\${circuit.powerW} W   IB=\${fmtPdf(circuit.designCurrentA)} A   Proteção=\${circuit.protection.ratedCurrent} A → \${circuit.suggestedBreakerA ?: "—"} A", 36f, y, bodyPaint)
+            y += 12f
+            canvas.drawText("Ampacidade=\${fmtPdf(circuit.ampacitySectionMm2)} mm²   Queda=\${circuit.voltageDropSectionMm2?.let { fmtPdf(it) + " mm²" } ?: "—"} / \${circuit.voltageDropPercent?.let { fmtPdf(it) + "%" } ?: "—"}   Final=\${fmtPdf(circuit.finalSectionMm2)} mm²", 36f, y, bodyPaint)
+            y += 10f
+            canvas.drawLine(28f, y, 567f, y, linePaint)
+            y += 8f
+        }
+        report.phaseBalance?.let { balance ->
+            ensureSpace(48f)
+            heading("Equilíbrio de fases")
+            canvas.drawText("L1=\${fmtPdf(balance.l1W)} W   L2=\${fmtPdf(balance.l2W)} W   L3=\${fmtPdf(balance.l3W)} W   Desequilíbrio=\${fmtPdf(balance.imbalancePercent)}%", 28f, y, bodyPaint)
+            y += 18f
+        }
+        ensureSpace(30f)
+        heading("Lista de materiais (BOM)")
+        buildBom(scene, report).forEach { item ->
+            ensureSpace(24f)
+            canvas.drawText(item.description.take(70), 28f, y, bodyPaint)
+            canvas.drawText("\${fmtPdf(item.quantity)} \${item.unit}   \${item.detail}".take(70), 330f, y, mutedPaint)
+            y += 17f
+        }
+        if (report.disconnectedLoads.isNotEmpty()) {
+            ensureSpace(30f)
+            heading("Cargas desconectadas / sem proteção")
+            report.disconnectedLoads.forEach { load ->
+                ensureSpace(18f)
+                canvas.drawText("• \${load.loadName.ifBlank { load.loadKind.title }} — \${load.loadPowerW ?: "potência não informada"} W", 28f, y, bodyPaint)
+                y += 16f
+            }
+        }
+        document.finishPage(page)
+        val fileName = "\${safeFileName(projectName)}_relatorio_\${System.currentTimeMillis()}.pdf"
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(dir, fileName)
+        FileOutputStream(file).use { document.writeTo(it) }
+        document.close()
+        copyToPublicDownloads(context, file, fileName, "application/pdf")
+        return file
+    }
+
+    private fun buildBom(scene: BoardScene, report: CalculationReport): List<BomLine> {
+        val lines = mutableListOf<BomLine>()
+        scene.elements.filter { it.type != ElementType.LOAD }.groupBy {
+            Triple(it.kind?.title ?: it.type.name, it.ratedCurrent, it.poles)
+        }.forEach { (key, items) ->
+            lines += BomLine(key.first, items.size.toDouble(), "un", "\${key.second} A • \${key.third}P")
+        }
+        val wireMeters = mutableMapOf<Pair<String, String>, Double>()
+        val elements = scene.elements.associateBy { it.id }
+        scene.wires.forEach { wire ->
+            val a = elements[wire.fromId] ?: return@forEach
+            val b = elements[wire.toId] ?: return@forEach
+            val start = terminalXY(a, wire.fromContactIndex)
+            val end = terminalXY(b, wire.toContactIndex)
+            val lengthPx = if (wire.bendX != null && wire.bendY != null) {
+                distance(start.first, start.second, wire.bendX!!.toDouble(), wire.bendY!!.toDouble()) +
+                    distance(wire.bendX!!.toDouble(), wire.bendY!!.toDouble(), end.first, end.second)
+            } else distance(start.first, start.second, end.first, end.second)
+            val key = wire.color to wire.section
+            wireMeters[key] = (wireMeters[key] ?: 0.0) + lengthPx / BoardElement.MODULE_PX * 0.0175
+        }
+        report.circuits.forEach { circuit ->
+            val length = circuit.load.cableLengthM ?: 0.0
+            if (length > 0.0) {
+                val key = "#2875C7" to circuit.finalSectionMm2.toString().replace('.', ',')
+                wireMeters[key] = (wireMeters[key] ?: 0.0) + length
+            }
+        }
+        wireMeters.forEach { (key, meters) ->
+            lines += BomLine("Condutor elétrico", meters, "m", "Cor \${key.first} • \${key.second} mm²")
+        }
+        return lines
+    }
+
+    private fun terminalXY(element: br.com.qquadros.domain.model.BoardElement, contact: Int): Pair<Double, Double> {
+        val poles = element.poles.coerceIn(1, 8)
+        val pole = (contact / 2).coerceIn(0, poles - 1)
+        val x = element.x + (pole + 0.5) * (element.modules * BoardElement.MODULE_PX / poles)
+        val y = element.y + if (contact % 2 == 0) 8.0 else 74.0
+        return x.toDouble() to y.toDouble()
+    }
+    private fun distance(x1: Double, y1: Double, x2: Double, y2: Double): Double {
+        val dx = x2 - x1
+        val dy = y2 - y1
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+    private fun fmtCsv(value: Double): String = String.format(Locale("pt", "BR"), "%.2f", value)
+    private fun fmtPdf(value: Double): String = String.format(Locale("pt", "BR"), "%.2f", value)
 
     /** Remove caracteres inválidos para nomes de arquivo no Android. */
     private fun safeFileName(name: String): String =
         name.replace(Regex("[^A-Za-z0-9\\-_ ]"), "_").trim().ifBlank { "quadro" }
 
-    private fun copyToPublicDownloads(context: Context, source: File, displayName: String) {
+    private fun copyToPublicDownloads(context: Context, source: File, displayName: String, mimeType: String = "application/json") {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, displayName)
-                    put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                    put(MediaStore.Downloads.MIME_TYPE, mimeType)
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
                 val resolver = context.contentResolver
