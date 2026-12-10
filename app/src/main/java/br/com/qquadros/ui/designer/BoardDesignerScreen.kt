@@ -440,7 +440,7 @@ fun BoardDesignerScreen(
     }
 
 
-    if (showLoadDataSheet && selected != null && selected.type == br.com.qquadros.domain.model.ElementType.LOAD) {
+    if (showLoadDataSheet && selected != null && selected!!.type == br.com.qquadros.domain.model.ElementType.LOAD) {
         ModalBottomSheet(onDismissRequest = { vm.showLoadDataSheet.value = false }) {
             LoadDataSheet(
                 element = selected!!,
