@@ -802,11 +802,8 @@ class BoardCanvasView(context: Context) : View(context) {
         canvas.translate(terminal.first, terminal.second)
         canvas.rotate(angle)
 
-        // Pequeno trecho de condutor colorido que emerge da ponteira.
-        ferruleCablePaint.color = cableColor
-        ferruleCablePaint.strokeWidth = cableWidth.coerceIn(2.5f, 12f)
-        canvas.drawLine(sleeveLength - 0.5f, 0f, length, 0f, ferruleCablePaint)
-
+        // O condutor até a próxima curva é desenhado pelo caminho arredondado
+        // único; não desenhar aqui um prolongamento reto separado.
         // Corpo amarelo arredondado e contorno discreto, como uma ponteira isolada.
         canvas.drawRoundRect(body, halfWidth * 0.72f, halfWidth * 0.72f, ferrulePaint)
         canvas.drawRoundRect(body, halfWidth * 0.72f, halfWidth * 0.72f, ferruleEdgePaint)
@@ -883,8 +880,22 @@ class BoardCanvasView(context: Context) : View(context) {
                 val inY = corner.y - (corner.y - previous.y) / inLength * r
                 val outX = corner.x + (next.x - corner.x) / outLength * r
                 val outY = corner.y + (next.y - corner.y) / outLength * r
-                path.lineTo(inX, inY)
-                path.quadTo(corner.x, corner.y, outX, outY)
+                when (i) {
+                    1 -> {
+                        // A curva começa no próprio terminal: elimina o pequeno trecho
+                        // reto entre a ponteira do disjuntor e a primeira curva.
+                        path.quadTo(corner.x, corner.y, outX, outY)
+                    }
+                    points.lastIndex - 1 -> {
+                        // Também suaviza a aproximação ao terminal de destino.
+                        path.lineTo(inX, inY)
+                        path.quadTo(corner.x, corner.y, next.x, next.y)
+                    }
+                    else -> {
+                        path.lineTo(inX, inY)
+                        path.quadTo(corner.x, corner.y, outX, outY)
+                    }
+                }
             }
         }
         path.lineTo(points.last().x, points.last().y)
