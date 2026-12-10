@@ -974,7 +974,7 @@ class BoardCanvasView(context: Context) : View(context) {
         if (route.points.size < 2) return
         if (route.behindSegments.isEmpty()) {
             // Curva suave substitui cada quina de 90° sem mudar os pontos elétricos.
-            canvas.drawPath(roundedWirePath(route.points, 16f), foreground)
+            canvas.drawPath(roundedWirePath(route.points, 24f), foreground)
             return
         }
         // Preserva as curvas nos trechos livres e mantém tracejado apenas no trecho
@@ -994,7 +994,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 val first = index
                 while (index < route.points.lastIndex && index !in route.behindSegments) index++
                 val run = route.points.subList(first, index + 1)
-                canvas.drawPath(roundedWirePath(run, 16f), foreground)
+                canvas.drawPath(roundedWirePath(run, 24f), foreground)
             }
         }
     }
@@ -1178,7 +1178,8 @@ class BoardCanvasView(context: Context) : View(context) {
                             item.x += moveX
                             item.y += moveY
                         }
-                        invalidateWireRouteCache()
+                        // Não recalcula todos os caminhos A* a cada evento de toque.
+                        // A topologia é atualizada uma vez ao soltar o componente (changed()).
                         lastX = x; lastY = y
                         invalidate()
                     }
