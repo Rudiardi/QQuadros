@@ -25,8 +25,12 @@ internal object WireRouter {
     private const val CLOSE_WIRE_DISTANCE = 6f
     private const val CHANNEL_COST_FACTOR = 0.55f
     private const val OUTSIDE_CHANNEL_COST_FACTOR = 1.18f
+    private const val CLOSE_OBSTACLE_DISTANCE = 6f
+    private const val OBSTACLE_PROXIMITY_COST = 420f
+    private const val CROSSING_CLUSTER_DISTANCE = 30f
+    private const val CROSSING_CLUSTER_COST = 6_500f
 
-    private data class State(val node: Int, val direction: Int)
+    private data class State(val node: Int, val direction: Int, val distanceSinceBend: Int)
     private data class QueueEntry(val state: State, val cost: Float, val estimate: Float)
 
     fun route(
@@ -34,6 +38,20 @@ internal object WireRouter {
         end: PointF,
         obstacles: List<RectF>,
         existingRoutes: List<List<PointF>>
+    ): WireRoute {
+        val first = routeInternal(start, end, obstacles, existingRoutes, relaxed = false)
+        val manhattan = abs(end.x - start.x) + abs(end.y - start.y)
+        if (!WireRouteQuality.shouldRetryRelaxed(pathLength(first.points), manhattan)) return first
+        val relaxed = routeInternal(start, end, obstacles, existingRoutes, relaxed = true)
+        return if (pathLength(relaxed.points) < pathLength(first.points)) relaxed else first
+    }
+
+    private fun routeInternal(
+        start: PointF,
+        end: PointF,
+        obstacles: List<RectF>,
+        existingRoutes: List<List<PointF>>,
+        relaxed: Boolean
     ): WireRoute {
         // Afastamento externo da carcaça: evita condutores colados à borda do módulo.
         val safeObstacles = obstacles.map { RectF(it).apply { inset(-OBSTACLE_EDGE_MARGIN, -OBSTACLE_EDGE_MARGIN) } }
@@ -45,6 +63,10 @@ internal object WireRouter {
             safeObstacles.forEach { rect ->
                 add(rect.left - CLEARANCE); add(rect.right + CLEARANCE)
                 add(rect.left); add(rect.right)
+                for (slot in 1..4) {
+                    add(rect.left - CLEARANCE - slot * 12f)
+                    add(rect.right + CLEARANCE + slot * 12f)
+                }
             }
             existingRoutes.forEach { route ->
                 route.forEach { point ->
@@ -57,6 +79,10 @@ internal object WireRouter {
             safeObstacles.forEach { rect ->
                 add(rect.top - CLEARANCE); add(rect.bottom + CLEARANCE)
                 add(rect.top); add(rect.bottom)
+                for (slot in 1..4) {
+                    add(rect.top - CLEARANCE - slot * 12f)
+                    add(rect.bottom + CLEARANCE + slot * 12f)
+                }
             }
             horizontalChannels.forEach(::add)
             existingRoutes.forEach { route ->
@@ -93,6 +119,8 @@ internal object WireRouter {
             return safeObstacles.none { segmentIntersectsRect(point(from), point(to), it) }
         }
 
+        val existingCrossings = findCrossings(existingRoutes)
+
         fun edgeCost(a: PointF, b: PointF): Float {
             val length = abs(b.x - a.x) + abs(b.y - a.y)
             val isHorizontal = abs(a.y - b.y) < .5f
@@ -102,18 +130,28 @@ internal object WireRouter {
             existingRoutes.forEach { route ->
                 route.zipWithNext().forEach { (c, d) ->
                     if (segmentsCross(a, b, c, d)) {
-                        penalty += CROSSING_COST
+                        val crossing = crossingPoint(a, b, c, d)
+                        penalty += if (relaxed) 700f else CROSSING_COST
+                        if (crossing != null && existingCrossings.any {
+                                kotlin.math.hypot((it.x - crossing.x).toDouble(), (it.y - crossing.y).toDouble()) < CROSSING_CLUSTER_DISTANCE
+                            }) penalty += if (relaxed) 800f else CROSSING_CLUSTER_COST
                     } else {
                         val separation = parallelSeparation(a, b, c, d)
                         if (separation != null && separation < PARALLEL_GAP) {
                             val overlap = overlapLength(a, b, c, d)
                             penalty += if (separation < CLOSE_WIRE_DISTANCE) {
-                                OVERLAP_COST + overlap * 8f
+                                (if (relaxed) 1_800f else OVERLAP_COST) + overlap * 8f
                             } else {
-                                CLOSE_PARALLEL_COST + (PARALLEL_GAP - separation) * 28f
+                                (if (relaxed) 1_200f else CLOSE_PARALLEL_COST) + (PARALLEL_GAP - separation) * 28f
                             }
                         }
                     }
+                }
+            }
+            safeObstacles.forEach { obstacle ->
+                val clearance = segmentClearance(a, b, obstacle)
+                if (clearance != null && clearance < CLOSE_OBSTACLE_DISTANCE) {
+                    penalty += (CLOSE_OBSTACLE_DISTANCE - clearance) * OBSTACLE_PROXIMITY_COST
                 }
             }
             return baseCost + penalty
@@ -128,7 +166,7 @@ internal object WireRouter {
             .thenBy { it.state.node }.thenBy { it.state.direction })
         val distances = HashMap<State, Float>()
         val previous = HashMap<State, State>()
-        val initial = State(startNode, 0)
+        val initial = State(startNode, 0, 40)
         distances[initial] = 0f
         queue.add(QueueEntry(initial, 0f, heuristic(startNode)))
         var goal: State? = null
@@ -144,17 +182,27 @@ internal object WireRouter {
             val iy = current.state.node / nx
             val neighbors = buildList {
                 if (ix > 0) add(nodeIndex(ix - 1, iy) to 1)
-                if (ix + 1 < nx) add(nodeIndex(ix + 1, iy) to 1)
-                if (iy > 0) add(nodeIndex(ix, iy - 1) to 2)
-                if (iy + 1 < ny) add(nodeIndex(ix, iy + 1) to 2)
+                if (ix + 1 < nx) add(nodeIndex(ix + 1, iy) to 2)
+                if (iy > 0) add(nodeIndex(ix, iy - 1) to 3)
+                if (iy + 1 < ny) add(nodeIndex(ix, iy + 1) to 4)
             }
             for ((nextNode, direction) in neighbors) {
                 if (!canMove(current.state.node, nextNode)) continue
                 val a = point(current.state.node)
                 val b = point(nextNode)
-                val bend = if (current.state.direction != 0 && current.state.direction != direction) BEND_COST else 0f
-                val nextCost = current.cost + edgeCost(a, b) + bend
-                val nextState = State(nextNode, direction)
+                val turned = current.state.direction != 0 &&
+                    ((current.state.direction <= 2) != (direction <= 2))
+                val reversed = current.state.direction != 0 && when (current.state.direction) {
+                    1 -> direction == 2; 2 -> direction == 1; 3 -> direction == 4; 4 -> direction == 3; else -> false
+                }
+                val bend = if (turned) {
+                    if (relaxed) BEND_COST * .35f else WireRouteQuality.antiZigZagPenalty(current.state.distanceSinceBend.toFloat(), BEND_COST)
+                } else 0f
+                val uTurn = if (reversed) BEND_COST * 2f else 0f
+                val segmentLength = abs(b.x - a.x) + abs(b.y - a.y)
+                val distanceSinceBend = if (turned) 0 else (current.state.distanceSinceBend + segmentLength.toInt()).coerceAtMost(40)
+                val nextCost = current.cost + edgeCost(a, b) + bend + uTurn
+                val nextState = State(nextNode, direction, distanceSinceBend)
                 if (nextCost + .01f < (distances[nextState] ?: Float.POSITIVE_INFINITY)) {
                     distances[nextState] = nextCost
                     previous[nextState] = current.state
@@ -170,11 +218,94 @@ internal object WireRouter {
             reversed += point(cursor.node)
             cursor = previous[cursor]
         }
-        val path = simplify(reversed.asReversed())
+        val path = smoothCloseZigZags(simplify(reversed.asReversed()), safeObstacles)
         val behind = (0 until path.lastIndex).filter { i ->
             safeObstacles.any { segmentIntersectsRect(path[i], path[i + 1], it) }
         }.toSet()
         return WireRoute(path, behind)
+    }
+
+    private fun pathLength(points: List<PointF>): Float =
+        points.zipWithNext().sumOf { (a, b) -> (abs(b.x - a.x) + abs(b.y - a.y)).toDouble() }.toFloat()
+
+    private fun segmentClearance(a: PointF, b: PointF, rect: RectF): Float? {
+        if (abs(a.y - b.y) < .5f) {
+            val overlaps = max(min(a.x, b.x), rect.left) <= min(max(a.x, b.x), rect.right)
+            if (!overlaps) return null
+            return when {
+                a.y < rect.top -> rect.top - a.y
+                a.y > rect.bottom -> a.y - rect.bottom
+                else -> 0f
+            }
+        }
+        if (abs(a.x - b.x) < .5f) {
+            val overlaps = max(min(a.y, b.y), rect.top) <= min(max(a.y, b.y), rect.bottom)
+            if (!overlaps) return null
+            return when {
+                a.x < rect.left -> rect.left - a.x
+                a.x > rect.right -> a.x - rect.right
+                else -> 0f
+            }
+        }
+        return 0f
+    }
+
+    private fun crossingPoint(a: PointF, b: PointF, c: PointF, d: PointF): PointF? {
+        val aHorizontal = abs(a.y - b.y) < .5f
+        val cHorizontal = abs(c.y - d.y) < .5f
+        if (aHorizontal == cHorizontal) return null
+        val h1 = if (aHorizontal) a to b else c to d
+        val v1 = if (aHorizontal) c to d else a to b
+        val x = v1.first.x
+        val y = h1.first.y
+        return if (x >= min(h1.first.x, h1.second.x) && x <= max(h1.first.x, h1.second.x) &&
+            y >= min(v1.first.y, v1.second.y) && y <= max(v1.first.y, v1.second.y)
+        ) PointF(x, y) else null
+    }
+
+    private fun findCrossings(routes: List<List<PointF>>): List<PointF> {
+        val result = mutableListOf<PointF>()
+        for (i in routes.indices) for (j in i + 1 until routes.size) {
+            routes[i].zipWithNext().forEach { (a, b) ->
+                routes[j].zipWithNext().forEach { (c, d) ->
+                    crossingPoint(a, b, c, d)?.let(result::add)
+                }
+            }
+        }
+        return result
+    }
+
+    /** Remove S-bends curtos quando um único cotovelo cabe sem tocar obstáculos. */
+    private fun smoothCloseZigZags(points: List<PointF>, obstacles: List<RectF>): List<PointF> {
+        val result = points.map { PointF(it.x, it.y) }.toMutableList()
+        var index = 1
+        while (index + 2 < result.size) {
+            val a = result[index - 1]
+            val b = result[index]
+            val c = result[index + 1]
+            val d = result[index + 2]
+            val separation = abs(c.x - b.x) + abs(c.y - b.y)
+            val firstHorizontal = abs(a.y - b.y) < .5f
+            val lastHorizontal = abs(c.y - d.y) < .5f
+            val isS = firstHorizontal == lastHorizontal && separation < 40f
+            if (!isS) { index++; continue }
+            val candidates = listOf(PointF(a.x, d.y), PointF(d.x, a.y))
+                .distinctBy { (it.x * 10).toInt() to (it.y * 10).toInt() }
+                .filter { elbow ->
+                    val segments = listOf(a to elbow, elbow to d)
+                    segments.all { (p, q) -> obstacles.none { segmentIntersectsRect(p, q, it) } }
+                }
+            val best = candidates.minByOrNull { elbow ->
+                abs(elbow.x - a.x) + abs(elbow.y - a.y) + abs(d.x - elbow.x) + abs(d.y - elbow.y)
+            }
+            if (best != null) {
+                result.removeAt(index + 1)
+                result.removeAt(index)
+                if (abs(best.x - a.x) > .5f && abs(best.y - a.y) > .5f) result.add(index, best)
+                index = max(1, index - 1)
+            } else index++
+        }
+        return simplify(result)
     }
 
     /**
