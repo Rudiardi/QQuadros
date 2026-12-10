@@ -2,22 +2,28 @@ package br.com.qquadros.ui.canvas
 
 import android.graphics.PointF
 import android.graphics.RectF
+import java.util.PriorityQueue
 import kotlin.math.abs
-import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Calcula rotas ortogonais no espaço lógico do quadro.
+ * Roteador ortogonal por grade de visibilidade e busca A*.
  *
- * A busca avalia rotas em L e rotas com dois desvios. Obstáculos recebem margem
- * de segurança; caminhos já existentes geram penalidade para incentivar lanes
- * paralelas separadas e evitar cruzamentos.
+ * A grade não é uniforme: suas linhas passam pelos terminais, limites dos obstáculos
+ * e faixas paralelas dos cabos existentes. O estado da busca inclui a direção de entrada,
+ * permitindo penalizar curvas sem sacrificar a menor distância Manhattan.
  */
 internal object WireRouter {
-    private const val CLEARANCE = 14f
-    private const val PARALLEL_GAP = 28f
-    private const val COLLISION_COST = 1_000_000f
-    private const val CROSSING_COST = 80_000f
+    private const val CLEARANCE = 18f
+    private const val PARALLEL_GAP = 30f
+    private const val BEND_COST = 42f
+    private const val CROSSING_COST = 12_000f
+    private const val OVERLAP_COST = 18_000f
+    private const val CLOSE_PARALLEL_COST = 900f
+
+    private data class State(val node: Int, val direction: Int)
+    private data class QueueEntry(val state: State, val cost: Float, val estimate: Float)
 
     fun route(
         start: PointF,
@@ -25,95 +31,187 @@ internal object WireRouter {
         obstacles: List<RectF>,
         existingRoutes: List<List<PointF>>
     ): WireRoute {
-        val candidates = mutableListOf<List<PointF>>()
-        candidates += simplify(listOf(start, PointF(end.x, start.y), end))
-        candidates += simplify(listOf(start, PointF(start.x, end.y), end))
-
-        val xLanes = buildList {
-            add((start.x + end.x) / 2f)
-            obstacles.forEach { add(it.left - CLEARANCE); add(it.right + CLEARANCE) }
-            existingRoutes.flatten().forEach { add(it.x - PARALLEL_GAP); add(it.x + PARALLEL_GAP) }
-        }.distinct().sortedBy { abs(it - (start.x + end.x) / 2f) }.take(42)
-
-        val yLanes = buildList {
-            add((start.y + end.y) / 2f)
-            obstacles.forEach { add(it.top - CLEARANCE); add(it.bottom + CLEARANCE) }
-            existingRoutes.flatten().forEach { add(it.y - PARALLEL_GAP); add(it.y + PARALLEL_GAP) }
-        }.distinct().sortedBy { abs(it - (start.y + end.y) / 2f) }.take(42)
-
-        for (x in xLanes) {
-            candidates += simplify(
-                listOf(start, PointF(x, start.y), PointF(x, end.y), end)
-            )
-        }
-        for (y in yLanes) {
-            candidates += simplify(
-                listOf(start, PointF(start.x, y), PointF(end.x, y), end)
-            )
-        }
-        for (x in xLanes) for (y in yLanes) {
-            candidates += simplify(
-                listOf(start, PointF(x, start.y), PointF(x, y), PointF(end.x, y), end)
-            )
+        if (abs(start.x - end.x) < .5f || abs(start.y - end.y) < .5f) {
+            val direct = listOf(PointF(start.x, start.y), PointF(end.x, end.y))
+            if (obstacles.none { segmentIntersectsRect(direct[0], direct[1], it) } &&
+                existingRoutes.sumOf { route -> route.zipWithNext().count { segmentsCross(direct[0], direct[1], it.first, it.second) } } == 0
+            ) return WireRoute(direct)
         }
 
-        val best = candidates.minByOrNull { points ->
-            score(points, obstacles, existingRoutes)
-        } ?: listOf(start, PointF(end.x, start.y), end)
-
-        val behind = (0 until best.lastIndex).filter { segmentIndex ->
-            obstacles.any {
-                segmentIntersectsRect(best[segmentIndex], best[segmentIndex + 1], it)
+        val xs = buildList {
+            add(start.x); add(end.x)
+            obstacles.forEach { rect ->
+                add(rect.left - CLEARANCE); add(rect.right + CLEARANCE)
+                add(rect.left); add(rect.right)
             }
-        }.toSet()
-        return WireRoute(best, behind)
-    }
-
-    private fun score(
-        points: List<PointF>,
-        obstacles: List<RectF>,
-        existingRoutes: List<List<PointF>>
-    ): Float {
-        var total = 0f
-        for (index in 0 until points.lastIndex) {
-            val a = points[index]
-            val b = points[index + 1]
-            total += abs(b.x - a.x) + abs(b.y - a.y)
-            if (obstacles.any { segmentIntersectsRect(a, b, it) }) total += COLLISION_COST
             existingRoutes.forEach { route ->
-                for (otherIndex in 0 until route.lastIndex) {
-                    val c = route[otherIndex]
-                    val d = route[otherIndex + 1]
+                route.forEach { point ->
+                    add(point.x); add(point.x - PARALLEL_GAP); add(point.x + PARALLEL_GAP)
+                }
+            }
+        }.sorted().distinctBy { (it * 10f).toInt() }
+        val ys = buildList {
+            add(start.y); add(end.y)
+            obstacles.forEach { rect ->
+                add(rect.top - CLEARANCE); add(rect.bottom + CLEARANCE)
+                add(rect.top); add(rect.bottom)
+            }
+            existingRoutes.forEach { route ->
+                route.forEach { point ->
+                    add(point.y); add(point.y - PARALLEL_GAP); add(point.y + PARALLEL_GAP)
+                }
+            }
+        }.sorted().distinctBy { (it * 10f).toInt() }
+
+        if (xs.isEmpty() || ys.isEmpty()) return fallback(start, end, obstacles)
+        val nx = xs.size
+        val ny = ys.size
+        val nodeCount = nx * ny
+        val blocked = BooleanArray(nodeCount)
+        fun nodeIndex(ix: Int, iy: Int) = iy * nx + ix
+        fun point(index: Int) = PointF(xs[index % nx], ys[index / nx])
+        val startX = nearestIndex(xs, start.x)
+        val startY = nearestIndex(ys, start.y)
+        val endX = nearestIndex(xs, end.x)
+        val endY = nearestIndex(ys, end.y)
+        val startNode = nodeIndex(startX, startY)
+        val endNode = nodeIndex(endX, endY)
+
+        for (iy in 0 until ny) for (ix in 0 until nx) {
+            val index = nodeIndex(ix, iy)
+            if (index == startNode || index == endNode) continue
+            val p = point(index)
+            blocked[index] = obstacles.any { p.x > it.left + .5f && p.x < it.right - .5f &&
+                p.y > it.top + .5f && p.y < it.bottom - .5f }
+        }
+
+        fun canMove(from: Int, to: Int): Boolean {
+            if (blocked[to]) return false
+            return obstacles.none { segmentIntersectsRect(point(from), point(to), it) }
+        }
+
+        fun edgeCost(a: PointF, b: PointF): Float {
+            val length = abs(b.x - a.x) + abs(b.y - a.y)
+            var penalty = 0f
+            existingRoutes.forEach { route ->
+                route.zipWithNext().forEach { (c, d) ->
                     if (segmentsCross(a, b, c, d)) {
-                        total += CROSSING_COST
+                        penalty += CROSSING_COST
                     } else {
                         val separation = parallelSeparation(a, b, c, d)
                         if (separation != null && separation < PARALLEL_GAP) {
-                            // Não permite que dois trechos paralelos compartilhem
-                            // a mesma faixa; cruzamentos ortogonais continuam válidos.
-                            total += COLLISION_COST + (PARALLEL_GAP - separation) * 500f
+                            val overlap = overlapLength(a, b, c, d)
+                            penalty += if (separation < 2f) {
+                                OVERLAP_COST + overlap * 8f
+                            } else {
+                                CLOSE_PARALLEL_COST + (PARALLEL_GAP - separation) * 28f
+                            }
                         }
                     }
                 }
             }
+            return length + penalty
         }
-        total += (points.size - 2).coerceAtLeast(0) * 12f
-        return total
+
+        fun heuristic(node: Int): Float {
+            val p = point(node)
+            return abs(end.x - p.x) + abs(end.y - p.y)
+        }
+
+        val queue = PriorityQueue<QueueEntry>(compareBy<QueueEntry> { it.estimate }.thenBy { it.cost }
+            .thenBy { it.state.node }.thenBy { it.state.direction })
+        val distances = HashMap<State, Float>()
+        val previous = HashMap<State, State>()
+        val initial = State(startNode, 0)
+        distances[initial] = 0f
+        queue.add(QueueEntry(initial, 0f, heuristic(startNode)))
+        var goal: State? = null
+
+        while (queue.isNotEmpty()) {
+            val current = queue.poll()
+            if (current.cost > (distances[current.state] ?: Float.POSITIVE_INFINITY) + .01f) continue
+            if (current.state.node == endNode) {
+                goal = current.state
+                break
+            }
+            val ix = current.state.node % nx
+            val iy = current.state.node / nx
+            val neighbors = buildList {
+                if (ix > 0) add(nodeIndex(ix - 1, iy) to 1)
+                if (ix + 1 < nx) add(nodeIndex(ix + 1, iy) to 1)
+                if (iy > 0) add(nodeIndex(ix, iy - 1) to 2)
+                if (iy + 1 < ny) add(nodeIndex(ix, iy + 1) to 2)
+            }
+            for ((nextNode, direction) in neighbors) {
+                if (!canMove(current.state.node, nextNode)) continue
+                val a = point(current.state.node)
+                val b = point(nextNode)
+                val bend = if (current.state.direction != 0 && current.state.direction != direction) BEND_COST else 0f
+                val nextCost = current.cost + edgeCost(a, b) + bend
+                val nextState = State(nextNode, direction)
+                if (nextCost + .01f < (distances[nextState] ?: Float.POSITIVE_INFINITY)) {
+                    distances[nextState] = nextCost
+                    previous[nextState] = current.state
+                    queue.add(QueueEntry(nextState, nextCost, nextCost + heuristic(nextNode)))
+                }
+            }
+        }
+
+        val finalState = goal ?: return fallback(start, end, obstacles)
+        val reversed = mutableListOf<PointF>()
+        var cursor: State? = finalState
+        while (cursor != null) {
+            reversed += point(cursor.node)
+            cursor = previous[cursor]
+        }
+        val path = simplify(reversed.asReversed())
+        val behind = (0 until path.lastIndex).filter { i ->
+            obstacles.any { segmentIntersectsRect(path[i], path[i + 1], it) }
+        }.toSet()
+        return WireRoute(path, behind)
+    }
+
+    private fun fallback(start: PointF, end: PointF, obstacles: List<RectF>): WireRoute {
+        val candidates = listOf(
+            listOf(PointF(start.x, start.y), PointF(end.x, start.y), PointF(end.x, end.y)),
+            listOf(PointF(start.x, start.y), PointF(start.x, end.y), PointF(end.x, end.y))
+        )
+        val best = candidates.minByOrNull { path ->
+            path.zipWithNext().sumOf { (a, b) ->
+                (abs(b.x - a.x) + abs(b.y - a.y) +
+                    if (obstacles.any { segmentIntersectsRect(a, b, it) }) 1_000_000f else 0f).toDouble()
+            }
+        } ?: candidates.first()
+        val clean = simplify(best)
+        val behind = (0 until clean.lastIndex).filter { i ->
+            obstacles.any { segmentIntersectsRect(clean[i], clean[i + 1], it) }
+        }.toSet()
+        return WireRoute(clean, behind)
+    }
+
+    private fun nearestIndex(values: List<Float>, target: Float): Int =
+        values.indices.minByOrNull { abs(values[it] - target) } ?: 0
+
+    private fun overlapLength(a: PointF, b: PointF, c: PointF, d: PointF): Float {
+        val horizontal = abs(a.y - b.y) < .5f && abs(c.y - d.y) < .5f
+        return if (horizontal) {
+            (min(max(a.x, b.x), max(c.x, d.x)) - max(min(a.x, b.x), min(c.x, d.x))).coerceAtLeast(0f)
+        } else {
+            (min(max(a.y, b.y), max(c.y, d.y)) - max(min(a.y, b.y), min(c.y, d.y))).coerceAtLeast(0f)
+        }
     }
 
     private fun parallelSeparation(a: PointF, b: PointF, c: PointF, d: PointF): Float? {
         val firstHorizontal = abs(a.y - b.y) < .5f
         val secondHorizontal = abs(c.y - d.y) < .5f
         if (firstHorizontal && secondHorizontal) {
-            val overlaps = maxOf(min(a.x, b.x), min(c.x, d.x)) <=
-                minOf(maxOf(a.x, b.x), maxOf(c.x, d.x))
+            val overlaps = max(min(a.x, b.x), min(c.x, d.x)) <= min(max(a.x, b.x), max(c.x, d.x))
             if (overlaps) return abs(a.y - c.y)
         }
         val firstVertical = abs(a.x - b.x) < .5f
         val secondVertical = abs(c.x - d.x) < .5f
-        if (firstVertical && secondVertical) {
-            val overlaps = maxOf(min(a.y, b.y), min(c.y, d.y)) <=
-                minOf(maxOf(a.y, b.y), maxOf(c.y, d.y))
+        if (!firstHorizontal && !secondHorizontal && firstVertical && secondVertical) {
+            val overlaps = max(min(a.y, b.y), min(c.y, d.y)) <= min(max(a.y, b.y), max(c.y, d.y))
             if (overlaps) return abs(a.x - c.x)
         }
         return null
@@ -123,8 +221,10 @@ internal object WireRouter {
         val abHorizontal = abs(a.y - b.y) < .5f
         val cdHorizontal = abs(c.y - d.y) < .5f
         if (abHorizontal && !cdHorizontal) {
-            return c.x in min(a.x, b.x)..maxOf(a.x, b.x) &&
-                a.y in min(c.y, d.y)..maxOf(c.y, d.y)
+            val x = c.x
+            val y = a.y
+            return x > min(a.x, b.x) + .5f && x < max(a.x, b.x) - .5f &&
+                y > min(c.y, d.y) + .5f && y < max(c.y, d.y) - .5f
         }
         if (!abHorizontal && cdHorizontal) return segmentsCross(c, d, a, b)
         return false
@@ -133,32 +233,29 @@ internal object WireRouter {
     private fun segmentIntersectsRect(a: PointF, b: PointF, rect: RectF): Boolean {
         if (abs(a.y - b.y) < .5f) {
             val y = a.y
-            return y > rect.top && y < rect.bottom &&
-                maxOf(min(a.x, b.x), rect.left) < minOf(maxOf(a.x, b.x), rect.right)
+            return y > rect.top + .5f && y < rect.bottom - .5f &&
+                max(min(a.x, b.x), rect.left) < min(max(a.x, b.x), rect.right)
         }
         if (abs(a.x - b.x) < .5f) {
             val x = a.x
-            return x > rect.left && x < rect.right &&
-                maxOf(min(a.y, b.y), rect.top) < minOf(maxOf(a.y, b.y), rect.bottom)
+            return x > rect.left + .5f && x < rect.right - .5f &&
+                max(min(a.y, b.y), rect.top) < min(max(a.y, b.y), rect.bottom)
         }
         return true
     }
 
     private fun simplify(points: List<PointF>): List<PointF> {
         val result = mutableListOf<PointF>()
-        points.forEach { point ->
-            if (result.isNotEmpty() &&
-                abs(result.last().x - point.x) < .5f &&
-                abs(result.last().y - point.y) < .5f
-            ) return@forEach
+        points.forEach { p ->
+            if (result.isNotEmpty() && abs(result.last().x - p.x) < .5f && abs(result.last().y - p.y) < .5f) return@forEach
             if (result.size >= 2) {
-                val previous = result[result.lastIndex - 1]
-                val last = result.last()
-                val sameX = abs(previous.x - last.x) < .5f && abs(last.x - point.x) < .5f
-                val sameY = abs(previous.y - last.y) < .5f && abs(last.y - point.y) < .5f
-                if (sameX || sameY) result.removeAt(result.lastIndex)
+                val a = result[result.lastIndex - 1]
+                val b = result.last()
+                if ((abs(a.x - b.x) < .5f && abs(b.x - p.x) < .5f) ||
+                    (abs(a.y - b.y) < .5f && abs(b.y - p.y) < .5f)
+                ) result.removeAt(result.lastIndex)
             }
-            result += PointF(point.x, point.y)
+            result += PointF(p.x, p.y)
         }
         return result
     }
