@@ -80,7 +80,7 @@ object ExportUtils {
         row("BOM - LISTA DE MATERIAIS")
         row("Descrição", "Quantidade", "Unidade", "Detalhes")
         buildBom(scene, report).forEach { item -> row(item.description, fmtCsv(item.quantity), item.unit, item.detail) }
-        val name = "\${safeFileName(projectName)}_circuitos_BOM_\${System.currentTimeMillis()}.csv"
+        val name = "${safeFileName(projectName)}_circuitos_BOM_${System.currentTimeMillis()}.csv"
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, name)
         file.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + out.toString().toByteArray(Charsets.UTF_8))
@@ -101,7 +101,7 @@ object ExportUtils {
         var canvas = page.canvas
         canvas.drawText(projectName.take(60), 28f, 38f, titlePaint)
         canvas.drawText("QQuadros • Relatório técnico • $date", 28f, 56f, mutedPaint)
-        canvas.drawText("Alimentação: \${scene.supplyType.title} • \${scene.voltage} V", 28f, 72f, bodyPaint)
+        canvas.drawText("Alimentação: ${scene.supplyType.title} • ${scene.voltage} V", 28f, 72f, bodyPaint)
         canvas.drawLine(28f, 84f, 567f, 84f, linePaint)
         val bitmap = CanvasSnapshots.renderToBitmap(context, scene)
         val imageBounds = RectF(28f, 102f, 567f, 810f)
@@ -136,13 +136,13 @@ object ExportUtils {
             ensureSpace(48f)
             bodyPaint.textSize = 10f
             bodyPaint.typeface = Typeface.DEFAULT_BOLD
-            canvas.drawText("Circuito \${circuit.number} • \${circuit.load.loadName.ifBlank { circuit.load.loadKind.title }}", 28f, y, bodyPaint)
+            canvas.drawText("Circuito ${circuit.number} • ${circuit.load.loadName.ifBlank { circuit.load.loadKind.title }}", 28f, y, bodyPaint)
             y += 14f
             bodyPaint.textSize = 8f
             bodyPaint.typeface = Typeface.DEFAULT
-            canvas.drawText("P=\${circuit.powerW} W   IB=\${fmtPdf(circuit.designCurrentA)} A   Proteção=\${circuit.protection.ratedCurrent} A → \${circuit.suggestedBreakerA ?: "—"} A", 36f, y, bodyPaint)
+            canvas.drawText("P=${circuit.powerW} W   IB=${fmtPdf(circuit.designCurrentA)} A   Proteção=${circuit.protection.ratedCurrent} A → ${circuit.suggestedBreakerA ?: "—"} A", 36f, y, bodyPaint)
             y += 12f
-            canvas.drawText("Ampacidade=\${fmtPdf(circuit.ampacitySectionMm2)} mm²   Queda=\${circuit.voltageDropSectionMm2?.let { fmtPdf(it) + " mm²" } ?: "—"} / \${circuit.voltageDropPercent?.let { fmtPdf(it) + "%" } ?: "—"}   Final=\${fmtPdf(circuit.finalSectionMm2)} mm²", 36f, y, bodyPaint)
+            canvas.drawText("Ampacidade=${fmtPdf(circuit.ampacitySectionMm2)} mm²   Queda=${circuit.voltageDropSectionMm2?.let { fmtPdf(it) + " mm²" } ?: "—"} / ${circuit.voltageDropPercent?.let { fmtPdf(it) + "%" } ?: "—"}   Final=${fmtPdf(circuit.finalSectionMm2)} mm²", 36f, y, bodyPaint)
             y += 10f
             canvas.drawLine(28f, y, 567f, y, linePaint)
             y += 8f
@@ -150,7 +150,7 @@ object ExportUtils {
         report.phaseBalance?.let { balance ->
             ensureSpace(48f)
             heading("Equilíbrio de fases")
-            canvas.drawText("L1=\${fmtPdf(balance.l1W)} W   L2=\${fmtPdf(balance.l2W)} W   L3=\${fmtPdf(balance.l3W)} W   Desequilíbrio=\${fmtPdf(balance.imbalancePercent)}%", 28f, y, bodyPaint)
+            canvas.drawText("L1=${fmtPdf(balance.l1W)} W   L2=${fmtPdf(balance.l2W)} W   L3=${fmtPdf(balance.l3W)} W   Desequilíbrio=${fmtPdf(balance.imbalancePercent)}%", 28f, y, bodyPaint)
             y += 18f
         }
         ensureSpace(30f)
@@ -158,7 +158,7 @@ object ExportUtils {
         buildBom(scene, report).forEach { item ->
             ensureSpace(24f)
             canvas.drawText(item.description.take(70), 28f, y, bodyPaint)
-            canvas.drawText("\${fmtPdf(item.quantity)} \${item.unit}   \${item.detail}".take(70), 330f, y, mutedPaint)
+            canvas.drawText("${fmtPdf(item.quantity)} ${item.unit}   ${item.detail}".take(70), 330f, y, mutedPaint)
             y += 17f
         }
         if (report.disconnectedLoads.isNotEmpty()) {
@@ -166,12 +166,12 @@ object ExportUtils {
             heading("Cargas desconectadas / sem proteção")
             report.disconnectedLoads.forEach { load ->
                 ensureSpace(18f)
-                canvas.drawText("• \${load.loadName.ifBlank { load.loadKind.title }} — \${load.loadPowerW ?: "potência não informada"} W", 28f, y, bodyPaint)
+                canvas.drawText("• ${load.loadName.ifBlank { load.loadKind.title }} — ${load.loadPowerW ?: "potência não informada"} W", 28f, y, bodyPaint)
                 y += 16f
             }
         }
         document.finishPage(page)
-        val fileName = "\${safeFileName(projectName)}_relatorio_\${System.currentTimeMillis()}.pdf"
+        val fileName = "${safeFileName(projectName)}_relatorio_${System.currentTimeMillis()}.pdf"
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, fileName)
         FileOutputStream(file).use { document.writeTo(it) }
