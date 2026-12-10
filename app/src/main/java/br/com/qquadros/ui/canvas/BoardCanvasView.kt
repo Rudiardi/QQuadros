@@ -977,15 +977,25 @@ class BoardCanvasView(context: Context) : View(context) {
             canvas.drawPath(roundedWirePath(route.points, 16f), foreground)
             return
         }
-        // Mantém a indicação tracejada nos raros trechos que atravessam obstáculos.
-        for (index in 0 until route.points.lastIndex) {
-            val segment = listOf(route.points[index], route.points[index + 1])
-            val path = roundedWirePath(segment, 0f)
+        // Preserva as curvas nos trechos livres e mantém tracejado apenas no trecho
+        // que inevitavelmente atravessa uma carcaça.
+        behindWirePaint.color = (foreground.color and 0x00FFFFFF) or (118 shl 24)
+        behindWirePaint.strokeWidth = foreground.strokeWidth
+        var index = 0
+        while (index < route.points.lastIndex) {
             if (index in route.behindSegments) {
-                behindWirePaint.color = (foreground.color and 0x00FFFFFF) or (118 shl 24)
-                behindWirePaint.strokeWidth = foreground.strokeWidth
-                canvas.drawPath(path, behindWirePaint)
-            } else canvas.drawPath(path, foreground)
+                val segment = Path().apply {
+                    moveTo(route.points[index].x, route.points[index].y)
+                    lineTo(route.points[index + 1].x, route.points[index + 1].y)
+                }
+                canvas.drawPath(segment, behindWirePaint)
+                index++
+            } else {
+                val first = index
+                while (index < route.points.lastIndex && index !in route.behindSegments) index++
+                val run = route.points.subList(first, index + 1)
+                canvas.drawPath(roundedWirePath(run, 16f), foreground)
+            }
         }
     }
 
