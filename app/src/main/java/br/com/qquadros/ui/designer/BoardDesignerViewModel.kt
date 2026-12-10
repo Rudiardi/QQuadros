@@ -10,6 +10,8 @@ import br.com.qquadros.domain.model.CanvasTheme
 import br.com.qquadros.domain.model.DeviceKind
 import br.com.qquadros.domain.model.ElementType
 import br.com.qquadros.domain.model.ProjectLockState
+import br.com.qquadros.domain.model.LoadKind
+import br.com.qquadros.domain.model.SupplyType
 import br.com.qquadros.ui.canvas.BoardCanvasView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +42,11 @@ class BoardDesignerViewModel(
     val wirePathEditMode = MutableStateFlow(false)
     val pendingKind = MutableStateFlow<DeviceKind?>(null)
     val pendingElementType = MutableStateFlow<ElementType?>(null)
+    val pendingLoadKind = MutableStateFlow(LoadKind.OTHER)
+    val showLoadDataSheet = MutableStateFlow(false)
+    val showCircuitResults = MutableStateFlow(false)
+    val voltage = MutableStateFlow(220)
+    val supplyType = MutableStateFlow(SupplyType.MONOPHASE)
     val showPalette = MutableStateFlow(false)
     val showProperties = MutableStateFlow(false)
     val selectedElement = MutableStateFlow<BoardElement?>(null)
@@ -98,7 +105,9 @@ class BoardDesignerViewModel(
             isLocked.value = project.isLocked
             val scene = decodeScene(project.sceneJson) ?: return@launch
             canvasTheme.value = scene.theme
-            canvasView?.loadElements(scene.elements, scene.wires)
+            voltage.value = scene.voltage
+            supplyType.value = scene.supplyType
+            canvasView?.loadElements(scene.elements, scene.wires, scene.voltage, scene.supplyType)
             updateStats()
         }
     }
@@ -106,9 +115,13 @@ class BoardDesignerViewModel(
     fun attachCanvas(view: BoardCanvasView) {
         canvasView = view
         view.onSceneChanged = { markDirty() }
-        view.onPendingConsumed = {
+        view.supplyVoltage = voltage.value
+        view.supplyType = supplyType.value
+        view.onPendingConsumed = { element ->
             pendingKind.value = null
             pendingElementType.value = null
+            selectedElement.value = element
+            if (element.type == ElementType.LOAD) showLoadDataSheet.value = true
         }
         view.onWireLongPress = { wire ->
             selectedWire.value = wire.copy()
@@ -128,7 +141,9 @@ class BoardDesignerViewModel(
             project?.let {
                 val scene = decodeScene(it.sceneJson)
                 if (scene != null) {
-                    view.loadElements(scene.elements, scene.wires)
+                    voltage.value = scene.voltage
+                    supplyType.value = scene.supplyType
+                    view.loadElements(scene.elements, scene.wires, scene.voltage, scene.supplyType)
                     updateStats()
                 }
             }
@@ -175,7 +190,7 @@ class BoardDesignerViewModel(
 
     fun currentScene(): BoardScene {
         val view = canvasView ?: return BoardScene()
-        return BoardScene(elements = view.elements.toList(), wires = view.wires.toList(), theme = canvasTheme.value, showGrid = showGrid.value)
+        return BoardScene(elements = view.elements.toList(), wires = view.wires.toList(), theme = canvasTheme.value, showGrid = showGrid.value, voltage = voltage.value, supplyType = supplyType.value)
     }
 
     fun currentSceneJson(): String = br.com.qquadros.domain.model.SceneCodec.encode(currentScene())
@@ -183,7 +198,7 @@ class BoardDesignerViewModel(
     fun importSceneFromJson(json: String) {
         // Cena inválida não limpa o canvas atual.
         val scene = decodeScene(json) ?: return
-        canvasView?.let { v -> v.loadElements(scene.elements, scene.wires); canvasTheme.value = scene.theme; v.theme = scene.theme; markDirty() }
+        canvasView?.let { v -> v.loadElements(scene.elements, scene.wires, scene.voltage, scene.supplyType); canvasTheme.value = scene.theme; voltage.value = scene.voltage; supplyType.value = scene.supplyType; v.theme = scene.theme; markDirty() }
     }
 
     private fun updateStats() {
@@ -255,6 +270,12 @@ class BoardDesignerViewModel(
         wireMode.value = false
         canvasView?.wireMode = false
     }
+    fun setPendingLoadKind(kind: LoadKind) {
+        pendingLoadKind.value = kind
+        setPendingElementType(ElementType.LOAD)
+        canvasView?.pendingLoadKind = kind
+    }
+
     fun setPendingElementType(type: ElementType?) {
         pendingElementType.value = type
         pendingKind.value = null
@@ -273,6 +294,31 @@ class BoardDesignerViewModel(
     fun selectAll() { canvasView?.selectAll() }
     fun clearSelection() { canvasView?.clearSelection() }
     fun fitView() { canvasView?.fitView() }
+
+    fun updateLoadData(name: String, powerW: Int?, lengthM: Double?, demand: Float, cosPhiValue: Float, phaseValue: br.com.qquadros.domain.model.LoadPhase) {
+        updateSelectedElement { element ->
+            element.loadName = name
+            element.label = name
+            element.loadPowerW = powerW
+            element.cableLengthM = lengthM
+            element.demandFactor = demand
+            element.cosPhi = cosPhiValue
+            element.phase = phaseValue
+        }
+        showLoadDataSheet.value = false
+    }
+
+    fun setSupply(volts: Int, type: SupplyType) {
+        val view = canvasView ?: return
+        view.beginEdit()
+        voltage.value = volts.coerceIn(1, 1000)
+        supplyType.value = type
+        view.supplyVoltage = voltage.value
+        view.supplyType = type
+        view.invalidate()
+        view.endEdit()
+        markDirty()
+    }
 
     fun updateSelectedElement(block: (BoardElement) -> Unit) {
         selectedElement.value?.let { el ->
