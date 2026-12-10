@@ -25,8 +25,8 @@ android {
         applicationId = "br.com.qquadros"
         minSdk = 28
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.1.21"
+        versionCode = 12
+        versionName = "0.1.22"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -125,4 +125,7 @@ dependencies {
 
     // ExifInterface
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+
+    // Testes JVM do domínio (cálculos sem dependência Android)
+    testImplementation("junit:junit:4.13.2")
 }
