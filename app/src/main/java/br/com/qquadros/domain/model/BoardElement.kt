@@ -65,6 +65,23 @@ data class BoardElement(
         val pole = (contactIndex / 2).coerceIn(0, poles.coerceIn(1, 8) - 1)
         val isOutput = contactIndex % 2 != 0
         val hasNeutralPole = kind?.name?.contains("1PN") == true || poles == 4
+        if (type == ElementType.LOAD) {
+            return if (loadPhases >= 3) {
+                when (contactIndex) {
+                    0 -> "L1"
+                    1 -> "L2"
+                    2 -> "L3"
+                    3 -> "N"
+                    else -> "—"
+                }
+            } else {
+                when (contactIndex) {
+                    0 -> "L"
+                    1 -> "N"
+                    else -> "—"
+                }
+            }
+        }
         if (type == ElementType.SOURCE) {
             if (sourceSupplyType == SupplyType.MONOPHASE) return if (pole == 0) "L" else "N"
             if (pole == 3) return "N"
