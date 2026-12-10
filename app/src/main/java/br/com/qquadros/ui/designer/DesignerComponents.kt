@@ -298,6 +298,7 @@ fun CanvasSettingsSheet(
     theme: br.com.qquadros.domain.model.CanvasTheme,
     onTheme: (br.com.qquadros.domain.model.CanvasTheme) -> Unit,
     onGrid: () -> Unit,
+    showGrid: Boolean = true,
     voltage: Int = 220,
     supplyType: br.com.qquadros.domain.model.SupplyType = br.com.qquadros.domain.model.SupplyType.MONOPHASE,
     onSupply: (Int, br.com.qquadros.domain.model.SupplyType) -> Unit = { _, _ -> }
@@ -306,6 +307,9 @@ fun CanvasSettingsSheet(
     var selectedSupply by remember(supplyType) { mutableStateOf(supplyType) }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Configurações do canvas", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = showGrid, onClick = onGrid, label = { Text("Grade CAD") })
+        }
         Text("Alimentação do quadro", style = MaterialTheme.typography.titleMedium)
         Text("Tensão de referência", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
