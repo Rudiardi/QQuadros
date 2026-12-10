@@ -45,15 +45,15 @@ fun SettingsScreen(prefs: AppPreferences, onBack: () -> Unit) {
                 }
             }
             HorizontalDivider()
-            SettingRow("Mostrar grade", settings.showGrid) { v -> scope.launch { prefs.setShowGrid(v) } }
-            SettingRow("Encaixar na grade", settings.snapToGrid) { v -> scope.launch { prefs.setSnapGrid(v) } }
-            SettingRow("Encaixar no trilho", settings.snapToRail) { v -> scope.launch { prefs.setSnapRail(v) } }
-            SettingRow("Salvamento automatico", settings.autoSave) { v -> scope.launch { prefs.setAutoSave(v) } }
-            SettingRow("Vibracao/haptico", settings.hapticFeedback) { v -> scope.launch { prefs.setHaptic(v) } }
+            SettingRow(stringResource(R.string.show_grid), settings.showGrid) { v -> scope.launch { prefs.setShowGrid(v) } }
+            SettingRow(stringResource(R.string.snap_grid), settings.snapToGrid) { v -> scope.launch { prefs.setSnapGrid(v) } }
+            SettingRow(stringResource(R.string.snap_rail), settings.snapToRail) { v -> scope.launch { prefs.setSnapRail(v) } }
+            SettingRow(stringResource(R.string.auto_save), settings.autoSave) { v -> scope.launch { prefs.setAutoSave(v) } }
+            SettingRow(stringResource(R.string.haptic), settings.hapticFeedback) { v -> scope.launch { prefs.setHaptic(v) } }
             HorizontalDivider()
             Text(stringResource(R.string.default_canvas), style = MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("LIGHT" to "Claro", "DARK" to "Escuro", "BLUEPRINT" to "Blueprint").forEach { (code, label) ->
+                listOf("LIGHT" to stringResource(R.string.light), "DARK" to stringResource(R.string.dark), "BLUEPRINT" to stringResource(R.string.blueprint)).forEach { (code, label) ->
                     androidx.compose.material3.FilterChip(selected = settings.canvasTheme == code,
                         onClick = { scope.launch { prefs.setTheme(code) } }, label = { Text(label) })
                 }
