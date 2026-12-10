@@ -118,6 +118,16 @@ class BoardCanvasView(context: Context) : View(context) {
     private var editSnapshot: String? = null
     private var lastScaleFocusX = 0f
     private var lastScaleFocusY = 0f
+    // Cache em coordenadas de cena: zoom/pan não invalidam rotas.
+    private var sceneRouteVersion = 0L
+    private var cachedRouteVersion = -1L
+    private var wireRouteCache: Map<String, WireRoute> = emptyMap()
+
+    fun invalidateWireRouteCache() {
+        sceneRouteVersion++
+        cachedRouteVersion = -1L
+        wireRouteCache = emptyMap()
+    }
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
@@ -295,6 +305,7 @@ class BoardCanvasView(context: Context) : View(context) {
     fun loadElements(items: List<BoardElement>, wireList: List<BoardWire>, voltage: Int = supplyVoltage, supply: SupplyType = supplyType) {
         elements.clear(); elements.addAll(items.map { it.copy() })
         wires.clear(); wires.addAll(wireList.map { it.copy() })
+        invalidateWireRouteCache()
         supplyVoltage = voltage
         supplyType = supply
         history.clear(); redoStack.clear()
@@ -313,11 +324,12 @@ class BoardCanvasView(context: Context) : View(context) {
         val scene = br.com.qquadros.domain.model.SceneCodec.decode(raw)
         elements.clear(); elements.addAll(scene.elements)
         wires.clear(); wires.addAll(scene.wires)
+        invalidateWireRouteCache()
         supplyVoltage = scene.voltage
         supplyType = scene.supplyType
         invalidate()
     }
-    private fun changed() { invalidate(); onSceneChanged?.invoke() }
+    private fun changed() { invalidateWireRouteCache(); invalidate(); onSceneChanged?.invoke() }
 
     private fun wx(x: Float) = (x - offsetX) / scale
     private fun wy(y: Float) = (y - offsetY) / scale
@@ -415,7 +427,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 c.drawRoundRect(railRect, 8f, 8f, snapRailPaint)
             }
         }
-        val routedWires = calculateWireRoutes(byId)
+        val routedWires = cachedWireRoutes(byId)
         // Camada 2: componentes, barramentos, etiquetas e demais elementos.
         elements.filter { !isRailElement(it) }.forEach { e -> drawElement(c, e) }
         // Camada 3: condutores por cima dos componentes. O roteador evita as carcaças;
@@ -663,6 +675,13 @@ class BoardCanvasView(context: Context) : View(context) {
      * Os caminhos já calculados viram restrições de congestionamento para os seguintes.
      * A ordem é estável para que a mesma cena sempre produza o mesmo desenho.
      */
+    private fun cachedWireRoutes(byId: Map<String, BoardElement>): Map<String, WireRoute> {
+        if (cachedRouteVersion == sceneRouteVersion) return wireRouteCache
+        wireRouteCache = calculateWireRoutes(byId)
+        cachedRouteVersion = sceneRouteVersion
+        return wireRouteCache
+    }
+
     private fun calculateWireRoutes(byId: Map<String, BoardElement>): Map<String, WireRoute> {
         val ordered = wires.mapNotNull { wire ->
             val from = byId[wire.fromId] ?: return@mapNotNull null
@@ -685,15 +704,24 @@ class BoardCanvasView(context: Context) : View(context) {
                 it.id != from.id && it.id != to.id && !isRailElement(it)
             }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
             val route = if (wire.bendX != null && wire.bendY != null) {
-                WireRoute(listOf(
-                    android.graphics.PointF(start.first, start.second),
-                    android.graphics.PointF(startExit.first, startExit.second),
-                    android.graphics.PointF(wire.bendX!!, startExit.second),
-                    android.graphics.PointF(wire.bendX!!, wire.bendY!!),
-                    android.graphics.PointF(endExit.first, wire.bendY!!),
-                    android.graphics.PointF(endExit.first, endExit.second),
-                    android.graphics.PointF(end.first, end.second)
-                ))
+                // Waypoint manual obrigatório, mas os dois lados são roteados por A*.
+                val waypoint = android.graphics.PointF(wire.bendX!!, wire.bendY!!)
+                obstacles.firstOrNull { it.contains(waypoint.x, waypoint.y) }?.let { obstacle ->
+                    val candidates = listOf(
+                        android.graphics.PointF(obstacle.left - 10f, waypoint.y),
+                        android.graphics.PointF(obstacle.right + 10f, waypoint.y),
+                        android.graphics.PointF(waypoint.x, obstacle.top - 10f),
+                        android.graphics.PointF(waypoint.x, obstacle.bottom + 10f)
+                    )
+                    candidates.minByOrNull { p -> kotlin.math.hypot((p.x - waypoint.x).toDouble(), (p.y - waypoint.y).toDouble()) }
+                        ?.let { waypoint.set(it.x, it.y) }
+                }
+                val occupied = result.values.map { it.points.drop(1).dropLast(1) }
+                val firstLeg = WireRouter.route(android.graphics.PointF(startExit.first, startExit.second), waypoint, obstacles, occupied)
+                val secondLeg = WireRouter.route(waypoint, android.graphics.PointF(endExit.first, endExit.second), obstacles, occupied + listOf(firstLeg.points))
+                val joined = listOf(android.graphics.PointF(start.first, start.second), android.graphics.PointF(startExit.first, startExit.second)) +
+                    firstLeg.points.drop(1) + secondLeg.points.drop(1) + listOf(android.graphics.PointF(end.first, end.second))
+                WireRoute(joined, (firstLeg.behindSegments.map { it + 1 } + secondLeg.behindSegments.map { it + firstLeg.points.size }).toSet())
             } else routeBetweenTerminals(
                 android.graphics.PointF(start.first, start.second),
                 android.graphics.PointF(startExit.first, startExit.second),
@@ -817,7 +845,7 @@ class BoardCanvasView(context: Context) : View(context) {
 
     private fun wireAt(x: Float, y: Float): BoardWire? {
         val byId = elements.associateBy { it.id }
-        val routes = calculateWireRoutes(byId)
+        val routes = cachedWireRoutes(byId)
         val hits = wires.mapNotNull { wire ->
             val route = routes[wire.id] ?: return@mapNotNull null
             val tolerance = maxOf(24f, wireStrokeWidth(wire.section) * .5f + 14f) / scale.coerceAtLeast(.25f)
@@ -1064,6 +1092,7 @@ class BoardCanvasView(context: Context) : View(context) {
                     if (activeWire != null) {
                         activeWire.bendX = x
                         activeWire.bendY = y
+                        invalidateWireRouteCache()
                         dragStarted = true
                         invalidate()
                     }
@@ -1099,6 +1128,7 @@ class BoardCanvasView(context: Context) : View(context) {
                             item.x += moveX
                             item.y += moveY
                         }
+                        invalidateWireRouteCache()
                         lastX = x; lastY = y
                         invalidate()
                     }
