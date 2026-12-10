@@ -454,13 +454,13 @@ object DeviceVectorRenderer {
         label(canvas, e.ratedCurrent.toString() + "A  " + e.rcdType.name, r.centerX(), r.top + 37f, 8f)
         if (e.kind?.name?.startsWith("AFDD") == true) {
             val ax = r.centerX()
-            canvas.drawCircle(ax, r.centerY() + 5f, 10f, stroke(0xFFB56B24.toInt(), 1.5f))
+            hardwareOval(canvas, ax, r.centerY() + 5f, 10f, stroke(0xFFB56B24.toInt(), 1.5f))
             canvas.drawLine(ax - 7f, r.centerY() - 2f, ax + 7f, r.centerY() + 12f, stroke(0xFFB56B24.toInt(), 1.5f))
             label(canvas, "ARC", ax, r.bottom - 16f, 6f, 0xFF8A561F.toInt())
         }
         val bx = r.left + 17f
-        canvas.drawCircle(bx, r.centerY() + 7f, 8f, fill(0xFF1769AA.toInt()))
-        canvas.drawCircle(bx, r.centerY() + 7f, 8f, stroke(0xFF0D4779.toInt(), 1f))
+        hardwareOval(canvas, bx, r.centerY() + 7f, 8f, fill(0xFF1769AA.toInt()))
+        hardwareOval(canvas, bx, r.centerY() + 7f, 8f, stroke(0xFF0D4779.toInt(), 1f))
         label(canvas, "T", bx, r.centerY() + 10f, 9f, Color.WHITE)
         label(canvas, "TEST", bx + 20f, r.centerY() + 10f, 6f, 0xFF53616B.toInt())
         val cx = r.right - 17f
@@ -517,8 +517,8 @@ object DeviceVectorRenderer {
                 lineTo(cx + 7f, r.centerY() + 4f); lineTo(cx + 7f, r.bottom - 27f)
             }
             canvas.drawPath(path, stroke(0xFF37434C.toInt(), 1.2f))
-            canvas.drawCircle(cx - 7f, r.top + 27f, 2f, fill(0xFF37434C.toInt()))
-            canvas.drawCircle(cx + 7f, r.bottom - 27f, 2f, fill(0xFF37434C.toInt()))
+            hardwareOval(canvas, cx - 7f, r.top + 27f, 2f, fill(0xFF37434C.toInt()))
+            hardwareOval(canvas, cx + 7f, r.bottom - 27f, 2f, fill(0xFF37434C.toInt()))
         }
         canvas.drawRoundRect(RectF(r.centerX() - 13f, r.centerY() - 11f, r.centerX() + 13f, r.centerY() + 11f), 3f, 3f, fill(0xFFE2E6E9.toInt()))
         canvas.drawRoundRect(RectF(r.centerX() - 13f, r.centerY() - 11f, r.centerX() + 13f, r.centerY() + 11f), 3f, 3f, stroke(0xFF6C7780.toInt()))
@@ -541,7 +541,7 @@ object DeviceVectorRenderer {
         label(canvas, display, screen.centerX(), screen.centerY() + 4f, if (r.width() < 130f) 8f else 11f, 0xFF1E352C.toInt())
         label(canvas, if (e.kind?.name?.contains("VOLT") == true) "VOLT" else if (e.kind?.name?.contains("AMM") == true) "AMP" else "kWh",
             r.centerX(), r.top + 15f, 7f)
-        for (i in 0..1) canvas.drawCircle(r.centerX() - 7f + i * 14f, r.bottom - 20f, 3f, fill(0xFF65717A.toInt()))
+        for (i in 0..1) hardwareOval(canvas, r.centerX() - 7f + i * 14f, r.bottom - 20f, 3f, fill(0xFF65717A.toInt()))
         label(canvas, if (e.voltageSystem.name == "TRIPHASE") "3~" else "1~", r.centerX(), r.bottom - 9f, 6f)
     }
 
@@ -563,10 +563,10 @@ object DeviceVectorRenderer {
         for (i in 0 until count) {
             val cx = r.left + spacing * (i + 1)
             val cy = r.centerY() + 2f
-            canvas.drawCircle(cx, cy + 1f, 12f, fill(0xFF3B454D.toInt()))
-            canvas.drawCircle(cx, cy, 10f, fill(colors[i]))
-            canvas.drawCircle(cx - 2f, cy - 3f, 3f, fill(0x88FFFFFF.toInt()))
-            canvas.drawCircle(cx, cy, 10f, stroke(0xFF4E5961.toInt(), 1f))
+            hardwareOval(canvas, cx, cy + 1f, 12f, fill(0xFF3B454D.toInt()))
+            hardwareOval(canvas, cx, cy, 10f, fill(colors[i]))
+            hardwareOval(canvas, cx - 2f, cy - 3f, 3f, fill(0x88FFFFFF.toInt()))
+            hardwareOval(canvas, cx, cy, 10f, stroke(0xFF4E5961.toInt(), 1f))
         }
         label(canvas, e.label.ifBlank { "INDICADOR" }, r.centerX(), r.bottom - 3f, 5.5f, 0xFF5A6670.toInt())
     }
@@ -652,7 +652,7 @@ object DeviceVectorRenderer {
                 val step = r.width() / count
                 for (i in 0 until count) {
                     val cx = r.left + step * (i + .5f)
-                    canvas.drawCircle(cx, r.centerY(), 4f, fill(0xFF3A454D.toInt()))
+                    hardwareOval(canvas, cx, r.centerY(), 4f, fill(0xFF3A454D.toInt()))
                     screw(canvas, cx, r.centerY(), 3f)
                     terminal(canvas, cx, r.top + 8f, 3.5f)
                     terminal(canvas, cx, r.bottom - 8f, 3.5f)
@@ -671,7 +671,7 @@ object DeviceVectorRenderer {
         label(canvas, e.kind?.title ?: "COMANDO", cx, r.top + 12f, 6.5f, ink, true, r.width() - 6f)
         when {
             name.contains("TIMER") -> {
-                canvas.drawCircle(cx, cy, 13f, stroke(0xFF5A31F4.toInt(), 2f))
+                hardwareOval(canvas, cx, cy, 13f, stroke(0xFF5A31F4.toInt(), 2f))
                 canvas.drawLine(cx, cy, cx, cy - 8f, line)
                 canvas.drawLine(cx, cy, cx + 7f, cy + 4f, line)
                 label(canvas, "T", cx, cy + 4f, 10f, 0xFF5A31F4.toInt())
@@ -679,16 +679,16 @@ object DeviceVectorRenderer {
             name.contains("RELAY") -> {
                 canvas.drawRoundRect(RectF(cx - 13f, cy - 11f, cx + 13f, cy + 11f), 3f, 3f, stroke(0xFF5A31F4.toInt(), 2f))
                 canvas.drawLine(cx - 8f, cy + 5f, cx + 7f, cy - 5f, line)
-                canvas.drawCircle(cx - 8f, cy + 5f, 2f, fill(ink))
-                canvas.drawCircle(cx + 8f, cy - 5f, 2f, fill(ink))
+                hardwareOval(canvas, cx - 8f, cy + 5f, 2f, fill(ink))
+                hardwareOval(canvas, cx + 8f, cy - 5f, 2f, fill(ink))
             }
             name.contains("SELECTOR") -> {
-                canvas.drawCircle(cx, cy, 12f, stroke(ink, 2f))
+                hardwareOval(canvas, cx, cy, 12f, stroke(ink, 2f))
                 canvas.drawLine(cx, cy, cx + 8f, cy - 8f, line)
-                canvas.drawCircle(cx, cy, 2.5f, fill(ink))
+                hardwareOval(canvas, cx, cy, 2.5f, fill(ink))
             }
             else -> {
-                canvas.drawCircle(cx, cy, 11f, stroke(ink, 2f))
+                hardwareOval(canvas, cx, cy, 11f, stroke(ink, 2f))
                 canvas.drawLine(cx - 7f, cy + 6f, cx + 7f, cy - 6f, line)
                 if (name.endsWith("_NC")) canvas.drawLine(cx - 9f, cy - 10f, cx + 9f, cy + 10f, stroke(0xFFD04444.toInt(), 1.8f))
             }
