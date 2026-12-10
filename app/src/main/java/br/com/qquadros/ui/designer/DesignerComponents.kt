@@ -56,6 +56,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import br.com.qquadros.R
 import androidx.compose.ui.unit.dp
 import br.com.qquadros.data.repo.ProjectRepository
 import br.com.qquadros.domain.model.DeviceCategory
@@ -424,16 +426,16 @@ fun LoadDataSheet(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Dados da carga", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.load_data), style = MaterialTheme.typography.titleLarge)
         Text(element.loadKind.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Equipamento / identificação") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = power, onValueChange = { power = it.filter(Char::isDigit).take(7) }, label = { Text("Potência (W)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = length, onValueChange = { length = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) }, label = { Text("Distância até o disjuntor (m)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.load_equipment)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = power, onValueChange = { power = it.filter(Char::isDigit).take(7) }, label = { Text(stringResource(R.string.load_power_w)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = length, onValueChange = { length = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(8) }, label = { Text(stringResource(R.string.load_cable_length)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(value = demand, onValueChange = { demand = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5) }, label = { Text("Fator de demanda") }, singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(value = cosPhi, onValueChange = { cosPhi = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5) }, label = { Text("cos φ") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(value = demand, onValueChange = { demand = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5) }, label = { Text(stringResource(R.string.load_demand_factor)) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(value = cosPhi, onValueChange = { cosPhi = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5) }, label = { Text(stringResource(R.string.load_power_factor)) }, singleLine = true, modifier = Modifier.weight(1f))
         }
-        Text("Fase", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.load_phase), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LoadPhase.entries.forEach { item ->
                 FilterChip(selected = phase == item, onClick = { phase = item }, label = { Text(item.name) })
@@ -453,7 +455,7 @@ fun LoadDataSheet(
                     )
                 },
                 modifier = Modifier.weight(1f)
-            ) { Text("Salvar carga") }
+            ) { Text(stringResource(R.string.save_load)) }
         }
     }
 }
