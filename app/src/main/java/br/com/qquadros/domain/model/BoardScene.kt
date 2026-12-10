@@ -12,7 +12,10 @@ data class BoardScene(
     var showGrid: Boolean = true,
     var railCount: Int = 3,
     var width: Float = 0f,
-    var height: Float = 0f
+    var height: Float = 0f,
+    // Defaults mantêm compatibilidade com projetos e QR codes antigos.
+    var voltage: Int = 220,
+    var supplyType: SupplyType = SupplyType.MONOPHASE
 ) {
     fun toMutable(): BoardScene = copy(
         elements = elements.map { it.copy() },
