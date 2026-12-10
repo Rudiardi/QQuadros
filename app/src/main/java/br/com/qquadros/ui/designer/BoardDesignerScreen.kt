@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Undo
@@ -54,6 +55,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import br.com.qquadros.domain.calc.CalculationReport
+import br.com.qquadros.domain.calc.ElectricalCalculator
 import br.com.qquadros.domain.model.CanvasTheme
 import br.com.qquadros.domain.model.LabelStyle
 import br.com.qquadros.domain.model.RcdType
@@ -91,6 +94,11 @@ fun BoardDesignerScreen(
     val pendingElementType by vm.pendingElementType.collectAsState()
     val showPalette by vm.showPalette.collectAsState()
     val showProperties by vm.showProperties.collectAsState()
+    val showLoadDataSheet by vm.showLoadDataSheet.collectAsState()
+    val showCircuitResults by vm.showCircuitResults.collectAsState()
+    val voltage by vm.voltage.collectAsState()
+    val supplyType by vm.supplyType.collectAsState()
+    var calculationReport by remember { mutableStateOf<CalculationReport?>(null) }
     val selected by vm.selectedElement.collectAsState()
     val stats by vm.stats.collectAsState()
     val multiSelect by vm.multiSelect.collectAsState()
@@ -168,6 +176,11 @@ fun BoardDesignerScreen(
             CircleIconButton(Icons.Default.Undo, "Desfazer", { vm.undo() }, size = 36)
             Spacer(Modifier.width(4.dp))
             CircleIconButton(Icons.Default.Redo, "Refazer", { vm.redo() }, size = 36)
+            Spacer(Modifier.width(4.dp))
+            CircleIconButton(Icons.Default.PlayArrow, "Calcular e adequar circuitos", {
+                calculationReport = ElectricalCalculator.calculate(vm.currentScene())
+                vm.showCircuitResults.value = true
+            }, size = 36)
         }
 
         Box(
@@ -205,7 +218,10 @@ fun BoardDesignerScreen(
                 } else {
                     SelectionPanel(
                         element = selected!!,
-                        onEdit = { vm.showProperties.value = true },
+                        onEdit = {
+                            if (selected!!.type == br.com.qquadros.domain.model.ElementType.LOAD) vm.showLoadDataSheet.value = true
+                            else vm.showProperties.value = true
+                        },
                         onDuplicate = { vm.duplicateSelected() },
                         onRotate = { vm.rotateSelected() },
                         onLock = { vm.toggleSelectedLock() },
@@ -304,7 +320,11 @@ fun BoardDesignerScreen(
 
     if (showPalette) {
         ModalBottomSheet(onDismissRequest = { vm.hidePalette() }) {
-            PaletteSheetContent(onPickKind = { vm.setPendingKind(it); vm.hidePalette() }, onPickElementType = { vm.setPendingElementType(it); vm.hidePalette() })
+            PaletteSheetContent(
+                onPickKind = { vm.setPendingKind(it); vm.hidePalette() },
+                onPickElementType = { vm.setPendingElementType(it); vm.hidePalette() },
+                onPickLoadKind = { vm.setPendingLoadKind(it); vm.hidePalette() }
+            )
         }
     }
 
@@ -390,7 +410,41 @@ fun BoardDesignerScreen(
 
     if (showSettingsSheet) {
         ModalBottomSheet(onDismissRequest = { vm.hideSettings() }) {
-            CanvasSettingsSheet(theme = theme, onTheme = { vm.setTheme(it) }, onGrid = { vm.toggleGrid() })
+            CanvasSettingsSheet(
+                theme = theme,
+                onTheme = { vm.setTheme(it) },
+                onGrid = { vm.toggleGrid() },
+                voltage = voltage,
+                supplyType = supplyType,
+                onSupply = { volts, type -> vm.setSupply(volts, type) }
+            )
+        }
+    }
+
+
+    if (showLoadDataSheet && selected != null && selected.type == br.com.qquadros.domain.model.ElementType.LOAD) {
+        ModalBottomSheet(onDismissRequest = { vm.showLoadDataSheet.value = false }) {
+            LoadDataSheet(
+                element = selected!!,
+                onDismiss = { vm.showLoadDataSheet.value = false },
+                onSave = { loadName, power, length, demand, cosPhi, phase ->
+                    vm.updateLoadData(loadName, power, length, demand, cosPhi, phase)
+                }
+            )
+        }
+    }
+
+    if (showCircuitResults && calculationReport != null) {
+        ModalBottomSheet(onDismissRequest = { vm.showCircuitResults.value = false }) {
+            CircuitResultsSheet(
+                report = calculationReport!!,
+                voltage = voltage,
+                onDismiss = { vm.showCircuitResults.value = false },
+                onApply = { criterion ->
+                    vm.applyAdequacy(calculationReport!!, criterion)
+                    vm.showCircuitResults.value = false
+                }
+            )
         }
     }
 
