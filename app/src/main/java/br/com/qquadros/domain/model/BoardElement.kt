@@ -100,8 +100,13 @@ data class BoardElement(
         return (if (isOutput) "T" else "L") + (pole + 1)
     }
 
+    /** Barramentos N/PE são nós equipotenciais com seis bornes em uma única face. */
+    val terminalCount: Int
+        get() = if (kind == DeviceKind.BUSBAR_NEUTRAL || kind == DeviceKind.BUSBAR_GROUND) 6
+        else poles.coerceIn(1, 8) * 2
+
     fun hasTerminal(contactIndex: Int): Boolean =
-        contactIndex in 0 until (poles.coerceIn(1, 8) * 2)
+        contactIndex in 0 until terminalCount
 
     val category: DeviceCategory
         get() = when (type) {
