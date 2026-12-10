@@ -214,6 +214,21 @@ class BoardCanvasView(context: Context) : View(context) {
     fun undo() { if (history.isNotEmpty()) { redoStack.addLast(snapshot()); restore(history.removeLast()); changed() } }
     fun redo() { if (redoStack.isNotEmpty()) { history.addLast(snapshot()); restore(redoStack.removeLast()); changed() } }
 
+    /** Recalcula toda a fiação em uma única operação de Undo, descartando waypoints manuais. */
+    fun reorganizeWiring() {
+        if (wires.isEmpty()) return
+        beginEdit()
+        wires.forEach { wire -> wire.bendX = null; wire.bendY = null }
+        invalidateWireRouteCache()
+        // Passada 1: roteamento determinístico longest-first.
+        cachedWireRoutes(elements.associateBy { it.id })
+        // Passada 2: força a reconstrução global a partir da mesma cena limpa,
+        // garantindo que nenhuma rota antiga/manual permaneça no cache.
+        invalidateWireRouteCache()
+        cachedWireRoutes(elements.associateBy { it.id })
+        endEdit()
+    }
+
     fun deleteSelected() {
         if (selectedIds.isEmpty()) return
         val deletableIds = elements.filter { it.id in selectedIds && !it.locked }.map { it.id }.toSet()
