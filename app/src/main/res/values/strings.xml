@@ -50,4 +50,8 @@
     <string name="board_bom">BOM do quadro</string>
     <string name="technical_report">Relatório técnico (PDF)</string>
     <string name="circuits_bom_csv">Circuitos e BOM (CSV)</string>
+    <string name="language">Idioma</string>
+    <string name="default_canvas">Canvas padrão</string>
+    <string name="default_wire_color">Cor de fio padrão: %1$s</string>
+    <string name="default_wire_section">Seção padrão: %1$s mm²</string>
 </resources>
