@@ -120,7 +120,7 @@ object ElectricalCalculator {
         val power = load.loadPowerW?.takeIf { it > 0 } ?: return null
         val cosPhi = load.cosPhi.coerceIn(0.1f, 1f).toDouble()
         val demand = load.demandFactor.coerceIn(0f, 1.5f).toDouble()
-        val threePhase = scene.supplyType == SupplyType.THREE_PHASE && load.poles >= 3
+        val threePhase = scene.supplyType == SupplyType.THREE_PHASE && load.loadPhases >= 3
         val voltage = scene.voltage.coerceAtLeast(1).toDouble()
         val divisor = if (threePhase) sqrt(3.0) * voltage * cosPhi else voltage * cosPhi
         val current = power * demand / divisor
@@ -147,13 +147,20 @@ object ElectricalCalculator {
         val phases = mutableMapOf(LoadPhase.L1 to 0.0, LoadPhase.L2 to 0.0, LoadPhase.L3 to 0.0)
         loads.forEach { load ->
             val watts = (load.loadPowerW ?: 0).coerceAtLeast(0).toDouble() * load.demandFactor.coerceAtLeast(0f).toDouble()
-            val phase = when (load.phase) {
-                LoadPhase.L1 -> LoadPhase.L1
-                LoadPhase.L2 -> LoadPhase.L2
-                LoadPhase.L3 -> LoadPhase.L3
-                LoadPhase.AUTO -> phases.minByOrNull { it.value }?.key ?: LoadPhase.L1
+            if (load.loadPhases >= 3) {
+                val share = watts / 3.0
+                LoadPhase.entries.filter { it != LoadPhase.AUTO }.forEach { phase ->
+                    phases[phase] = phases.getValue(phase) + share
+                }
+            } else {
+                val phase = when (load.phase) {
+                    LoadPhase.L1 -> LoadPhase.L1
+                    LoadPhase.L2 -> LoadPhase.L2
+                    LoadPhase.L3 -> LoadPhase.L3
+                    LoadPhase.AUTO -> phases.minByOrNull { it.value }?.key ?: LoadPhase.L1
+                }
+                phases[phase] = phases.getValue(phase) + watts
             }
-            phases[phase] = phases.getValue(phase) + watts
         }
         val values = phases.values
         val average = values.average()
