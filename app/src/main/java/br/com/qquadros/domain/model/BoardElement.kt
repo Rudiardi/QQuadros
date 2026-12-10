@@ -38,7 +38,8 @@ data class BoardElement(
     var cosPhi: Float = 1f,
     var phase: LoadPhase = LoadPhase.AUTO,
     var loadName: String = "",
-    var loadKind: LoadKind = LoadKind.OTHER
+    var loadKind: LoadKind = LoadKind.OTHER,
+    var loadPhases: Int = 1
 ) {
     val modules: Int
         get() = when (type) {
