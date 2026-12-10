@@ -68,8 +68,8 @@ enum class DeviceKind(
     BUSBAR_COMB_4P("Barramento pente 4P", 4, DeviceCategory.BUSBARS, 4),
     BUSBAR_SCREW("Barramento parafuso", 2, DeviceCategory.BUSBARS, 2),
     BUSBAR_CLAMP("Barramento autoclampante", 3, DeviceCategory.BUSBARS, 3),
-    BUSBAR_NEUTRAL("Barramento de neutro (azul)", 8, DeviceCategory.BUSBARS, 8),
-    BUSBAR_GROUND("Barramento de aterramento (verde)", 8, DeviceCategory.BUSBARS, 8),
+    BUSBAR_NEUTRAL("Barramento de neutro 6 vias (azul)", 4, DeviceCategory.BUSBARS, 6),
+    BUSBAR_GROUND("Barramento de aterramento 6 vias (verde)", 4, DeviceCategory.BUSBARS, 6),
 
     CONTROL_SWITCH_NO("Interruptor de comando NA", 1, DeviceCategory.CONTROLS, 1),
     CONTROL_SWITCH_NC("Interruptor de comando NF", 1, DeviceCategory.CONTROLS, 1),
