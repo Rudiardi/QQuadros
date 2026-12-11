@@ -27,6 +27,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -127,6 +128,10 @@ class BoardCanvasView(context: Context) : View(context) {
     private val history = ArrayDeque<String>()
     private val redoStack = ArrayDeque<String>()
     private var editSnapshot: String? = null
+    private var dirtySinceSnapshot = true
+    private val sceneRestoreScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var sceneRestoreJob: Job? = null
+    private var isRestoringHistory = false
     private var lastScaleFocusX = 0f
     private var lastScaleFocusY = 0f
     // Rotas são publicadas como snapshot; onDraw nunca executa A*.
@@ -195,6 +200,7 @@ class BoardCanvasView(context: Context) : View(context) {
     fun invalidateWireRouteCache() {
         sceneRouteVersion++
         dirtyWireIds.clear()
+        dirtySinceSnapshot = true
         requestRouteRecalculation(full = true)
     }
 
@@ -203,6 +209,7 @@ class BoardCanvasView(context: Context) : View(context) {
         val affectedWireIds = wireIdsConnectedTo(wires, elementIds)
         if (affectedWireIds.isEmpty()) return
         dirtyWireIds.addAll(affectedWireIds)
+        dirtySinceSnapshot = true
         sceneRouteVersion++
         requestRouteRecalculation(full = false)
     }
@@ -305,8 +312,17 @@ class BoardCanvasView(context: Context) : View(context) {
         }
     }
 
-    fun undo() { if (history.isNotEmpty()) { redoStack.addLast(snapshot()); restore(history.removeLast()); changed() } }
-    fun redo() { if (redoStack.isNotEmpty()) { history.addLast(snapshot()); restore(redoStack.removeLast()); changed() } }
+    fun undo() {
+        if (isRestoringHistory || history.isEmpty()) return
+        redoStack.addLast(snapshot())
+        restore(history.removeLast())
+    }
+
+    fun redo() {
+        if (isRestoringHistory || redoStack.isEmpty()) return
+        history.addLast(snapshot())
+        restore(redoStack.removeLast())
+    }
 
     /** Recalcula toda a fiação em uma única operação de Undo, descartando waypoints manuais. */
     fun reorganizeWiring() {
@@ -412,6 +428,8 @@ class BoardCanvasView(context: Context) : View(context) {
         supplyVoltage = voltage
         supplyType = supply
         history.clear(); redoStack.clear()
+        // A cena recém-carregada ainda precisa ser capturada antes da primeira edição.
+        dirtySinceSnapshot = true
         fitView()
     }
 
@@ -419,20 +437,39 @@ class BoardCanvasView(context: Context) : View(context) {
         br.com.qquadros.domain.model.BoardScene(elements = elements, wires = wires, theme = theme, showGrid = showGrid, voltage = supplyVoltage, supplyType = supplyType)
     )
     private fun pushHistory() {
-        history.addLast(snapshot())
-        while (history.size > 80) history.removeFirst()
+        if (dirtySinceSnapshot) {
+            history.addLast(snapshot())
+            while (history.size > 80) history.removeFirst()
+        }
+        dirtySinceSnapshot = false
         redoStack.clear()
     }
+
+    /** Decodifica o histórico em background e aplica a cena na thread da View. */
     private fun restore(raw: String) {
-        val scene = br.com.qquadros.domain.model.SceneCodec.decode(raw)
-        elements.clear(); elements.addAll(scene.elements)
-        wires.clear(); wires.addAll(scene.wires)
-        invalidateWireRouteCache()
-        supplyVoltage = scene.voltage
-        supplyType = scene.supplyType
-        invalidate()
+        isRestoringHistory = true
+        sceneRestoreJob = sceneRestoreScope.launch {
+            val scene = br.com.qquadros.domain.model.SceneCodec.decode(raw)
+            post {
+                elements.clear(); elements.addAll(scene.elements)
+                wires.clear(); wires.addAll(scene.wires)
+                supplyVoltage = scene.voltage
+                supplyType = scene.supplyType
+                dirtySinceSnapshot = true
+                isRestoringHistory = false
+                invalidateWireRouteCache()
+                invalidate()
+                onSceneChanged?.invoke()
+            }
+        }
     }
-    private fun changed() { invalidateWireRouteCache(); invalidate(); onSceneChanged?.invoke() }
+
+    private fun changed() {
+        dirtySinceSnapshot = true
+        invalidateWireRouteCache()
+        invalidate()
+        onSceneChanged?.invoke()
+    }
 
     private fun wx(x: Float) = (x - offsetX) / scale
     private fun wy(y: Float) = (y - offsetY) / scale

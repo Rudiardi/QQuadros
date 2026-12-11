@@ -16,6 +16,8 @@ import br.com.qquadros.domain.model.Specification
 import br.com.qquadros.domain.model.Template
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ProjectRepository(private val db: QQuadrosDatabase) {
     private val projectDao = db.projectDao()
@@ -70,7 +72,8 @@ class ProjectRepository(private val db: QQuadrosDatabase) {
     }
 
     suspend fun saveScene(id: String, scene: BoardScene) {
-        projectDao.updateScene(id, SceneCodec.encode(scene), System.currentTimeMillis())
+        val encodedScene = withContext(Dispatchers.Default) { SceneCodec.encode(scene) }
+        projectDao.updateScene(id, encodedScene, System.currentTimeMillis())
     }
 
     suspend fun updateProjectMeta(project: Project) {

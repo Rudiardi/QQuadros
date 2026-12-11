@@ -453,7 +453,8 @@ fun BoardDesignerScreen(
                 },
                 onGenerateQr = {
                     scope.launch {
-                        val bmp = withContext(Dispatchers.IO) { ExportUtils.generateQrBitmap(vm.currentSceneJson()) }
+                        val sceneJson = vm.currentSceneJson()
+                        val bmp = withContext(Dispatchers.IO) { ExportUtils.generateQrBitmap(sceneJson) }
                         // null = cena grande demais para um QR único; evita crash do zxing.
                         if (bmp != null) { qrBitmap = bmp; vm.showQr() }
                     }

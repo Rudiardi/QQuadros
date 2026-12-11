@@ -78,7 +78,6 @@ class BoardDesignerViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0 to 0)
 
     init {
-        loadProject()
         viewModelScope.launch {
             preferences.settings.collect { s ->
                 wireColor.value = s.defaultWireColor
@@ -105,21 +104,8 @@ class BoardDesignerViewModel(
         return scene
     }
 
-    private fun loadProject() {
-        viewModelScope.launch {
-            val project = repository.getProject(projectId) ?: return@launch
-            projectName.value = project.name
-            isLocked.value = project.isLocked
-            val scene = withContext(Dispatchers.Default) { decodeScene(project.sceneJson) } ?: return@launch
-            canvasTheme.value = scene.theme
-            voltage.value = scene.voltage
-            supplyType.value = scene.supplyType
-            canvasView?.loadElements(scene.elements, scene.wires, scene.voltage, scene.supplyType)
-            updateStats()
-        }
-    }
-
     fun attachCanvas(view: BoardCanvasView) {
+        if (canvasView === view) return
         canvasView = view
         view.onSceneChanged = { markDirty() }
         view.supplyVoltage = voltage.value
@@ -148,15 +134,18 @@ class BoardDesignerViewModel(
         }
         viewModelScope.launch {
             pendingDetachSave?.join()
-            val project = repository.getProject(projectId)
-            project?.let {
-                val scene = withContext(Dispatchers.Default) { decodeScene(it.sceneJson) }
-                if (scene != null) {
-                    voltage.value = scene.voltage
-                    supplyType.value = scene.supplyType
-                    view.loadElements(scene.elements, scene.wires, scene.voltage, scene.supplyType)
-                    updateStats()
-                }
+            if (canvasView !== view) return@launch
+            val project = repository.getProject(projectId) ?: return@launch
+            projectName.value = project.name
+            isLocked.value = project.isLocked
+            val scene = withContext(Dispatchers.Default) { decodeScene(project.sceneJson) }
+            if (scene != null && canvasView === view) {
+                canvasTheme.value = scene.theme
+                voltage.value = scene.voltage
+                supplyType.value = scene.supplyType
+                view.theme = scene.theme
+                view.loadElements(scene.elements, scene.wires, scene.voltage, scene.supplyType)
+                updateStats()
             }
         }
     }
@@ -201,15 +190,29 @@ class BoardDesignerViewModel(
 
     fun currentScene(): BoardScene {
         val view = canvasView ?: return BoardScene()
-        return BoardScene(elements = view.elements.toList(), wires = view.wires.toList(), theme = canvasTheme.value, showGrid = showGrid.value, voltage = view.supplyVoltage, supplyType = view.supplyType)
+        return BoardScene(elements = view.elements.map { it.copy() }, wires = view.wires.map { it.copy() }, theme = canvasTheme.value, showGrid = showGrid.value, voltage = view.supplyVoltage, supplyType = view.supplyType)
     }
 
-    fun currentSceneJson(): String = br.com.qquadros.domain.model.SceneCodec.encode(currentScene())
+    suspend fun currentSceneJson(): String {
+        val scene = currentScene()
+        return withContext(Dispatchers.Default) {
+            br.com.qquadros.domain.model.SceneCodec.encode(scene)
+        }
+    }
 
     fun importSceneFromJson(json: String) {
-        // Cena inválida não limpa o canvas atual.
-        val scene = decodeScene(json) ?: return
-        canvasView?.let { v -> v.loadElements(scene.elements, scene.wires, scene.voltage, scene.supplyType); canvasTheme.value = scene.theme; voltage.value = scene.voltage; supplyType.value = scene.supplyType; v.theme = scene.theme; markDirty() }
+        viewModelScope.launch {
+            // Cena inválida não limpa o canvas atual; o JSON é decodificado fora da main.
+            val scene = withContext(Dispatchers.Default) { decodeScene(json) } ?: return@launch
+            canvasView?.let { v ->
+                v.loadElements(scene.elements, scene.wires, scene.voltage, scene.supplyType)
+                canvasTheme.value = scene.theme
+                voltage.value = scene.voltage
+                supplyType.value = scene.supplyType
+                v.theme = scene.theme
+                markDirty()
+            }
+        }
     }
 
     private fun updateStats() {
