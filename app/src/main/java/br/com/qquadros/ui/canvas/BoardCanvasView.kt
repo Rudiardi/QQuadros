@@ -26,6 +26,17 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
+import kotlin.coroutines.coroutineContext
 
 class BoardCanvasView(context: Context) : View(context) {
 
@@ -118,17 +129,73 @@ class BoardCanvasView(context: Context) : View(context) {
     private var editSnapshot: String? = null
     private var lastScaleFocusX = 0f
     private var lastScaleFocusY = 0f
-    // Cache em coordenadas de cena: zoom/pan não invalidam rotas.
-    private var sceneRouteVersion = 0L
-    private var cachedRouteVersion = -1L
-    private var wireRouteCache: Map<String, WireRoute> = emptyMap()
+    // Rotas são publicadas como snapshot; onDraw nunca executa A*.
+    @Volatile private var sceneRouteVersion = 0L
+    @Volatile private var routesSnapshot: Map<String, WireRoute> = emptyMap()
     private val dirtyWireIds = mutableSetOf<String>()
+    private var routeDispatcher: ExecutorCoroutineDispatcher? = null
+    private var routeScope: CoroutineScope? = null
+    private var routeJob: Job? = null
+    @Volatile private var routeNeedsRecalculation = false
+
+    private fun ensureRouteExecutor() {
+        if (routeScope?.coroutineContext?.get(Job)?.isActive == true) return
+        routeDispatcher = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "QQuadros-WireRouter").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+        routeScope = CoroutineScope(SupervisorJob() + routeDispatcher!!)
+    }
+
+    private fun requestRouteRecalculation(full: Boolean) {
+        val elementSnapshot = elements.map { it.copy() }
+        val wireSnapshot = wires.map { it.copy() }
+        val dirtyIds = if (full) emptySet() else dirtyWireIds.toSet()
+        if (!full && dirtyIds.isEmpty()) return
+        if (full) dirtyWireIds.clear() else dirtyWireIds.removeAll(dirtyIds)
+
+        val baseRoutes = routesSnapshot
+        val generation = sceneRouteVersion
+        routeNeedsRecalculation = true
+        routeJob?.cancel()
+
+        if (wireSnapshot.isEmpty()) {
+            routesSnapshot = emptyMap()
+            routeNeedsRecalculation = false
+            postInvalidateOnAnimation()
+            return
+        }
+
+        ensureRouteExecutor()
+        val scope = routeScope ?: return
+        routeJob = scope.launch {
+            val workerContext = coroutineContext
+            val byId = elementSnapshot.associateBy { it.id }
+            val recalculated = calculateWireRoutes(
+                byId = byId,
+                onlyWireIds = if (full) null else dirtyIds,
+                sourceElements = elementSnapshot,
+                sourceWires = wireSnapshot,
+                baseRoutes = baseRoutes,
+                checkCancelled = { workerContext.ensureActive() }
+            )
+            if (!isActive) return@launch
+            val published = if (full) recalculated else mergeDirtyEntries(
+                existing = baseRoutes,
+                recalculated = recalculated,
+                dirtyIds = dirtyIds,
+                validIds = wireSnapshot.mapTo(mutableSetOf()) { it.id }
+            )
+            if (generation != sceneRouteVersion) return@launch
+            routesSnapshot = published
+            routeNeedsRecalculation = false
+            postInvalidateOnAnimation()
+        }
+    }
 
     fun invalidateWireRouteCache() {
         sceneRouteVersion++
-        cachedRouteVersion = -1L
-        wireRouteCache = emptyMap()
         dirtyWireIds.clear()
+        requestRouteRecalculation(full = true)
     }
 
     /** Invalida somente os cabos ligados aos elementos que mudaram de posição. */
@@ -137,6 +204,23 @@ class BoardCanvasView(context: Context) : View(context) {
         if (affectedWireIds.isEmpty()) return
         dirtyWireIds.addAll(affectedWireIds)
         sceneRouteVersion++
+        requestRouteRecalculation(full = false)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (routeNeedsRecalculation) requestRouteRecalculation(full = true)
+    }
+
+    override fun onDetachedFromWindow() {
+        if (routeJob?.isActive == true) routeNeedsRecalculation = true
+        routeJob?.cancel()
+        routeJob = null
+        routeScope?.cancel()
+        routeScope = null
+        routeDispatcher?.close()
+        routeDispatcher = null
+        super.onDetachedFromWindow()
     }
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -229,16 +313,8 @@ class BoardCanvasView(context: Context) : View(context) {
         if (wires.isEmpty()) return
         beginEdit()
         wires.forEach { wire -> wire.bendX = null; wire.bendY = null }
-        invalidateWireRouteCache()
-        // Passada 1: roteamento determinístico longest-first.
-        cachedWireRoutes(elements.associateBy { it.id })
-        // Passada 2: força a reconstrução global a partir da mesma cena limpa,
-        // garantindo que nenhuma rota antiga/manual permaneça no cache.
-        invalidateWireRouteCache()
-        cachedWireRoutes(elements.associateBy { it.id })
+        // endEdit propaga uma única invalidação global; o roteamento ocorre no worker.
         endEdit()
-        // endEdit invalida para propagar a mudança; repõe o cache já calculado.
-        cachedWireRoutes(elements.associateBy { it.id })
     }
 
     fun deleteSelected() {
@@ -454,7 +530,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 c.drawRoundRect(railRect, 8f, 8f, snapRailPaint)
             }
         }
-        val routedWires = cachedWireRoutes(byId)
+        val routedWires = routesSnapshot
         // Camada 2: componentes, barramentos, etiquetas e demais elementos.
         elements.filter { !isRailElement(it) }.forEach { e -> drawElement(c, e) }
         // Camada 3: condutores por cima dos componentes. O roteador evita as carcaças;
@@ -715,37 +791,22 @@ class BoardCanvasView(context: Context) : View(context) {
      * Os caminhos já calculados viram restrições de congestionamento para os seguintes.
      * A ordem é estável para que a mesma cena sempre produza o mesmo desenho.
      */
-    private fun cachedWireRoutes(byId: Map<String, BoardElement>): Map<String, WireRoute> {
-        if (cachedRouteVersion == sceneRouteVersion) return wireRouteCache
-        val dirtyIds = dirtyWireIds.toSet()
-        wireRouteCache = if (dirtyIds.isEmpty()) {
-            calculateWireRoutes(byId)
-        } else {
-            val recalculated = calculateWireRoutes(byId, dirtyIds)
-            mergeDirtyEntries(
-                existing = wireRouteCache,
-                recalculated = recalculated,
-                dirtyIds = dirtyIds,
-                validIds = wires.mapTo(mutableSetOf()) { it.id }
-            )
-        }
-        dirtyWireIds.clear()
-        cachedRouteVersion = sceneRouteVersion
-        return wireRouteCache
-    }
-
     private fun calculateWireRoutes(
         byId: Map<String, BoardElement>,
-        onlyWireIds: Set<String>? = null
+        onlyWireIds: Set<String>? = null,
+        sourceElements: List<BoardElement> = elements,
+        sourceWires: List<BoardWire> = wires,
+        baseRoutes: Map<String, WireRoute> = routesSnapshot,
+        checkCancelled: () -> Unit = {}
     ): Map<String, WireRoute> {
         // Rotas não afetadas continuam como obstáculos para manter a separação visual.
         val result = linkedMapOf<String, WireRoute>()
         if (onlyWireIds != null) {
-            val validIds = wires.mapTo(mutableSetOf()) { it.id }
-            wireRouteCache.filterKeys { it !in onlyWireIds && it in validIds }
+            val validIds = sourceWires.mapTo(mutableSetOf()) { it.id }
+            baseRoutes.filterKeys { it !in onlyWireIds && it in validIds }
                 .forEach { (id, route) -> result[id] = route }
         }
-        val ordered = wires.asSequence()
+        val ordered = sourceWires.asSequence()
             .filter { onlyWireIds == null || it.id in onlyWireIds }
             .mapNotNull { wire ->
             val from = byId[wire.fromId] ?: return@mapNotNull null
@@ -757,13 +818,14 @@ class BoardCanvasView(context: Context) : View(context) {
         }.sortedWith(compareByDescending<Triple<BoardWire, BoardElement, Double>> { it.third }.thenBy { it.first.id })
 
         ordered.forEach { (wire, from, _) ->
+            checkCancelled()
             val to = byId[wire.toId] ?: return@forEach
             if (!from.hasTerminal(wire.fromContactIndex) || !to.hasTerminal(wire.toContactIndex)) return@forEach
             val start = terminalPoint(from, wire.fromContactIndex)
             val end = terminalPoint(to, wire.toContactIndex)
             val startExit = terminalExitPoint(from, wire.fromContactIndex)
             val endExit = terminalExitPoint(to, wire.toContactIndex)
-            val obstacles = elements.filter {
+            val obstacles = sourceElements.filter {
                 it.id != from.id && it.id != to.id && !isRailElement(it)
             }.map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
             val route = if (wire.bendX != null && wire.bendY != null) {
@@ -919,8 +981,7 @@ class BoardCanvasView(context: Context) : View(context) {
     }
 
     private fun wireAt(x: Float, y: Float): BoardWire? {
-        val byId = elements.associateBy { it.id }
-        val routes = cachedWireRoutes(byId)
+        val routes = routesSnapshot
         val hits = wires.mapNotNull { wire ->
             val route = routes[wire.id] ?: return@mapNotNull null
             val tolerance = maxOf(24f, wireStrokeWidth(wire.section) * .5f + 14f) / scale.coerceAtLeast(.25f)

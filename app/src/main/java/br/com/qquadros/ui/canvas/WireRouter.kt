@@ -40,13 +40,20 @@ internal object WireRouter {
         obstacles: List<RectF>,
         existingRoutes: List<List<PointF>>
     ): WireRoute {
+        // Pré-calcula segmentos e cruzamentos uma vez; a busca relaxada reutiliza ambos.
+        val existingSegments = existingRoutes.flatMap { route -> route.zipWithNext() }
+        val existingCrossings = findCrossings(existingRoutes)
         // Prioriza reta ou um único cotovelo quando o trajeto está livre.
         // Isso evita construir a grade A* nos casos comuns de ligação.
-        quickRoute(start, end, obstacles, existingRoutes)?.let { return it }
-        val first = routeInternal(start, end, obstacles, existingRoutes, relaxed = false)
+        quickRoute(start, end, obstacles, existingRoutes, existingSegments)?.let { return it }
+        val first = routeInternal(
+            start, end, obstacles, existingRoutes, existingSegments, existingCrossings, relaxed = false
+        )
         val manhattan = abs(end.x - start.x) + abs(end.y - start.y)
         if (!WireRouteQuality.shouldRetryRelaxed(pathLength(first.points), manhattan)) return first
-        val relaxed = routeInternal(start, end, obstacles, existingRoutes, relaxed = true)
+        val relaxed = routeInternal(
+            start, end, obstacles, existingRoutes, existingSegments, existingCrossings, relaxed = true
+        )
         return if (pathLength(relaxed.points) < pathLength(first.points)) relaxed else first
     }
 
@@ -54,7 +61,8 @@ internal object WireRouter {
         start: PointF,
         end: PointF,
         obstacles: List<RectF>,
-        existingRoutes: List<List<PointF>>
+        existingRoutes: List<List<PointF>>,
+        existingSegments: List<Pair<PointF, PointF>>
     ): WireRoute? {
         val candidates = if (abs(start.x - end.x) < .5f || abs(start.y - end.y) < .5f) {
             listOf(listOf(start, end))
@@ -65,10 +73,10 @@ internal object WireRouter {
         val valid = candidates.map(::simplify).filter { path ->
             path.zipWithNext().all { (a, b) ->
                 obstacles.none { segmentIntersectsRect(a, b, it) } &&
-                    existingRoutes.none { route -> route.zipWithNext().any { (c, d) ->
+                    existingSegments.none { (c, d) ->
                         segmentsCross(a, b, c, d) ||
                             (parallelSeparation(a, b, c, d)?.let { it < MIN_PARALLEL_SEPARATION } == true)
-                    } }
+                    }
             }
         }
         return valid.minByOrNull(::pathLength)?.let { WireRoute(it) }
@@ -79,6 +87,8 @@ internal object WireRouter {
         end: PointF,
         obstacles: List<RectF>,
         existingRoutes: List<List<PointF>>,
+        existingSegments: List<Pair<PointF, PointF>>,
+        existingCrossings: List<PointF>,
         relaxed: Boolean
     ): WireRoute {
         // Afastamento externo da carcaça: evita condutores colados à borda do módulo.
@@ -86,39 +96,29 @@ internal object WireRouter {
         // Canais horizontais inferidos pelas folgas entre faixas Y de componentes.
         // Cada linha central vira uma coordenada candidata para o A*.
         val horizontalChannels = detectHorizontalChannels(safeObstacles)
-        val xs = buildList {
-            add(start.x); add(end.x)
-            safeObstacles.forEach { rect ->
-                add(rect.left - CLEARANCE); add(rect.right + CLEARANCE)
-                add(rect.left); add(rect.right)
-                for (slot in 1..4) {
-                    add(rect.left - CLEARANCE - slot * 12f)
-                    add(rect.right + CLEARANCE + slot * 12f)
-                }
-            }
-            existingRoutes.forEach { route ->
-                route.forEach { point ->
-                    add(point.x); add(point.x - PARALLEL_GAP); add(point.x + PARALLEL_GAP)
-                }
-            }
-        }.sorted().distinctBy { (it * 10f).toInt() }
-        val ys = buildList {
-            add(start.y); add(end.y)
-            safeObstacles.forEach { rect ->
-                add(rect.top - CLEARANCE); add(rect.bottom + CLEARANCE)
-                add(rect.top); add(rect.bottom)
-                for (slot in 1..4) {
-                    add(rect.top - CLEARANCE - slot * 12f)
-                    add(rect.bottom + CLEARANCE + slot * 12f)
-                }
-            }
-            horizontalChannels.forEach(::add)
-            existingRoutes.forEach { route ->
-                route.forEach { point ->
-                    add(point.y); add(point.y - PARALLEL_GAP); add(point.y + PARALLEL_GAP)
-                }
-            }
-        }.sorted().distinctBy { (it * 10f).toInt() }
+        fun buildCoordinates(sideSlots: Int): Pair<List<Float>, List<Float>> {
+            val xs = buildAxisCoordinates(
+                start.x, end.x,
+                safeObstacles.map { it.left to it.right },
+                existingRoutes.flatMap { route -> route.map { it.x } },
+                CLEARANCE, PARALLEL_GAP, sideSlots
+            )
+            val ys = buildAxisCoordinates(
+                start.y, end.y,
+                safeObstacles.map { it.top to it.bottom },
+                existingRoutes.flatMap { route -> route.map { it.y } },
+                CLEARANCE, PARALLEL_GAP, sideSlots,
+                extraCoordinates = horizontalChannels
+            )
+            return xs to ys
+        }
+        var (xs, ys) = buildCoordinates(4)
+        // Em cenas densas, reduz as faixas laterais antes de construir os nós.
+        if (xs.size.toLong() * ys.size.toLong() > 6_000L) {
+            val reduced = buildCoordinates(2)
+            xs = reduced.first
+            ys = reduced.second
+        }
 
         if (xs.isEmpty() || ys.isEmpty()) return fallback(start, end, safeObstacles)
         val nx = xs.size
@@ -149,7 +149,6 @@ internal object WireRouter {
             return safeObstacles.none { segmentIntersectsRect(point(from), point(to), it) }
         }
 
-        val existingCrossings = findCrossings(existingRoutes)
         // Se existe um canal diretamente na direção do destino e a descida vertical
         // está livre, prioriza sair do borne em linha reta antes da primeira curva.
         val directChannel = horizontalChannels
@@ -172,26 +171,24 @@ internal object WireRouter {
             val inChannel = isHorizontal && horizontalChannels.any { abs(it - a.y) < .5f }
             val baseCost = length * if (inChannel) CHANNEL_COST_FACTOR else OUTSIDE_CHANNEL_COST_FACTOR
             var penalty = 0f
-            existingRoutes.forEach { route ->
-                route.zipWithNext().forEach { (c, d) ->
-                    if (segmentsCross(a, b, c, d)) {
-                        val crossing = crossingPoint(a, b, c, d)
-                        penalty += if (relaxed) 700f else CROSSING_COST
-                        if (crossing != null && existingCrossings.any {
-                                kotlin.math.hypot((it.x - crossing.x).toDouble(), (it.y - crossing.y).toDouble()) < CROSSING_CLUSTER_DISTANCE
-                            }) penalty += if (relaxed) 800f else CROSSING_CLUSTER_COST
-                    } else {
-                        val separation = parallelSeparation(a, b, c, d)
-                        if (separation != null && separation < PARALLEL_GAP) {
-                            val overlap = overlapLength(a, b, c, d)
-                            penalty += when {
-                                separation < CLOSE_WIRE_DISTANCE ->
-                                    (if (relaxed) 1_800f else OVERLAP_COST) + overlap * 8f
-                                separation < MIN_PARALLEL_SEPARATION ->
-                                    if (relaxed) 8_500f else 24_000f
-                                else ->
-                                    (if (relaxed) 1_200f else CLOSE_PARALLEL_COST) + (PARALLEL_GAP - separation) * 28f
-                            }
+            existingSegments.forEach { (c, d) ->
+                if (segmentsCross(a, b, c, d)) {
+                    val crossing = crossingPoint(a, b, c, d)
+                    penalty += if (relaxed) 700f else CROSSING_COST
+                    if (crossing != null && existingCrossings.any {
+                            kotlin.math.hypot((it.x - crossing.x).toDouble(), (it.y - crossing.y).toDouble()) < CROSSING_CLUSTER_DISTANCE
+                        }) penalty += if (relaxed) 800f else CROSSING_CLUSTER_COST
+                } else {
+                    val separation = parallelSeparation(a, b, c, d)
+                    if (separation != null && separation < PARALLEL_GAP) {
+                        val overlap = overlapLength(a, b, c, d)
+                        penalty += when {
+                            separation < CLOSE_WIRE_DISTANCE ->
+                                (if (relaxed) 1_800f else OVERLAP_COST) + overlap * 8f
+                            separation < MIN_PARALLEL_SEPARATION ->
+                                if (relaxed) 8_500f else 24_000f
+                            else ->
+                                (if (relaxed) 1_200f else CLOSE_PARALLEL_COST) + (PARALLEL_GAP - separation) * 28f
                         }
                     }
                 }
