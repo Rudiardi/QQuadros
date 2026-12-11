@@ -188,8 +188,9 @@ fun BoardDesignerScreen(
                     vm.attachCanvas(v)
                 }
             },
-            modifier = Modifier.fillMaxSize().then(if (show3D) Modifier.alpha(0f) else Modifier),
+            modifier = Modifier.fillMaxSize(),
             update = { v ->
+                v.visibility = if (show3D) android.view.View.INVISIBLE else android.view.View.VISIBLE
                 if (v.wireMode != wireMode) v.wireMode = wireMode
                 if (v.wireColor != wireColor) v.wireColor = wireColor
                 if (v.wireSection != wireSection) v.wireSection = wireSection
