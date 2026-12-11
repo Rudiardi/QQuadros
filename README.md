@@ -150,3 +150,13 @@ O teste JVM deve passar antes da compilação Release. O APK fica em `app/build/
 Kotlin nativo, Jetpack Compose, View customizada para o canvas, operação local sem conta ou anúncios. Licença MIT.
 
 Projeto independente; não contém código ou recursos proprietários do Electrical Panel Designer.
+
+
+## Otimizações de desempenho do editor
+
+- Durante o arraste, somente os cabos ligados aos elementos movimentados são marcados para recálculo; os demais caminhos permanecem no snapshot.
+- O preview de novos cabos usa um traçado ortogonal simples. O roteamento A* completo continua sendo aplicado ao confirmar a ligação.
+- O cálculo das rotas é executado em um worker serial e publica snapshots para o Canvas, sem bloquear o desenho.
+- A grade de visibilidade reduz as faixas laterais em cenas densas; segmentos e cruzamentos existentes são pré-calculados para evitar alocações repetidas dentro da busca.
+- A abertura de projetos e a serialização do autosave executam a decodificação/ codificação JSON fora da thread principal. O autosave mantém o debounce de 800 ms.
+- O histórico mantém snapshots somente quando há alterações desde a captura anterior; a restauração do Undo/Redo decodifica em background.
