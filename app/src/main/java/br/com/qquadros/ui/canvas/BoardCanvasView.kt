@@ -241,7 +241,13 @@ class BoardCanvasView(context: Context) : View(context) {
                         min(a.x, b.x) - 18f, min(a.y, b.y) - 18f,
                         max(a.x, b.x) + 18f, max(a.y, b.y) + 18f
                     )
-                    movingGroup.any { segment.intersects(bounds(it)) }
+                    movingGroup.any { element ->
+                        val obstacle = bounds(element)
+                        segment.left < obstacle.right &&
+                            segment.right > obstacle.left &&
+                            segment.top < obstacle.bottom &&
+                            segment.bottom > obstacle.top
+                    }
                 } == true
         }.mapTo(linkedSetOf()) { it.id }
         if (affected.isEmpty()) return
