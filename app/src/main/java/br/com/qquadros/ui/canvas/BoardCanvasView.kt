@@ -3,6 +3,7 @@ package br.com.qquadros.ui.canvas
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -260,6 +261,13 @@ class BoardCanvasView(context: Context) : View(context) {
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; isFakeBoldText = true }
     private val railPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 8f; style = Paint.Style.STROKE }
     private val wirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 5f; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    // Mantém a ligação salva visível enquanto o roteador em background trabalha.
+    private val pendingWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
+    }
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f }
     private val contactPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val contactStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.WHITE }
@@ -573,10 +581,45 @@ class BoardCanvasView(context: Context) : View(context) {
         // Camada 3: condutores por cima dos componentes. O roteador evita as carcaças;
         // colisões inevitáveis são identificadas e desenhadas translúcidas/tracejadas.
         wires.forEach { w ->
-            val route = routedWires[w.id] ?: return@forEach
             wirePaint.color = runCatching { Color.parseColor(w.color) }.getOrDefault(0xFF2875C7.toInt())
             wirePaint.strokeWidth = wireStrokeWidth(w.section)
-            drawWireRoute(c, route, wirePaint)
+            val route = routedWires[w.id]
+            if (route != null) {
+                drawWireRoute(c, route, wirePaint)
+            } else {
+                // Não esconder uma ligação salva só porque a rota A* ainda está sendo calculada.
+                // O caminho provisório é tracejado e será substituído pela rota final.
+                val from = byId[w.fromId] ?: return@forEach
+                val to = byId[w.toId] ?: return@forEach
+                val start = terminalPoint(from, w.fromContactIndex)
+                val startExit = terminalExitPoint(from, w.fromContactIndex)
+                val endExit = terminalExitPoint(to, w.toContactIndex)
+                val end = terminalPoint(to, w.toContactIndex)
+                val points = if (w.bendX != null && w.bendY != null) {
+                    listOf(
+                        android.graphics.PointF(start.first, start.second),
+                        android.graphics.PointF(startExit.first, startExit.second),
+                        android.graphics.PointF(w.bendX!!, startExit.second),
+                        android.graphics.PointF(w.bendX!!, w.bendY!!),
+                        android.graphics.PointF(endExit.first, w.bendY!!),
+                        android.graphics.PointF(endExit.first, endExit.second),
+                        android.graphics.PointF(end.first, end.second)
+                    )
+                } else {
+                    val channelX = (startExit.first + endExit.first) / 2f
+                    listOf(
+                        android.graphics.PointF(start.first, start.second),
+                        android.graphics.PointF(startExit.first, startExit.second),
+                        android.graphics.PointF(channelX, startExit.second),
+                        android.graphics.PointF(channelX, endExit.second),
+                        android.graphics.PointF(endExit.first, endExit.second),
+                        android.graphics.PointF(end.first, end.second)
+                    )
+                }
+                pendingWirePaint.color = (wirePaint.color and 0x00FFFFFF) or (190 shl 24)
+                pendingWirePaint.strokeWidth = wirePaint.strokeWidth
+                drawWireRoute(c, WireRoute(points), pendingWirePaint)
+            }
         }
         if (showContacts || wireMode) elements.filter { !isRailElement(it) }.forEach { e -> drawContacts(c, e) }
         wires.forEach { wire ->
