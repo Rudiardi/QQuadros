@@ -38,21 +38,23 @@ internal object WireRouter {
         start: PointF,
         end: PointF,
         obstacles: List<RectF>,
-        existingRoutes: List<List<PointF>>
+        existingRoutes: List<List<PointF>>,
+        checkCancelled: () -> Unit = {}
     ): WireRoute {
+        checkCancelled()
         // Pré-calcula segmentos e cruzamentos uma vez; a busca relaxada reutiliza ambos.
         val existingSegments = existingRoutes.flatMap { route -> route.zipWithNext() }
         // Prioriza reta ou um único cotovelo quando o trajeto está livre.
         // Isso evita construir a grade A* e procurar cruzamentos nos casos comuns.
-        quickRoute(start, end, obstacles, existingRoutes, existingSegments)?.let { return it }
+        quickRoute(start, end, obstacles, existingRoutes, existingSegments, checkCancelled)?.let { return it }
         val existingCrossings = findCrossings(existingRoutes)
         val first = routeInternal(
-            start, end, obstacles, existingRoutes, existingSegments, existingCrossings, relaxed = false
+            start, end, obstacles, existingRoutes, existingSegments, existingCrossings, checkCancelled, relaxed = false
         )
         val manhattan = abs(end.x - start.x) + abs(end.y - start.y)
         if (!WireRouteQuality.shouldRetryRelaxed(pathLength(first.points), manhattan)) return first
         val relaxed = routeInternal(
-            start, end, obstacles, existingRoutes, existingSegments, existingCrossings, relaxed = true
+            start, end, obstacles, existingRoutes, existingSegments, existingCrossings, checkCancelled, relaxed = true
         )
         return if (pathLength(relaxed.points) < pathLength(first.points)) relaxed else first
     }
@@ -62,7 +64,8 @@ internal object WireRouter {
         end: PointF,
         obstacles: List<RectF>,
         existingRoutes: List<List<PointF>>,
-        existingSegments: List<Pair<PointF, PointF>>
+        existingSegments: List<Pair<PointF, PointF>>,
+        checkCancelled: () -> Unit
     ): WireRoute? {
         val candidates = if (abs(start.x - end.x) < .5f || abs(start.y - end.y) < .5f) {
             listOf(listOf(start, end))
@@ -71,6 +74,7 @@ internal object WireRouter {
             listOf(start, PointF(start.x, end.y), end)
         )
         val valid = candidates.map(::simplify).filter { path ->
+            checkCancelled()
             path.zipWithNext().all { (a, b) ->
                 obstacles.none { segmentIntersectsRect(a, b, it) } &&
                     existingSegments.none { (c, d) ->
@@ -89,6 +93,7 @@ internal object WireRouter {
         existingRoutes: List<List<PointF>>,
         existingSegments: List<Pair<PointF, PointF>>,
         existingCrossings: List<PointF>,
+        checkCancelled: () -> Unit,
         relaxed: Boolean
     ): WireRoute {
         // Afastamento externo da carcaça: evita condutores colados à borda do módulo.
@@ -136,12 +141,15 @@ internal object WireRouter {
         val startNode = nodeIndex(startX, startY)
         val endNode = nodeIndex(endX, endY)
 
-        for (iy in 0 until ny) for (ix in 0 until nx) {
-            val index = nodeIndex(ix, iy)
-            if (index == startNode || index == endNode) continue
-            val p = point(index)
-            blocked[index] = safeObstacles.any { p.x > it.left + .5f && p.x < it.right - .5f &&
-                p.y > it.top + .5f && p.y < it.bottom - .5f }
+        for (iy in 0 until ny) {
+            if (iy % 8 == 0) checkCancelled()
+            for (ix in 0 until nx) {
+                val index = nodeIndex(ix, iy)
+                if (index == startNode || index == endNode) continue
+                val p = point(index)
+                blocked[index] = safeObstacles.any { p.x > it.left + .5f && p.x < it.right - .5f &&
+                    p.y > it.top + .5f && p.y < it.bottom - .5f }
+            }
         }
 
         fun canMove(from: Int, to: Int): Boolean {
@@ -216,7 +224,9 @@ internal object WireRouter {
         queue.add(QueueEntry(initial, 0f, heuristic(startNode)))
         var goal: State? = null
 
+        var expandedNodes = 0
         while (queue.isNotEmpty()) {
+            if (++expandedNodes % 64 == 0) checkCancelled()
             val current = queue.poll()
             if (current.cost > (distances[current.state] ?: Float.POSITIVE_INFINITY) + .01f) continue
             if (current.state.node == endNode) {
