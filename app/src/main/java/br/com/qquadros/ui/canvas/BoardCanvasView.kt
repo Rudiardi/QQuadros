@@ -143,6 +143,13 @@ class BoardCanvasView(context: Context) : View(context) {
     private var routeScope: CoroutineScope? = null
     private var routeJob: Job? = null
     @Volatile private var routeNeedsRecalculation = false
+    // Rotas de pré-visualização existem apenas durante o gesto; nunca entram na cena/Undo.
+    @Volatile private var dragPreviewRoutes: Map<String, WireRoute> = emptyMap()
+    @Volatile private var dragPreviewWireIds: Set<String> = emptySet()
+    private var dragPreviewJob: Job? = null
+    @Volatile private var dragPreviewVersion = 0L
+    private var lastDragPreviewX = Float.NaN
+    private var lastDragPreviewY = Float.NaN
 
     private fun ensureRouteExecutor() {
         if (routeScope?.coroutineContext?.get(Job)?.isActive == true) return
@@ -215,6 +222,67 @@ class BoardCanvasView(context: Context) : View(context) {
         requestRouteRecalculation(full = false)
     }
 
+    /** Calcula em background uma rota provisória para os cabos que podem colidir com o grupo arrastado. */
+    private fun requestDragPreview(force: Boolean = false) {
+        val primary = moving ?: return
+        if (!dragStarted || movingGroup.isEmpty() || wires.isEmpty()) return
+        if (!force && !lastDragPreviewX.isNaN() &&
+            kotlin.math.hypot((primary.x - lastDragPreviewX).toDouble(), (primary.y - lastDragPreviewY).toDouble()) < 12.0
+        ) return
+        lastDragPreviewX = primary.x
+        lastDragPreviewY = primary.y
+
+        val movedIds = movingGroup.mapTo(mutableSetOf()) { it.id }
+        val currentRoutes = routesSnapshot
+        val affected = wires.asSequence().filter { wire ->
+            wire.fromId in movedIds || wire.toId in movedIds ||
+                currentRoutes[wire.id]?.points?.zipWithNext()?.any { (a, b) ->
+                    val segment = RectF(
+                        min(a.x, b.x) - 18f, min(a.y, b.y) - 18f,
+                        max(a.x, b.x) + 18f, max(a.y, b.y) + 18f
+                    )
+                    movingGroup.any { segment.intersects(bounds(it)) }
+                } == true
+        }.mapTo(linkedSetOf()) { it.id }
+        if (affected.isEmpty()) return
+
+        val version = ++dragPreviewVersion
+        dragPreviewWireIds = affected
+        dragPreviewRoutes = emptyMap()
+        val elementSnapshot = elements.map { it.copy() }
+        val wireSnapshot = wires.map { it.copy() }
+        val baseRoutes = currentRoutes
+        dragPreviewJob?.cancel()
+        ensureRouteExecutor()
+        val scope = routeScope ?: return
+        dragPreviewJob = scope.launch {
+            val workerContext = coroutineContext
+            val byId = elementSnapshot.associateBy { it.id }
+            val calculated = calculateWireRoutes(
+                byId = byId,
+                onlyWireIds = affected,
+                sourceElements = elementSnapshot,
+                sourceWires = wireSnapshot,
+                baseRoutes = baseRoutes,
+                checkCancelled = { workerContext.ensureActive() }
+            )
+            if (!isActive || version != dragPreviewVersion) return@launch
+            dragPreviewRoutes = calculated.filterKeys { it in affected }
+            postInvalidateOnAnimation()
+        }
+    }
+
+    /** Descarta a prévia sem tocar nas ligações; a rota definitiva é recalculada ao confirmar. */
+    private fun clearDragPreview() {
+        dragPreviewVersion++
+        dragPreviewJob?.cancel()
+        dragPreviewJob = null
+        dragPreviewRoutes = emptyMap()
+        dragPreviewWireIds = emptySet()
+        lastDragPreviewX = Float.NaN
+        lastDragPreviewY = Float.NaN
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (routeNeedsRecalculation) requestRouteRecalculation(full = true)
@@ -222,6 +290,7 @@ class BoardCanvasView(context: Context) : View(context) {
 
     override fun onDetachedFromWindow() {
         if (routeJob?.isActive == true) routeNeedsRecalculation = true
+        clearDragPreview()
         routeJob?.cancel()
         routeJob = null
         routeScope?.cancel()
@@ -267,6 +336,13 @@ class BoardCanvasView(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
         pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
+    }
+    private val dragOriginalWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    private val dragPreviewWirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        color = 0xFF29B6F6.toInt()
     }
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f }
     private val contactPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -584,7 +660,33 @@ class BoardCanvasView(context: Context) : View(context) {
             wirePaint.color = runCatching { Color.parseColor(w.color) }.getOrDefault(0xFF2875C7.toInt())
             wirePaint.strokeWidth = wireStrokeWidth(w.section)
             val route = routedWires[w.id]
-            if (route != null) {
+            val previewRoute = dragPreviewRoutes[w.id]
+            if (w.id in dragPreviewWireIds) {
+                // O caminho confirmado continua como referência discreta até soltar o componente.
+                route?.let {
+                    dragOriginalWirePaint.color = (wirePaint.color and 0x00FFFFFF) or (72 shl 24)
+                    dragOriginalWirePaint.strokeWidth = wirePaint.strokeWidth
+                    drawWireRoute(c, it, dragOriginalWirePaint)
+                }
+                if (previewRoute != null) {
+                    dragPreviewWirePaint.strokeWidth = wirePaint.strokeWidth + 1.2f
+                    drawWireRoute(c, previewRoute, dragPreviewWirePaint)
+                } else if (route == null) {
+                    // Sem solução provisória ainda: a ligação permanece visível, sem sumir.
+                    pendingWirePaint.color = 0x99FF9800.toInt()
+                    pendingWirePaint.strokeWidth = wirePaint.strokeWidth
+                    val from = byId[w.fromId]
+                    val to = byId[w.toId]
+                    if (from != null && to != null) {
+                        val a = terminalPoint(from, w.fromContactIndex)
+                        val b = terminalPoint(to, w.toContactIndex)
+                        drawWireRoute(c, WireRoute(listOf(
+                            android.graphics.PointF(a.first, a.second),
+                            android.graphics.PointF(b.first, b.second)
+                        )), pendingWirePaint)
+                    }
+                }
+            } else if (route != null) {
                 drawWireRoute(c, route, wirePaint)
             } else {
                 // Não esconder uma ligação salva só porque a rota A* ainda está sendo calculada.
@@ -1354,6 +1456,7 @@ class BoardCanvasView(context: Context) : View(context) {
                         }
                         // Atualiza apenas os cabos ligados ao grupo; os demais permanecem no cache.
                         invalidateWireRoutesFor(movingGroup.mapTo(mutableSetOf()) { it.id })
+                        requestDragPreview()
                         lastX = x; lastY = y
                         invalidate()
                     }
@@ -1478,6 +1581,7 @@ class BoardCanvasView(context: Context) : View(context) {
                     val dy = snappedY - primary.y
                     movingGroup.forEach { item -> item.x += dx; item.y += dy }
                     snapRailId = null
+                    clearDragPreview()
                     changed()
                 }
                 moving = null; movingGroup = emptyList(); downElement = null
@@ -1487,6 +1591,7 @@ class BoardCanvasView(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_CANCEL -> {
+                clearDragPreview()
                 cancelPendingLongPress()
                 wireLongPressRunnable?.let { removeCallbacks(it) }; wireLongPressRunnable = null; wireDownId = null
                 moving = null; movingGroup = emptyList(); downElement = null
