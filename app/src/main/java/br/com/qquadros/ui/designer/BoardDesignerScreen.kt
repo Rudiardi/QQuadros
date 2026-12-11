@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -59,12 +60,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import br.com.qquadros.domain.calc.CalculationReport
 import br.com.qquadros.domain.calc.ElectricalCalculator
 import br.com.qquadros.domain.model.CanvasTheme
+import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.LabelStyle
 import br.com.qquadros.domain.model.RcdType
 import br.com.qquadros.domain.model.SpdClass
 import br.com.qquadros.domain.model.TripCurve
 import br.com.qquadros.domain.model.VoltageSystem
 import br.com.qquadros.ui.canvas.BoardCanvasView
+import br.com.qquadros.ui.canvas.Board3DView
 import br.com.qquadros.ui.canvas.CanvasSnapshots
 import br.com.qquadros.util.ExportUtils
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +116,8 @@ fun BoardDesignerScreen(
     val showQrDialog by vm.showQrDialog.collectAsState()
     val showActionMenu by vm.showActionMenu.collectAsState()
     var showWireFabMenu by remember { mutableStateOf(false) }
+    var show3D by remember { mutableStateOf(false) }
+    var inspectionScene by remember { mutableStateOf<BoardScene?>(null) }
     var showReorganizeWiringConfirm by remember { mutableStateOf(false) }
 
     // Fecha o menu ao entrar no modo de fiação e respeita o botão Voltar do Android.
@@ -183,7 +188,7 @@ fun BoardDesignerScreen(
                     vm.attachCanvas(v)
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(if (show3D) Modifier.alpha(0f) else Modifier),
             update = { v ->
                 if (v.wireMode != wireMode) v.wireMode = wireMode
                 if (v.wireColor != wireColor) v.wireColor = wireColor
@@ -197,6 +202,29 @@ fun BoardDesignerScreen(
                 if (v.pendingElementType != pendingElementType) v.pendingElementType = pendingElementType
             }
         )
+
+        if (show3D) {
+            AndroidView(
+                factory = { ctx -> Board3DView(ctx).apply { scene = inspectionScene ?: vm.currentScene() } },
+                modifier = Modifier.fillMaxSize(),
+                update = { view -> inspectionScene?.let { snapshot -> if (view.scene != snapshot) view.scene = snapshot } }
+            )
+        }
+
+        TextButton(
+            onClick = {
+                if (show3D) {
+                    show3D = false
+                    inspectionScene = null
+                } else {
+                    inspectionScene = vm.currentScene().toMutable()
+                    show3D = true
+                }
+            },
+            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp)
+        ) {
+            Text(if (show3D) "← Voltar ao 2D" else "3D • Inspecionar")
+        }
 
         Row(
             modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(start = 8.dp, top = 8.dp),
@@ -240,7 +268,7 @@ fun BoardDesignerScreen(
             }
         }
 
-        if (!wireMode && selected != null) {
+        if (!show3D && !wireMode && selected != null) {
             Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 60.dp)) {
                 if (multiSelect) {
                     MultiSelectPanel(
@@ -266,7 +294,7 @@ fun BoardDesignerScreen(
             }
         }
 
-        if (wireMode || selectedWire != null) {
+        if (!show3D && (wireMode || selectedWire != null)) {
             WireControlsBar(
                 color = selectedWire?.color ?: wireColor,
                 onColor = { if (selectedWire != null) vm.updateSelectedWireColor(it) else vm.setWireColor(it) },
