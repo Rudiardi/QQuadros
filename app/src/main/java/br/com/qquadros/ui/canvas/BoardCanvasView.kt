@@ -29,15 +29,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.Executors
 import kotlin.coroutines.coroutineContext
 
 class BoardCanvasView(context: Context) : View(context) {
@@ -139,7 +137,7 @@ class BoardCanvasView(context: Context) : View(context) {
     @Volatile private var sceneRouteVersion = 0L
     @Volatile private var routesSnapshot: Map<String, WireRoute> = emptyMap()
     private val dirtyWireIds = mutableSetOf<String>()
-    private var routeDispatcher: ExecutorCoroutineDispatcher? = null
+    private var routeDispatcher: CoroutineDispatcher? = null
     private var routeScope: CoroutineScope? = null
     private var routeJob: Job? = null
     @Volatile private var routeNeedsRecalculation = false
@@ -153,9 +151,7 @@ class BoardCanvasView(context: Context) : View(context) {
 
     private fun ensureRouteExecutor() {
         if (routeScope?.coroutineContext?.get(Job)?.isActive == true) return
-        routeDispatcher = Executors.newSingleThreadExecutor { task ->
-            Thread(task, "QQuadros-WireRouter").apply { isDaemon = true }
-        }.asCoroutineDispatcher()
+        routeDispatcher = Dispatchers.Default
         routeScope = CoroutineScope(SupervisorJob() + routeDispatcher!!)
     }
 
@@ -170,6 +166,9 @@ class BoardCanvasView(context: Context) : View(context) {
         val generation = sceneRouteVersion
         routeNeedsRecalculation = true
         routeJob?.cancel()
+        dragPreviewJob?.cancel()
+        dragPreviewRoutes = emptyMap()
+        dragPreviewWireIds = emptySet()
 
         if (wireSnapshot.isEmpty()) {
             routesSnapshot = emptyMap()
@@ -301,7 +300,6 @@ class BoardCanvasView(context: Context) : View(context) {
         routeJob = null
         routeScope?.cancel()
         routeScope = null
-        routeDispatcher?.close()
         routeDispatcher = null
         super.onDetachedFromWindow()
     }
@@ -952,16 +950,18 @@ class BoardCanvasView(context: Context) : View(context) {
         endExit: android.graphics.PointF,
         end: android.graphics.PointF,
         obstacles: List<RectF>,
-        existingRoutes: List<List<android.graphics.PointF>>
+        existingRoutes: List<List<android.graphics.PointF>>,
+        checkCancelled: () -> Unit = {}
     ): WireRoute {
         // Os leads também passam pelo roteador para evitar que raspem em outras carcaças.
-        val startLead = WireRouter.route(start, startExit, obstacles, existingRoutes)
-        val endLead = WireRouter.route(endExit, end, obstacles, existingRoutes + listOf(startLead.points))
+        val startLead = WireRouter.route(start, startExit, obstacles, existingRoutes, checkCancelled)
+        val endLead = WireRouter.route(endExit, end, obstacles, existingRoutes + listOf(startLead.points), checkCancelled)
         val middle = WireRouter.route(
             startLead.points.lastOrNull() ?: startExit,
             endLead.points.firstOrNull() ?: endExit,
             obstacles,
-            existingRoutes + listOf(startLead.points, endLead.points)
+            existingRoutes + listOf(startLead.points, endLead.points),
+            checkCancelled
         )
         val joined = startLead.points + middle.points.drop(1) + endLead.points.drop(1)
         val middleOffset = startLead.points.lastIndex
@@ -1032,10 +1032,10 @@ class BoardCanvasView(context: Context) : View(context) {
                 val startExitPoint = android.graphics.PointF(startExit.first, startExit.second)
                 val endExitPoint = android.graphics.PointF(endExit.first, endExit.second)
                 val endPoint = android.graphics.PointF(end.first, end.second)
-                val startLead = WireRouter.route(startPoint, startExitPoint, obstacles, occupied)
-                val endLead = WireRouter.route(endExitPoint, endPoint, obstacles, occupied + listOf(startLead.points))
-                val firstLeg = WireRouter.route(startLead.points.last(), waypoint, obstacles, occupied + listOf(startLead.points, endLead.points))
-                val secondLeg = WireRouter.route(waypoint, endLead.points.first(), obstacles, occupied + listOf(startLead.points, endLead.points, firstLeg.points))
+                val startLead = WireRouter.route(startPoint, startExitPoint, obstacles, occupied, checkCancelled)
+                val endLead = WireRouter.route(endExitPoint, endPoint, obstacles, occupied + listOf(startLead.points), checkCancelled)
+                val firstLeg = WireRouter.route(startLead.points.last(), waypoint, obstacles, occupied + listOf(startLead.points, endLead.points), checkCancelled)
+                val secondLeg = WireRouter.route(waypoint, endLead.points.first(), obstacles, occupied + listOf(startLead.points, endLead.points, firstLeg.points), checkCancelled)
                 val joined = startLead.points + firstLeg.points.drop(1) + secondLeg.points.drop(1) + endLead.points.drop(1)
                 val firstOffset = startLead.points.lastIndex
                 val secondOffset = firstOffset + firstLeg.points.lastIndex
@@ -1051,7 +1051,8 @@ class BoardCanvasView(context: Context) : View(context) {
                 android.graphics.PointF(endExit.first, endExit.second),
                 android.graphics.PointF(end.first, end.second),
                 obstacles,
-                result.values.map { it.points.drop(1).dropLast(1) }
+                result.values.map { it.points.drop(1).dropLast(1) },
+                checkCancelled
             )
             result[wire.id] = route
         }
