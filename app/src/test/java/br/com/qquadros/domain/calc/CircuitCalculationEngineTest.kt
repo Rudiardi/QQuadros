@@ -64,8 +64,8 @@ class CircuitCalculationEngineTest {
             Circuit(description = "Tri", power = 6600.0, powerFactor = 1.0, phase = CircuitPhase.THREE_PHASE)
         )
         val result = CircuitCalculationEngine.calculate(circuits, VoltageConfiguration(220.0, 380.0))
-        assertEquals(20.0, result.currentR_A, 0.02)
-        assertEquals(15.0, result.currentS_A, 0.02)
+        assertEquals(20.025, result.currentR_A, 0.02)
+        assertEquals(15.025, result.currentS_A, 0.02)
         assertEquals(10.025, result.currentT_A, 0.02)
         assertTrue(result.phaseImbalancePercent > 0.0)
     }
