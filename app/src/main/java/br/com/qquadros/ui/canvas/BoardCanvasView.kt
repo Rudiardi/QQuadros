@@ -122,11 +122,21 @@ class BoardCanvasView(context: Context) : View(context) {
     private var sceneRouteVersion = 0L
     private var cachedRouteVersion = -1L
     private var wireRouteCache: Map<String, WireRoute> = emptyMap()
+    private val dirtyWireIds = mutableSetOf<String>()
 
     fun invalidateWireRouteCache() {
         sceneRouteVersion++
         cachedRouteVersion = -1L
         wireRouteCache = emptyMap()
+        dirtyWireIds.clear()
+    }
+
+    /** Invalida somente os cabos ligados aos elementos que mudaram de posição. */
+    fun invalidateWireRoutesFor(elementIds: Set<String>) {
+        val affectedWireIds = wireIdsConnectedTo(wires, elementIds)
+        if (affectedWireIds.isEmpty()) return
+        dirtyWireIds.addAll(affectedWireIds)
+        sceneRouteVersion++
     }
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -486,15 +496,17 @@ class BoardCanvasView(context: Context) : View(context) {
                 val exit = terminalExitPoint(start, wireStartContactIndex)
                 val obstacles = elements.filter { it.id != start.id && !isRailElement(it) }
                     .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
-                val routedPreview = WireRouter.route(
-                    android.graphics.PointF(exit.first, exit.second),
-                    android.graphics.PointF(wirePreviewEndX, wirePreviewEndY),
-                    obstacles,
-                    routedWires.values.map { it.points }
-                )
+                // Preview ortogonal leve: não executa A* a cada movimento do dedo.
+                // O roteamento completo continua sendo feito ao confirmar o cabo.
+                val channelY = (exit.second + wirePreviewEndY) / 2f
                 val preview = WireRoute(
-                    listOf(android.graphics.PointF(origin.first, origin.second)) + routedPreview.points,
-                    routedPreview.behindSegments.map { it + 1 }.toSet()
+                    listOf(
+                        android.graphics.PointF(origin.first, origin.second),
+                        android.graphics.PointF(exit.first, exit.second),
+                        android.graphics.PointF(exit.first, channelY),
+                        android.graphics.PointF(wirePreviewEndX, channelY),
+                        android.graphics.PointF(wirePreviewEndX, wirePreviewEndY)
+                    )
                 )
                 previewWirePaint.strokeWidth = wireStrokeWidth(wireSection)
                 drawWireRoute(c, preview, previewWirePaint)
@@ -553,7 +565,7 @@ class BoardCanvasView(context: Context) : View(context) {
         c.save()
         val isMobile = e.id == mobileElementId
         if (isMobile) {
-            val jiggle = sin(System.currentTimeMillis() / 75.0).toFloat() * 1.15f
+            val jiggle = if (dragStarted) 0f else sin(System.currentTimeMillis() / 75.0).toFloat() * 1.15f
             c.rotate(e.rotation + jiggle, r.centerX(), r.centerY())
             c.scale(1.035f, 1.035f, r.centerX(), r.centerY())
         } else {
@@ -574,7 +586,7 @@ class BoardCanvasView(context: Context) : View(context) {
                 moveTo(bx - 5f, by); lineTo(bx - 1.5f, by + 4f); lineTo(bx + 6f, by - 4.5f)
             }
             c.drawPath(check, mobileCheckPaint)
-            postInvalidateOnAnimation()
+            if (!dragStarted) postInvalidateOnAnimation()
         }
         if (e.locked) {
             contactPaint.color = 0xFFD32F2F.toInt()
@@ -705,13 +717,37 @@ class BoardCanvasView(context: Context) : View(context) {
      */
     private fun cachedWireRoutes(byId: Map<String, BoardElement>): Map<String, WireRoute> {
         if (cachedRouteVersion == sceneRouteVersion) return wireRouteCache
-        wireRouteCache = calculateWireRoutes(byId)
+        val dirtyIds = dirtyWireIds.toSet()
+        wireRouteCache = if (dirtyIds.isEmpty()) {
+            calculateWireRoutes(byId)
+        } else {
+            val recalculated = calculateWireRoutes(byId, dirtyIds)
+            mergeDirtyEntries(
+                existing = wireRouteCache,
+                recalculated = recalculated,
+                dirtyIds = dirtyIds,
+                validIds = wires.mapTo(mutableSetOf()) { it.id }
+            )
+        }
+        dirtyWireIds.clear()
         cachedRouteVersion = sceneRouteVersion
         return wireRouteCache
     }
 
-    private fun calculateWireRoutes(byId: Map<String, BoardElement>): Map<String, WireRoute> {
-        val ordered = wires.mapNotNull { wire ->
+    private fun calculateWireRoutes(
+        byId: Map<String, BoardElement>,
+        onlyWireIds: Set<String>? = null
+    ): Map<String, WireRoute> {
+        // Rotas não afetadas continuam como obstáculos para manter a separação visual.
+        val result = linkedMapOf<String, WireRoute>()
+        if (onlyWireIds != null) {
+            val validIds = wires.mapTo(mutableSetOf()) { it.id }
+            wireRouteCache.filterKeys { it !in onlyWireIds && it in validIds }
+                .forEach { (id, route) -> result[id] = route }
+        }
+        val ordered = wires.asSequence()
+            .filter { onlyWireIds == null || it.id in onlyWireIds }
+            .mapNotNull { wire ->
             val from = byId[wire.fromId] ?: return@mapNotNull null
             val to = byId[wire.toId] ?: return@mapNotNull null
             val a = terminalExitPoint(from, wire.fromContactIndex)
@@ -720,7 +756,6 @@ class BoardCanvasView(context: Context) : View(context) {
             Triple(wire, from, distance)
         }.sortedWith(compareByDescending<Triple<BoardWire, BoardElement, Double>> { it.third }.thenBy { it.first.id })
 
-        val result = linkedMapOf<String, WireRoute>()
         ordered.forEach { (wire, from, _) ->
             val to = byId[wire.toId] ?: return@forEach
             if (!from.hasTerminal(wire.fromContactIndex) || !to.hasTerminal(wire.toContactIndex)) return@forEach
@@ -772,7 +807,7 @@ class BoardCanvasView(context: Context) : View(context) {
             )
             result[wire.id] = route
         }
-        return result
+        return if (onlyWireIds == null) result else result.filterKeys { it in onlyWireIds }
     }
 
     private fun drawTerminalLabel(canvas: Canvas, x: Float, y: Float, value: String, input: Boolean) {
@@ -1178,8 +1213,8 @@ class BoardCanvasView(context: Context) : View(context) {
                             item.x += moveX
                             item.y += moveY
                         }
-                        // Não recalcula todos os caminhos A* a cada evento de toque.
-                        // A topologia é atualizada uma vez ao soltar o componente (changed()).
+                        // Atualiza apenas os cabos ligados ao grupo; os demais permanecem no cache.
+                        invalidateWireRoutesFor(movingGroup.mapTo(mutableSetOf()) { it.id })
                         lastX = x; lastY = y
                         invalidate()
                     }
