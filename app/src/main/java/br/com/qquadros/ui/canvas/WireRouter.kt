@@ -42,10 +42,10 @@ internal object WireRouter {
     ): WireRoute {
         // Pré-calcula segmentos e cruzamentos uma vez; a busca relaxada reutiliza ambos.
         val existingSegments = existingRoutes.flatMap { route -> route.zipWithNext() }
-        val existingCrossings = findCrossings(existingRoutes)
         // Prioriza reta ou um único cotovelo quando o trajeto está livre.
-        // Isso evita construir a grade A* nos casos comuns de ligação.
+        // Isso evita construir a grade A* e procurar cruzamentos nos casos comuns.
         quickRoute(start, end, obstacles, existingRoutes, existingSegments)?.let { return it }
+        val existingCrossings = findCrossings(existingRoutes)
         val first = routeInternal(
             start, end, obstacles, existingRoutes, existingSegments, existingCrossings, relaxed = false
         )

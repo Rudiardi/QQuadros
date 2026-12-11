@@ -23,10 +23,11 @@ internal fun buildAxisCoordinates(
             add(far + clearance + slot * 12f)
         }
     }
+    // Mantém a ordem original da grade v0.1.35: canais antes das rotas existentes.
+    extraCoordinates.forEach(::add)
     routeCoordinates.forEach { coordinate ->
         add(coordinate)
         add(coordinate - parallelGap)
         add(coordinate + parallelGap)
     }
-    extraCoordinates.forEach(::add)
 }.sorted().distinctBy { (it * 10f).toInt() }
