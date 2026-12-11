@@ -607,9 +607,7 @@ class BoardCanvasView(context: Context) : View(context) {
             if (start != null) {
                 val origin = terminalPoint(start, wireStartContactIndex)
                 val exit = terminalExitPoint(start, wireStartContactIndex)
-                val obstacles = elements.filter { it.id != start.id && !isRailElement(it) }
-                    .map { RectF(bounds(it)).apply { inset(-10f, -10f) } }
-                // Preview ortogonal leve: não executa A* a cada movimento do dedo.
+                // Preview ortogonal leve: não executa A* nem monta obstáculos por frame.
                 // O roteamento completo continua sendo feito ao confirmar o cabo.
                 val channelY = (exit.second + wirePreviewEndY) / 2f
                 val preview = WireRoute(
