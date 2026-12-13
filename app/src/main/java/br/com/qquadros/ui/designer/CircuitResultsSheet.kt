@@ -179,8 +179,7 @@ fun CircuitResultsSheet(
             confirmButton = {
                 TextButton(onClick = { confirmApply = false; onApply(criterion) }) { Text("Aplicar") }
             },
-            dismissButton = { TextButton(onClick = { confirmApply = false }) { Text("Cancelar") }
-            }
+            dismissButton = { TextButton(onClick = { confirmApply = false }) { Text("Cancelar") } }
         )
     }
 }
