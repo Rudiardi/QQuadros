@@ -2,6 +2,7 @@ package br.com.qquadros.ui.common
 
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -64,7 +65,8 @@ fun TextInputDialog(data: TextInputDialogData, onDismiss: () -> Unit) {
         title = { Text(data.title) },
         text = {
             androidx.compose.material3.OutlinedTextField(
-                value = value, onValueChange = { value = it }, label = { Text(data.label) }, singleLine = true
+                value = value, onValueChange = { value = it }, label = { Text(data.label) }, singleLine = true,
+                modifier = Modifier.imePadding().fillMaxWidth()
             )
         },
         confirmButton = { TextButton(onClick = { if (value.isNotBlank()) { data.onConfirm(value); onDismiss() } }) { Text("Confirmar") } },
