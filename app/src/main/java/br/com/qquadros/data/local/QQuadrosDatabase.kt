@@ -37,8 +37,8 @@ abstract class QQuadrosDatabase : RoomDatabase() {
          * backfill assíncrono único (ProjectSummaryBackfill).
          */
         val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL(
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS project_summaries (
                         id TEXT NOT NULL PRIMARY KEY,
@@ -51,7 +51,7 @@ abstract class QQuadrosDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
-                database.execSQL(
+                db.execSQL(
                     """
                     INSERT INTO project_summaries (id, name, createdAt, updatedAt, pinned, lockState, elementCount)
                     SELECT id, name, createdAt, updatedAt, pinned, lockState, 0 FROM projects

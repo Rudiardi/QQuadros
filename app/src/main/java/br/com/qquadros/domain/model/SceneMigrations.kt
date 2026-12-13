@@ -1,7 +1,6 @@
 package br.com.qquadros.domain.model
 
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -17,9 +16,9 @@ object SceneMigrations {
     /** Retorna a versão declarada no JSON, 1 se ausente, ou null se ilegível. */
     fun detectVersion(raw: String): Int? {
         if (raw.isBlank()) return null
-        val obj = runCatching { sceneJson.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null
-        if (obj == null) return null
-        return obj["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1
+        val parsed = runCatching { sceneJson.parseToJsonElement(raw) }.getOrNull() ?: return null
+        if (parsed !is JsonObject) return null
+        return parsed["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1
     }
 
     /**
@@ -29,9 +28,9 @@ object SceneMigrations {
      */
     fun migrate(raw: String): String? {
         if (raw.isBlank()) return null
-        val obj = runCatching { sceneJson.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null
-        if (obj == null) return null
-        val version = obj["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1
+        val parsed = runCatching { sceneJson.parseToJsonElement(raw) }.getOrNull() ?: return null
+        if (parsed !is JsonObject) return null
+        val version = parsed["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1
         if (version > CURRENT) return null
         return runCatching {
             val scene = sceneJson.decodeFromString(BoardScene.serializer(), raw)
