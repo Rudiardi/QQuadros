@@ -3,28 +3,38 @@ package br.com.qquadros.domain.geometry
 import br.com.qquadros.domain.Units
 import br.com.qquadros.domain.model.BoardElement
 import br.com.qquadros.domain.model.BoardWire
+import br.com.qquadros.domain.model.WirePoint
 import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Estimativa de comprimento de condutores para lista de materiais (BOM).
+ * Estimativa de comprimento de condutores para BOM.
  *
- * O canvas roteia cabos ortogonalmente via A*. Reproduzir o caminho exato do A*
- * na BOM seria caro e instável (depende de obstáculos no momento do cálculo).
- * Aqui estimamos o comprimento mínimo típico: distância de Manhattan entre os
- * bornes de saída mais a folga (lead) frontal de cada borne.
+ * - Rota manual (manualRoute=true): soma os terminais + via points exatamente.
+ * - Rota com dobra (bendX/bendY): percurso borne→dobra→borne.
+ * - Rota A* automática: distância de Manhattan + folga de borne (piso típico).
  *
- * Quando o cabo possui dobra manual (bendX/bendY), somamos o percurso real
- * borne→dobra→borne, que é o comprimento efetivo daquele waypoint.
- *
- * IMPORTANTE: é uma ESTIMATIVA para orçamento de materiais. O roteador A* pode
- * produzir caminhos mais longos para desviar de obstáculos; o valor retornado é
- * o piso típico de um trajeto livre. Não use como medição fiscal ou de execução.
+ * ESTIMATIVA para orçamento; o A* real pode produzir caminhos mais longos.
  */
 object WireGeometry {
     private const val TERMINAL_LEAD_PX = 32f
 
     fun estimateLengthPx(wire: BoardWire, from: BoardElement, to: BoardElement): Float {
+        // Rota manual: polilinha exata (terminais + via).
+        if (wire.manualRoute && wire.via.isNotEmpty()) {
+            val a = BoardGeometry.terminalPointLocal(from, wire.fromContactIndex)
+            val b = BoardGeometry.terminalPointLocal(to, wire.toContactIndex)
+            val path = listOf(a) + wire.via.map { it.toPair() } + listOf(b)
+            return Polyline.length(path) + TERMINAL_LEAD_PX * 2f
+        }
+        // Via points sem manualRoute: soma o caminho via.
+        if (wire.via.isNotEmpty()) {
+            val a = BoardGeometry.terminalPointLocal(from, wire.fromContactIndex)
+            val b = BoardGeometry.terminalPointLocal(to, wire.toContactIndex)
+            val path = listOf(a) + wire.via.map { it.toPair() } + listOf(b)
+            return Polyline.length(path) + TERMINAL_LEAD_PX * 2f
+        }
+        // Dobra manual única.
         val a = BoardGeometry.terminalPointLocal(from, wire.fromContactIndex)
         val b = BoardGeometry.terminalPointLocal(to, wire.toContactIndex)
         val bendX = wire.bendX
@@ -40,4 +50,17 @@ object WireGeometry {
 
     fun estimateLengthMeters(wire: BoardWire, from: BoardElement, to: BoardElement): Float =
         Units.pxToMeters(estimateLengthPx(wire, from, to))
+
+    /** Pontos da polilinha do fio para desenho/anilha. */
+    fun wirePath(wire: BoardWire, from: BoardElement, to: BoardElement): List<Pair<Float, Float>> {
+        val a = BoardGeometry.terminalPointLocal(from, wire.fromContactIndex)
+        val b = BoardGeometry.terminalPointLocal(to, wire.toContactIndex)
+        return if (wire.via.isNotEmpty() || wire.manualRoute) {
+            listOf(a) + wire.via.map { it.toPair() } + listOf(b)
+        } else if (wire.bendX != null && wire.bendY != null) {
+            listOf(a, wire.bendX!! to wire.bendY!!, b)
+        } else {
+            listOf(a, b)
+        }
+    }
 }

@@ -44,13 +44,9 @@ data class BoardElement(
     var loadPhases: Int = 1,
     var sourceVoltage: Int = 220,
     var sourceSupplyType: SupplyType = SupplyType.MONOPHASE,
-    /** Comprimento do trilho DIN em milímetros (padrão 200 mm para novos trilhos). */
     var lengthMm: Int = 200,
-    /** Ícone associado a marcações prontas (ex.: ic_obj_light). */
     var iconName: String = "",
-    /** Cor da faixa superior de identificação (bandColor). */
     var bandColor: String = "",
-    /** Vínculo de marcação a outro elemento do quadro. */
     var linkedElementId: String? = null
 ) {
     val modules: Int
@@ -68,7 +64,6 @@ data class BoardElement(
             ElementType.SOURCE -> 3
         }
 
-    /** Contagem de módulos DIN derivada do comprimento em mm (1 módulo = 17,5 mm). */
     val railModuleCount: Int
         get() = (lengthMm.toFloat() / Units.DIN_MODULE_MM).roundToInt().coerceIn(1, 57)
 
@@ -138,5 +133,16 @@ data class BoardWire(
     var bendY: Float? = null,
     var bendStyle: WireBendStyle = WireBendStyle.ORTHOGONAL,
     var fromContactIndex: Int = 0,
-    var toContactIndex: Int = 0
+    var toContactIndex: Int = 0,
+    /** Pontos intermediários (via) para roteamento A* guiado. */
+    var via: List<WirePoint> = emptyList(),
+    /** Quando true, a polilinha (via + terminais) é desenhada exatamente sem A*. */
+    var manualRoute: Boolean = false,
+    /** Listra secundária (ex.: "#FFC107" para verde/amarelo). null = cor sólida. */
+    var stripe: String? = null,
+    /** Código da anilha (ex.: "01"). Vazio = sem anilha. */
+    var tag: String = "",
+    var tagEnabled: Boolean = false,
+    /** Posição da anilha ao longo do fio [0..1]. */
+    var tagOffset: Float = 0.5f
 )

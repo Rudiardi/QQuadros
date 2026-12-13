@@ -6,16 +6,13 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Migrações de cena em camada pura (sem android.*). A versão do esquema é lida
- * do campo `schemaVersion` no JSON; cenas antigas sem o campo são tratadas como
- * versão 1. Cenas com versão maior que [CURRENT] são recusadas (TooNew).
- *
+ * Migrações de cena em camada pura (sem android.*).
  * v1 → v2: adiciona schemaVersion.
- * v2 → v3: adiciona lengthMm/iconName/bandColor/linkedElementId; trilhos antigos
- *          sem lengthMm recebem comprimento derivado de moduleCount (preserva largura).
+ * v2 → v3: lengthMm/iconName/bandColor/linkedElementId; trilhos derivam lengthMm.
+ * v3 → v4: BoardWire ganha via/manualRoute/stripe/tag/tagEnabled/tagOffset (defaults).
  */
 object SceneMigrations {
-    const val CURRENT = 3
+    const val CURRENT = 4
 
     fun detectVersion(raw: String): Int? {
         if (raw.isBlank()) return null
@@ -32,12 +29,12 @@ object SceneMigrations {
         if (version > CURRENT) return null
         return runCatching {
             val scene = sceneJson.decodeFromString(BoardScene.serializer(), raw)
-            // v2 → v3: trilhos antigos sem lengthMm explícito derivam de moduleCount.
             if (version < 3) {
-                scene.elements.filter { it.type == br.com.qquadros.domain.model.ElementType.RAIL }.forEach { rail ->
+                scene.elements.filter { it.type == ElementType.RAIL }.forEach { rail ->
                     rail.lengthMm = RailLayout.modulesToMm(rail.moduleCount)
                 }
             }
+            // v3 → v4: novos campos de BoardWire têm defaults seguros; basta re-codificar.
             scene.schemaVersion = CURRENT
             sceneJson.encodeToString(BoardScene.serializer(), scene)
         }.getOrNull()
