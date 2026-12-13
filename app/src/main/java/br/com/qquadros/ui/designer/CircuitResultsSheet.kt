@@ -1,5 +1,6 @@
 package br.com.qquadros.ui.designer
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,7 @@ fun CircuitResultsSheet(
             "DROP" -> circuit.voltageDropSectionMm2 ?: circuit.ampacitySectionMm2
             else -> circuit.finalSectionMm2
         }
+    val hasUnresolvedReference = report.circuits.any { it.referenceLimitExceeded }
     val hasChanges = report.circuits.any { circuit ->
         val section = selectedSection(circuit)
         val installedBreaker = circuit.protection.ratedCurrent.toDouble()
@@ -62,6 +64,20 @@ fun CircuitResultsSheet(
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.circuit_results), style = MaterialTheme.typography.titleLarge)
         Text("Alimentação: $voltage V", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("PRÉ-DIMENSIONAMENTO — NÃO É CERTIFICAÇÃO NBR 5410", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                Text(
+                    "O cálculo atual usa referências simplificadas. Não verifica todos os métodos de instalação e fatores de correção, seção do neutro/PE, curto-circuito, energia passante, capacidade de interrupção, DR, aterramento ou tempos de seccionamento. Não use este resultado isoladamente para executar ou aprovar uma instalação.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = criterion == "AMPACITY", onClick = { criterion = "AMPACITY" }, label = { Text(stringResource(R.string.ampacity)) })
@@ -70,9 +86,9 @@ fun CircuitResultsSheet(
         }
         Text(
             when (criterion) {
-                "AMPACITY" -> "Exibe a seção mínima que suporta a corrente de projeto pela capacidade de condução."
-                "DROP" -> "Exibe a seção mínima que mantém a queda de tensão do trecho em até 4%."
-                else -> "A seção final considera o maior valor entre ampacidade e queda de tensão, atendendo aos dois critérios."
+                "AMPACITY" -> "Estimativa pela tabela simplificada de capacidade de condução."
+                "DROP" -> "Estimativa de queda de tensão com limite interno de referência de 4%; o limite aplicável depende da instalação."
+                else -> "Maior seção estimada entre ampacidade e queda de tensão. Isso não comprova atendimento aos demais critérios normativos."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -84,11 +100,12 @@ fun CircuitResultsSheet(
         ) {
             items(report.circuits, key = { "${it.protection.id}-${it.load.id}" }) { circuit ->
                 val sectionForCriterion = selectedSection(circuit)
-                val selectedBreaker = ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, sectionForCriterion)
+                val selectedBreaker = if (circuit.referenceLimitExceeded) null
+                    else ElectricalCalculator.suggestedBreaker(circuit.designCurrentA, sectionForCriterion)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -96,11 +113,17 @@ fun CircuitResultsSheet(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text("Potência: ${circuit.powerW} W   |   IB: ${fmt(circuit.designCurrentA)} A")
-                        Text("Proteção: ${circuit.protection.ratedCurrent} A → ${circuit.suggestedBreakerA?.let { "$it A" } ?: "sem sugestão segura"}")
-                        Text("Ampacidade: ${fmt(circuit.ampacitySectionMm2)} mm² (Iz ${fmt(circuit.ampacityIzA)} A)")
-                        Text("Queda: ${circuit.voltageDropSectionMm2?.let { fmt(it) + " mm²" } ?: "informe o comprimento"} • ${circuit.voltageDropPercent?.let { fmt(it) + "%" } ?: "—"}")
-                        Text("Seção final: ${fmt(circuit.finalSectionMm2)} mm²", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                        Text("Pelo critério selecionado: ${fmt(sectionForCriterion)} mm² • disjuntor ${selectedBreaker?.let { "$it A" } ?: "sem opção compatível"}", style = MaterialTheme.typography.labelMedium)
+                        Text("Proteção instalada: ${circuit.protection.ratedCurrent} A")
+                        Text("Ampacidade de referência: ${fmt(circuit.ampacitySectionMm2)} mm² (Iz indicativa ${fmt(circuit.ampacityIzA)} A)")
+                        Text("Queda: ${circuit.voltageDropSectionMm2?.let { fmt(it) + " mm²" } ?: "não calculada"} • ${circuit.voltageDropPercent?.let { fmt(it) + "%" } ?: "—"}")
+                        Text("Seção estimada: ${fmt(circuit.finalSectionMm2)} mm²", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                        Text("Disjuntor indicativo: ${selectedBreaker?.let { "$it A" } ?: "sem recomendação"}", style = MaterialTheme.typography.labelMedium)
+                        if (circuit.referenceLimitExceeded) {
+                            Text("BLOQUEIO: corrente acima do limite da tabela de referência. O aplicativo não pode indicar seção ou proteção para este caso.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (circuit.voltageDropNotEvaluated) {
+                            Text("Queda de tensão não avaliada ou fora do alcance da tabela; informe comprimento e solicite cálculo completo.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -113,7 +136,7 @@ fun CircuitResultsSheet(
                         Column(Modifier.padding(12.dp)) {
                             Text(stringResource(R.string.phase_balance), style = MaterialTheme.typography.titleMedium)
                             Text("L1 ${fmt(balance.l1W)} W • L2 ${fmt(balance.l2W)} W • L3 ${fmt(balance.l3W)} W")
-                            Text("Desequilíbrio: ${fmt(balance.imbalancePercent)}%")
+                            Text("Desequilíbrio de potência estimado: ${fmt(balance.imbalancePercent)}%")
                             if (balance.warning) Text("Atenção: distribuição de potência desequilibrada.", color = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -128,28 +151,36 @@ fun CircuitResultsSheet(
         }
         if (report.circuits.isNotEmpty() && !hasChanges) {
             Text(
-                "Os circuitos já estão adequados aos critérios selecionados. Nenhuma alteração é necessária.",
-                color = MaterialTheme.colorScheme.primary,
+                "Nenhuma alteração automática foi identificada pelos critérios simplificados disponíveis. Isso não significa conformidade com a NBR 5410.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Fechar") }
-            Button(onClick = { confirmApply = true }, modifier = Modifier.weight(1f), enabled = report.circuits.isNotEmpty() && hasChanges) {
+            Button(
+                onClick = { confirmApply = true },
+                modifier = Modifier.weight(1f),
+                enabled = report.circuits.isNotEmpty() && hasChanges && !hasUnresolvedReference
+            ) {
                 Text(stringResource(R.string.apply_adjustment))
             }
+        }
+        if (hasUnresolvedReference) {
+            Text("A aplicação automática foi bloqueada porque pelo menos um circuito excede a tabela de referência.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
     if (confirmApply) {
         AlertDialog(
             onDismissRequest = { confirmApply = false },
-            title = { Text("Aplicar adequação?") },
-            text = { Text("Os disjuntores e as bitolas dos fios rastreados serão atualizados em uma única operação, que poderá ser desfeita pelo Undo.") },
+            title = { Text("Aplicar ajustes preliminares?") },
+            text = { Text("O aplicativo alterará somente os valores indicativos de seção e corrente nominal rastreados. A operação pode ser desfeita, mas não substitui o dimensionamento completo nem a validação por profissional habilitado.") },
             confirmButton = {
                 TextButton(onClick = { confirmApply = false; onApply(criterion) }) { Text("Aplicar") }
             },
-            dismissButton = { TextButton(onClick = { confirmApply = false }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { confirmApply = false }) { Text("Cancelar") }
+            }
         )
     }
 }
