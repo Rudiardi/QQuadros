@@ -13,8 +13,13 @@ object Polyline {
     /** Comprimento total da polilinha (soma das distâncias entre vértices consecutivos). */
     fun length(points: List<Pair<Float, Float>>): Float {
         if (points.size < 2) return 0f
-        return points.zipWithNext().sumOf { (a, b) ->
-            hypot((b.first - a.first).toDouble(), (b.second - a.second).toDouble()).toFloat()
+        // fold com acumulador Float evita a ambiguidade de overload do sumOf
+        // entre os seletores Int e UInt quando a expressão retorna Float.
+        return points.zipWithNext().fold(0f) { total, (a, b) ->
+            total + hypot(
+                (b.first - a.first).toDouble(),
+                (b.second - a.second).toDouble()
+            ).toFloat()
         }
     }
 
