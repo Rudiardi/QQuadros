@@ -1,5 +1,6 @@
 package br.com.qquadros.domain.model
 
+import br.com.qquadros.domain.geometry.BoardGeometry
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
@@ -31,7 +32,6 @@ data class BoardElement(
     var voltageSystem: VoltageSystem = VoltageSystem.MONOPHASE,
     var note: String = "",
     var locked: Boolean = false,
-    // Campos de carga: defaults preservam a leitura de cenas JSON anteriores.
     var loadPowerW: Int? = null,
     var cableLengthM: Double? = null,
     var demandFactor: Float = 1f,
@@ -40,7 +40,6 @@ data class BoardElement(
     var loadName: String = "",
     var loadKind: LoadKind = LoadKind.OTHER,
     var loadPhases: Int = 1,
-    // Fonte da concessionária/rede externa conectada ao lado de entrada da proteção.
     var sourceVoltage: Int = 220,
     var sourceSupplyType: SupplyType = SupplyType.MONOPHASE
 ) {
@@ -59,10 +58,6 @@ data class BoardElement(
             ElementType.SOURCE -> 3
         }
 
-    /**
-     * Índices pares representam entrada e ímpares representam saída.
-     * A ordem e os índices persistidos em BoardWire permanecem estáveis.
-     */
     fun terminalLabel(contactIndex: Int): String {
         val pole = (contactIndex / 2).coerceIn(0, poles.coerceIn(1, 8) - 1)
         val isOutput = contactIndex % 2 != 0
@@ -78,19 +73,9 @@ data class BoardElement(
         }
         if (type == ElementType.LOAD) {
             return if (loadPhases >= 3) {
-                when (contactIndex) {
-                    0 -> "L1"
-                    2 -> "L2"
-                    1 -> "L3"
-                    3 -> "N"
-                    else -> "—"
-                }
+                when (contactIndex) { 0 -> "L1"; 2 -> "L2"; 1 -> "L3"; 3 -> "N"; else -> "—" }
             } else {
-                when (contactIndex) {
-                    0 -> "L"
-                    1 -> "N"
-                    else -> "—"
-                }
+                when (contactIndex) { 0 -> "L"; 1 -> "N"; else -> "—" }
             }
         }
         if (type == ElementType.SOURCE) {
@@ -102,14 +87,12 @@ data class BoardElement(
         return (if (isOutput) "T" else "L") + (pole + 1)
     }
 
-    /** Barramentos N/PE são nós equipotenciais com seis bornes em uma única face. */
     val terminalCount: Int
         get() = if (
             (kind == DeviceKind.BUSBAR_NEUTRAL || kind == DeviceKind.BUSBAR_GROUND) && poles <= 6
         ) 6 else poles.coerceIn(1, 8) * 2
 
-    fun hasTerminal(contactIndex: Int): Boolean =
-        contactIndex in 0 until terminalCount
+    fun hasTerminal(contactIndex: Int): Boolean = contactIndex in 0 until terminalCount
 
     val category: DeviceCategory
         get() = when (type) {
@@ -125,8 +108,10 @@ data class BoardElement(
         }
 
     companion object {
-        const val HEIGHT_PX = 82f
-        const val MODULE_PX = 52f
+        // Aliases para a fonte única de geometria. Antes estavam stale em 52f/82f,
+        // divergindo do canvas real (40f/184f) e quebrando BOM e PDF.
+        const val HEIGHT_PX = BoardGeometry.DEVICE_HEIGHT_PX
+        const val MODULE_PX = BoardGeometry.MODULE_PX
     }
 }
 

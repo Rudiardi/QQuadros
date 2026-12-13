@@ -13,9 +13,10 @@ data class BoardScene(
     var railCount: Int = 3,
     var width: Float = 0f,
     var height: Float = 0f,
-    // Defaults mantêm compatibilidade com projetos e QR codes antigos.
     var voltage: Int = 220,
-    var supplyType: SupplyType = SupplyType.MONOPHASE
+    var supplyType: SupplyType = SupplyType.MONOPHASE,
+    /** Versão do esquema de cena; cenas antigas sem o campo decodificam como 1. */
+    var schemaVersion: Int = SceneMigrations.CURRENT
 ) {
     fun toMutable(): BoardScene = copy(
         elements = elements.map { it.copy() },
