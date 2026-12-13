@@ -1,8 +1,10 @@
 package br.com.qquadros.domain.model
 
 import br.com.qquadros.domain.geometry.BoardGeometry
+import br.com.qquadros.domain.Units
 import kotlinx.serialization.Serializable
 import java.util.UUID
+import kotlin.math.roundToInt
 
 @Serializable
 data class BoardElement(
@@ -41,14 +43,22 @@ data class BoardElement(
     var loadKind: LoadKind = LoadKind.OTHER,
     var loadPhases: Int = 1,
     var sourceVoltage: Int = 220,
-    var sourceSupplyType: SupplyType = SupplyType.MONOPHASE
+    var sourceSupplyType: SupplyType = SupplyType.MONOPHASE,
+    /** Comprimento do trilho DIN em milímetros (padrão 200 mm para novos trilhos). */
+    var lengthMm: Int = 200,
+    /** Ícone associado a marcações prontas (ex.: ic_obj_light). */
+    var iconName: String = "",
+    /** Cor da faixa superior de identificação (bandColor). */
+    var bandColor: String = "",
+    /** Vínculo de marcação a outro elemento do quadro. */
+    var linkedElementId: String? = null
 ) {
     val modules: Int
         get() = when (type) {
             ElementType.DEVICE -> if (
                 (kind == DeviceKind.BUSBAR_NEUTRAL || kind == DeviceKind.BUSBAR_GROUND) && poles > 6
             ) 8 else kind?.modules ?: 1
-            ElementType.RAIL -> moduleCount.coerceAtLeast(1)
+            ElementType.RAIL -> if (lengthMm > 0) railModuleCount else moduleCount.coerceAtLeast(1)
             ElementType.BUSBAR -> (kind?.modules ?: moduleCount).coerceAtLeast(1)
             ElementType.MARKING -> (kind?.modules ?: moduleCount).coerceAtLeast(1)
             ElementType.TEXT_LABEL -> moduleCount.coerceAtLeast(1)
@@ -57,6 +67,10 @@ data class BoardElement(
             ElementType.LOAD -> 2
             ElementType.SOURCE -> 3
         }
+
+    /** Contagem de módulos DIN derivada do comprimento em mm (1 módulo = 17,5 mm). */
+    val railModuleCount: Int
+        get() = (lengthMm.toFloat() / Units.DIN_MODULE_MM).roundToInt().coerceIn(1, 57)
 
     fun terminalLabel(contactIndex: Int): String {
         val pole = (contactIndex / 2).coerceIn(0, poles.coerceIn(1, 8) - 1)
@@ -108,8 +122,6 @@ data class BoardElement(
         }
 
     companion object {
-        // Aliases para a fonte única de geometria. Antes estavam stale em 52f/82f,
-        // divergindo do canvas real (40f/184f) e quebrando BOM e PDF.
         const val HEIGHT_PX = BoardGeometry.DEVICE_HEIGHT_PX
         const val MODULE_PX = BoardGeometry.MODULE_PX
     }

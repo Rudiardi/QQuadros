@@ -15,7 +15,6 @@ data class BoardScene(
     var height: Float = 0f,
     var voltage: Int = 220,
     var supplyType: SupplyType = SupplyType.MONOPHASE,
-    /** Versão do esquema de cena; cenas antigas sem o campo decodificam como 1. */
     var schemaVersion: Int = SceneMigrations.CURRENT
 ) {
     fun toMutable(): BoardScene = copy(

@@ -1,5 +1,6 @@
 package br.com.qquadros.domain.model
 
+import br.com.qquadros.domain.geometry.RailLayout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -7,13 +8,15 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Migrações de cena em camada pura (sem android.*). A versão do esquema é lida
  * do campo `schemaVersion` no JSON; cenas antigas sem o campo são tratadas como
- * versão 1. Cenas com versão maior que [CURRENT] são recusadas (TooNew) para que
- * o app não sobrescreva um projeto criado por uma versão mais nova.
+ * versão 1. Cenas com versão maior que [CURRENT] são recusadas (TooNew).
+ *
+ * v1 → v2: adiciona schemaVersion.
+ * v2 → v3: adiciona lengthMm/iconName/bandColor/linkedElementId; trilhos antigos
+ *          sem lengthMm recebem comprimento derivado de moduleCount (preserva largura).
  */
 object SceneMigrations {
-    const val CURRENT = 2
+    const val CURRENT = 3
 
-    /** Retorna a versão declarada no JSON, 1 se ausente, ou null se ilegível. */
     fun detectVersion(raw: String): Int? {
         if (raw.isBlank()) return null
         val parsed = runCatching { sceneJson.parseToJsonElement(raw) }.getOrNull() ?: return null
@@ -21,11 +24,6 @@ object SceneMigrations {
         return parsed["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1
     }
 
-    /**
-     * Migra o JSON para a versão atual. Retorna o JSON normalizado ou null quando
-     * o conteúdo é mais novo que o suportado ou irrecuperavelmente corrompido.
-     * v1 → v2 apenas adiciona `schemaVersion` (campos novos têm defaults).
-     */
     fun migrate(raw: String): String? {
         if (raw.isBlank()) return null
         val parsed = runCatching { sceneJson.parseToJsonElement(raw) }.getOrNull() ?: return null
@@ -34,6 +32,12 @@ object SceneMigrations {
         if (version > CURRENT) return null
         return runCatching {
             val scene = sceneJson.decodeFromString(BoardScene.serializer(), raw)
+            // v2 → v3: trilhos antigos sem lengthMm explícito derivam de moduleCount.
+            if (version < 3) {
+                scene.elements.filter { it.type == br.com.qquadros.domain.model.ElementType.RAIL }.forEach { rail ->
+                    rail.lengthMm = RailLayout.modulesToMm(rail.moduleCount)
+                }
+            }
             scene.schemaVersion = CURRENT
             sceneJson.encodeToString(BoardScene.serializer(), scene)
         }.getOrNull()
