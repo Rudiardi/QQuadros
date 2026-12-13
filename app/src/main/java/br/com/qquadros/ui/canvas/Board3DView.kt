@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import br.com.qquadros.domain.geometry.BoardGeometry
 import br.com.qquadros.domain.model.*
 import kotlin.math.*
 
@@ -40,9 +41,9 @@ class Board3DView(context: Context) : View(context) {
     }
     private fun bounds():Pair<V,V>{
         if(scene.elements.isEmpty())return V(-4f,-3f,0f) to V(8f,8f,0f)
-        val a=scene.elements.minOf{it.x/40f}-1.4f;val b=scene.elements.minOf{it.y/40f}-1.4f
-        val x=scene.elements.maxOf{it.x/40f+max(1,it.modules)}+1.4f
-        val y=scene.elements.maxOf{it.y/40f+depth(it)}+1.4f
+        val a=scene.elements.minOf{it.x/BoardGeometry.MODULE_PX}-1.4f;val b=scene.elements.minOf{it.y/BoardGeometry.MODULE_PX}-1.4f
+        val x=scene.elements.maxOf{it.x/BoardGeometry.MODULE_PX+max(1,it.modules)}+1.4f
+        val y=scene.elements.maxOf{it.y/BoardGeometry.MODULE_PX+depth(it)}+1.4f
         return V(a,b,0f) to V(x,y,0f)
     }
     private fun project(v:V):P{val x=v.x*cos(yaw)-v.y*sin(yaw);val y=v.x*sin(yaw)+v.y*cos(yaw);return P(x,y*cos(pitch)-v.z*sin(pitch))}
@@ -61,7 +62,7 @@ class Board3DView(context: Context) : View(context) {
         listOf(a.x+.38f to a.y+.38f,b.x-.38f to a.y+.38f,a.x+.38f to b.y-.38f,b.x-.38f to b.y-.38f).forEach{dot(c,it.first,it.second,.07f,.10f,0xFF68747E.toInt())}
     }
     private fun element(c:Canvas,e:BoardElement){
-        val x=e.x/40f;val y=e.y/40f;val w=max(1,e.modules).toFloat();val d=depth(e)
+        val x=e.x/BoardGeometry.MODULE_PX;val y=e.y/BoardGeometry.MODULE_PX;val w=max(1,e.modules).toFloat();val d=depth(e)
         when(e.type){
             ElementType.RAIL->{box(c,x,y+d*.42f,.12f,w,.16f,.16f,0xFFB8C2CA.toInt());var a=x+.2f;while(a<x+w-.08f){dot(c,a,y+d*.5f,.035f,.30f,0xFF58656F.toInt());a+=.42f}}
             ElementType.BUSBAR,ElementType.DISTRIBUTION_BLOCK->busbar(c,e,x,y,w,d)
@@ -103,12 +104,12 @@ class Board3DView(context: Context) : View(context) {
             s.color=color(w.color,0xFF2875C7.toInt());s.strokeWidth=.075f;c.drawPath(path,s)
         }
     }
-    private fun terminalPos(e:BoardElement,i:Int):V{val x=e.x/40f;val y=e.y/40f;val w=max(1,e.modules).toFloat();val d=depth(e);val n=if(e.kind==DeviceKind.BUSBAR_NEUTRAL||e.kind==DeviceKind.BUSBAR_GROUND)6 else e.poles.coerceIn(1,8);val slot=(i/2).coerceIn(0,n-1);return V(x+w*(slot+.5f)/n,if(i%2==0)y+.12f else y+d-.12f,1.25f)}
+    private fun terminalPos(e:BoardElement,i:Int):V{val x=e.x/BoardGeometry.MODULE_PX;val y=e.y/BoardGeometry.MODULE_PX;val w=max(1,e.modules).toFloat();val d=depth(e);val n=if(e.kind==DeviceKind.BUSBAR_NEUTRAL||e.kind==DeviceKind.BUSBAR_GROUND)6 else e.poles.coerceIn(1,8);val slot=(i/2).coerceIn(0,n-1);return V(x+w*(slot+.5f)/n,if(i%2==0)y+.12f else y+d-.12f,1.25f)}
     private fun terminal(c:Canvas,x:Float,y:Float,z:Float,r:Float){dot(c,x,y,r,z,0xFFB7C0C6.toInt());dot(c,x,y,r*.55f,z+.025f,0xFF46525B.toInt())}
     private fun dot(c:Canvas,x:Float,y:Float,r:Float,z:Float,col:Int){val p=project(V(x,y,z));val a=project(V(x+r,y,z));val b=project(V(x,y+r,z));val rx=hypot(a.x-p.x,a.y-p.y);val ry=hypot(b.x-p.x,b.y-p.y);f.color=col;c.drawOval(p.x-rx,p.y-ry,p.x+rx,p.y+ry,f)}
     private fun txt(c:Canvas,v:String,x:Float,y:Float,z:Float,size:Float,col:Int=0xFF34424D.toInt()){if(v.isBlank())return;val p=project(V(x,y,z));t.color=col;t.textSize=size.coerceIn(.07f,.22f);c.drawText(v.take(24),p.x,p.y+t.textSize*.34f,t)}
     private fun hud(c:Canvas){f.color=0xDDFFFFFF.toInt();c.drawRoundRect(RectF(12f,height-48f,width-12f,height-12f),18f,18f,f);t.color=0xFF43515D.toInt();t.textSize=12f;c.drawText("3D • Arraste para girar  |  Pinça para zoom",width/2f,height-26f,t);f.color=0xDDFFFFFF.toInt();c.drawRoundRect(RectF(12f,12f,132f,40f),14f,14f,f);t.color=0xFF34424D.toInt();t.textSize=11f;c.drawText(scene.elements.size.toString()+" componentes",72f,30f,t)}
-    override fun onTouchEvent(e:MotionEvent):Boolean{detector.onTouchEvent(e);when(e.actionMasked){MotionEvent.ACTION_DOWN->{lx=e.x;ly=e.y;return true};MotionEvent.ACTION_MOVE->{if(e.pointerCount==1&&!detector.isInProgress){yaw+=(e.x-lx)*.008f;pitch=(pitch+(e.y-ly)*.006f).coerceIn(.25f,1.28f);lx=e.x;ly=e.y;invalidate()}else if(e.pointerCount>=2){panX+=(e.x-lx)*.003f;panY+=(e.y-ly)*.003f;lx=e.x;ly=e.y;invalidate()};return true};MotionEvent.ACTION_UP->{performClick();return true};MotionEvent.ACTION_CANCEL->return true};return true}
+    override fun onTouchEvent(e:MotionEvent):Boolean{detector.onTouchEvent(e);when(e.actionMasked){MotionEvent.ACTION_DOWN->{lx=e.x;ly=e.y;return true};MotionEvent.ACTION_MOVE->{if(e.pointerCount==1&&!detector.isInProgress){yaw+=(e.x-lx)*.008f;pitch=(pitch+(e.y-ly)*.006f).coerceIn(.25f,1.28f);lx=e.x;ly=e.y;invalidate()}else if(e.PointerCount>=2){panX+=(e.x-lx)*.003f;panY+=(e.y-ly)*.003f;lx=e.x;ly=e.y;invalidate()};return true};MotionEvent.ACTION_UP->{performClick();return true};MotionEvent.ACTION_CANCEL->return true};return true}
     override fun performClick():Boolean{super.performClick();return true}
     fun resetCamera(){yaw=-.62f;pitch=.78f;zoom=1f;panX=0f;panY=0f;fit=true;invalidate()}
     private fun depth(e:BoardElement)=when(e.type){ElementType.RAIL->.42f;ElementType.BUSBAR,ElementType.DISTRIBUTION_BLOCK->.85f;ElementType.MARKING,ElementType.TEXT_LABEL->.72f;ElementType.LOAD,ElementType.SOURCE->3.2f;else->4.6f}
