@@ -1,6 +1,7 @@
 package br.com.qquadros.domain.geometry
 
 import br.com.qquadros.domain.model.WirePoint
+import kotlin.jvm.JvmName
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -23,6 +24,11 @@ object Polyline {
         }
     }
 
+    /**
+     * Mantém a mesma API Kotlin, mas usa um nome JVM distinto porque os tipos
+     * genéricos de List são apagados na assinatura do bytecode.
+     */
+    @JvmName("lengthWirePoints")
     fun length(points: List<WirePoint>): Float = length(points.map { it.toPair() })
 
     /**
