@@ -20,6 +20,21 @@ data class ProjectEntity(
     val pinned: Boolean = false
 )
 
+/**
+ * Projeção leve da lista de projetos sem carregar [ProjectEntity.sceneJson].
+ * Mantida em sincronia pelo repositório em cada escrita de projeto/cena.
+ */
+@Entity(tableName = "project_summaries")
+data class ProjectSummaryEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val pinned: Boolean = false,
+    val lockState: String = "UNLOCKED",
+    val elementCount: Int = 0
+)
+
 @Entity(tableName = "specifications")
 data class SpecificationEntity(
     @PrimaryKey val id: String,

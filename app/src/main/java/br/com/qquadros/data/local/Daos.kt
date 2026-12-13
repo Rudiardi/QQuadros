@@ -1,7 +1,6 @@
 package br.com.qquadros.data.local
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -12,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
 interface ProjectDao {
     @Query("SELECT * FROM projects ORDER BY pinned DESC, updatedAt DESC")
     fun observeAll(): Flow<List<ProjectEntity>>
+
+    @Query("SELECT * FROM projects")
+    suspend fun getAll(): List<ProjectEntity>
 
     @Query("SELECT * FROM projects WHERE id = :id")
     suspend fun getById(id: String): ProjectEntity?
@@ -36,6 +38,31 @@ interface ProjectDao {
 
     @Query("UPDATE projects SET sceneJson = :json, updatedAt = :ts WHERE id = :id")
     suspend fun updateScene(id: String, json: String, ts: Long)
+
+    // --- Summaries (lista leve sem sceneJson) ---
+    @Query("SELECT * FROM project_summaries ORDER BY pinned DESC, updatedAt DESC")
+    fun observeSummaries(): Flow<List<ProjectSummaryEntity>>
+
+    @Query("SELECT * FROM project_summaries WHERE id = :id")
+    suspend fun getSummary(id: String): ProjectSummaryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSummary(summary: ProjectSummaryEntity)
+
+    @Query("DELETE FROM project_summaries WHERE id = :id")
+    suspend fun deleteSummary(id: String)
+
+    @Query("UPDATE project_summaries SET name = :name, updatedAt = :ts WHERE id = :id")
+    suspend fun updateSummaryName(id: String, name: String, ts: Long)
+
+    @Query("UPDATE project_summaries SET pinned = :pinned WHERE id = :id")
+    suspend fun setSummaryPinned(id: String, pinned: Boolean)
+
+    @Query("UPDATE project_summaries SET lockState = :state WHERE id = :id")
+    suspend fun setSummaryLockState(id: String, state: String)
+
+    @Query("UPDATE project_summaries SET elementCount = :count, updatedAt = :ts WHERE id = :id")
+    suspend fun updateSummaryCount(id: String, count: Int, ts: Long)
 }
 
 @Dao

@@ -3,9 +3,11 @@ package br.com.qquadros.data.repo
 import androidx.room.withTransaction
 import br.com.qquadros.data.local.EntityMapper.toDomain
 import br.com.qquadros.data.local.EntityMapper.toEntity
+import br.com.qquadros.data.local.ProjectSummaryEntity
 import br.com.qquadros.data.local.QQuadrosDatabase
 import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.CustomDeviceTemplate
+import br.com.qquadros.domain.model.DecodeResult
 import br.com.qquadros.domain.model.Legend
 import br.com.qquadros.domain.model.Project
 import br.com.qquadros.domain.model.ProjectLockState
@@ -14,9 +16,9 @@ import br.com.qquadros.domain.model.ProjectPhoto
 import br.com.qquadros.domain.model.SceneCodec
 import br.com.qquadros.domain.model.Specification
 import br.com.qquadros.domain.model.Template
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class ProjectRepository(private val db: QQuadrosDatabase) {
@@ -31,6 +33,9 @@ class ProjectRepository(private val db: QQuadrosDatabase) {
     fun observeProjects(): Flow<List<Project>> = projectDao.observeAll().map { list -> list.map { it.toDomain() } }
     fun observeProject(id: String): Flow<Project?> = projectDao.observeById(id).map { it?.toDomain() }
 
+    /** Lista leve sem carregar sceneJson para a tela de projetos. */
+    fun observeSummaries(): Flow<List<ProjectSummaryEntity>> = projectDao.observeSummaries()
+
     suspend fun getProject(id: String): Project? = projectDao.getById(id)?.toDomain()
 
     suspend fun createProject(name: String, template: Template? = null): Project {
@@ -38,13 +43,23 @@ class ProjectRepository(private val db: QQuadrosDatabase) {
             name = name,
             sceneJson = template?.sceneJson ?: SceneCodec.encode(BoardScene()),
         )
-        projectDao.upsert(project.toEntity())
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            projectDao.upsert(project.toEntity())
+            projectDao.upsertSummary(
+                ProjectSummaryEntity(project.id, project.name, project.createdAt, project.updatedAt)
+            )
+        }
         return project
     }
 
     suspend fun renameProject(id: String, name: String) {
         val p = projectDao.getById(id) ?: return
-        projectDao.upsert(p.copy(name = name, updatedAt = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            projectDao.upsert(p.copy(name = name, updatedAt = now))
+            projectDao.updateSummaryName(id, name, now)
+        }
     }
 
     suspend fun duplicateProject(id: String): Project? {
@@ -56,37 +71,74 @@ class ProjectRepository(private val db: QQuadrosDatabase) {
             updatedAt = System.currentTimeMillis(),
             pinned = false
         )
-        projectDao.upsert(copy)
+        db.withTransaction {
+            projectDao.upsert(copy)
+            projectDao.upsertSummary(
+                ProjectSummaryEntity(copy.id, copy.name, copy.createdAt, copy.updatedAt)
+            )
+        }
         return copy.toDomain()
     }
 
-    /** Exclusão atômica: filhos + projeto em uma única transação (sem órfãos em falha parcial). */
     suspend fun deleteProject(id: String) {
         db.withTransaction {
             specDao.deleteForProject(id)
             legendDao.deleteForProject(id)
             noteDao.deleteForProject(id)
             photoDao.deleteForProject(id)
+            projectDao.deleteSummary(id)
             projectDao.deleteById(id)
         }
     }
 
-    suspend fun saveScene(id: String, scene: BoardScene) {
+    /**
+     * Persiste a cena com guard anti-sobrescrita: se a cena armazenada for mais
+     * nova que a versão suportada pelo app (TooNew), a escrita é bloqueada para
+     * evitar perda de dados de uma versão futura. Retorna true quando salvou.
+     */
+    suspend fun saveScene(id: String, scene: BoardScene): Boolean {
+        val existing = projectDao.getById(id)
+        if (existing != null && existing.sceneJson.isNotBlank()) {
+            when (SceneCodec.decodeResult(existing.sceneJson)) {
+                is DecodeResult.TooNew -> return false
+                else -> { /* Ok ou Corrupt: pode sobrescrever */ }
+            }
+        }
         val encodedScene = withContext(Dispatchers.Default) { SceneCodec.encode(scene) }
-        projectDao.updateScene(id, encodedScene, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            projectDao.updateScene(id, encodedScene, now)
+            projectDao.updateSummaryCount(id, scene.elements.size, now)
+        }
+        return true
     }
 
     suspend fun updateProjectMeta(project: Project) {
-        projectDao.upsert(project.toEntity())
+        db.withTransaction {
+            projectDao.upsert(project.toEntity())
+            projectDao.upsertSummary(
+                ProjectSummaryEntity(
+                    project.id, project.name, project.createdAt, project.updatedAt,
+                    project.pinned, project.lockState.name
+                )
+            )
+        }
     }
 
     suspend fun togglePinned(id: String) {
         val p = projectDao.getById(id) ?: return
-        projectDao.upsert(p.copy(pinned = !p.pinned, updatedAt = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            projectDao.upsert(p.copy(pinned = !p.pinned, updatedAt = now))
+            projectDao.setSummaryPinned(id, !p.pinned)
+        }
     }
 
     suspend fun setLockState(id: String, state: ProjectLockState) {
-        projectDao.setLockState(id, state.name)
+        db.withTransaction {
+            projectDao.setLockState(id, state.name)
+            projectDao.setSummaryLockState(id, state.name)
+        }
     }
 
     // Specifications
