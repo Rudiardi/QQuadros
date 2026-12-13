@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
@@ -64,7 +67,7 @@ fun LegendEditorScreen(
             )
         }
     ) { padding ->
-        Column(Modifier.fillMaxWidth().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Titulo") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(value = symbol, onValueChange = { symbol = it }, label = { Text("Simbolo") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Descricao") }, modifier = Modifier.fillMaxWidth())

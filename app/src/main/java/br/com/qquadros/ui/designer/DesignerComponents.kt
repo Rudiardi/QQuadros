@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -224,7 +227,7 @@ fun PropertiesDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.imePadding().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.OutlinedTextField(value = editLabel, onValueChange = onEditLabel, label = { Text("Identificação / circuito") }, singleLine = true)
                 if (element.type == br.com.qquadros.domain.model.ElementType.SOURCE) {
                     Text("Fonte da concessionária", style = MaterialTheme.typography.titleSmall)
@@ -340,7 +343,7 @@ fun CanvasSettingsSheet(
 ) {
     var voltageText by remember(voltage) { mutableStateOf(voltage.toString()) }
     var selectedSupply by remember(supplyType) { mutableStateOf(supplyType) }
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Configurações do canvas", style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = showGrid, onClick = onGrid, label = { Text("Grade CAD") })
@@ -403,7 +406,7 @@ fun NotesSheetContent(projectId: String, repository: ProjectRepository) {
     var color by remember { mutableStateOf("#FFF9C4") }
     val scope = rememberCoroutineScope()
     val colorList = listOf("#FFF9C4", "#C8E6C9", "#BBDEFB", "#FFCCBC", "#F8BBD0", "#D7CCC8")
-    Column(Modifier.padding(16.dp)) {
+    Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Notas do projeto", style = MaterialTheme.typography.titleLarge)
         androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
         OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Nova nota") }, modifier = Modifier.fillMaxWidth())
@@ -489,7 +492,7 @@ fun LoadDataSheet(
     var phases by remember(element.id) { mutableStateOf(element.loadPhases) }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(stringResource(R.string.load_data), style = MaterialTheme.typography.titleLarge)

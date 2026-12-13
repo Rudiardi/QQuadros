@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -82,7 +85,7 @@ fun SpecificationEditorScreen(
             )
         }
     ) { padding ->
-        Column(Modifier.fillMaxWidth().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nome / descricao") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Codigo") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(value = brand, onValueChange = { brand = it }, label = { Text("Fabricante") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
