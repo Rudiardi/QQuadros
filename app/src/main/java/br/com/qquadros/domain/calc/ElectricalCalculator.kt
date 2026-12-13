@@ -4,6 +4,7 @@ import br.com.qquadros.domain.model.BoardElement
 import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.DeviceCategory
 import br.com.qquadros.domain.model.ElementType
+import br.com.qquadros.domain.model.LoadKind
 import br.com.qquadros.domain.model.LoadPhase
 import br.com.qquadros.domain.model.SupplyType
 import kotlin.math.max
@@ -21,13 +22,6 @@ object CircuitTracer {
         val protectors = scene.elements.filter {
             it.type == ElementType.DEVICE &&
                 (it.category == DeviceCategory.BREAKERS || it.category == DeviceCategory.RESIDUAL)
-        }
-        val adjacency = mutableMapOf<String, MutableList<String>>()
-        scene.wires.forEach { wire ->
-            if (elements.containsKey(wire.fromId) && elements.containsKey(wire.toId)) {
-                adjacency.getOrPut(wire.fromId) { mutableListOf() }.add(wire.toId)
-                adjacency.getOrPut(wire.toId) { mutableListOf() }.add(wire.fromId)
-            }
         }
         val found = mutableListOf<TracedCircuit>()
         fun findSource(protector: BoardElement): BoardElement? {
@@ -103,7 +97,9 @@ data class CircuitCalculation(
     val voltageDropPercent: Double?,
     val finalSectionMm2: Double,
     val suggestedBreakerA: Int?,
-    val isThreePhase: Boolean
+    val isThreePhase: Boolean,
+    val referenceLimitExceeded: Boolean = false,
+    val voltageDropNotEvaluated: Boolean = false
 )
 data class CalculationReport(
     val circuits: List<CircuitCalculation>,
@@ -113,15 +109,19 @@ data class CalculationReport(
 
 /**
  * Pré-dimensionamento simplificado. Ampacidades aproximadas para cobre, PVC 70 °C,
- * método B1, 30 °C, sem agrupamento nem fatores adicionais, como referência
- * metodológica às tabelas de capacidade de condução da ABNT NBR 5410 / IEC 60364-5-52.
- * Não substitui a tabela normativa aplicável às condições reais de instalação,
- * quantidade de condutores carregados, agrupamento, temperatura, isolação e coordenação.
+ * método B1, 30 °C, sem agrupamento nem fatores adicionais.
+ *
+ * IMPORTANTE: esta tabela não é uma transcrição integral das tabelas normativas e
+ * não representa todas as condições de instalação. O resultado não é uma verificação
+ * de conformidade com a ABNT NBR 5410. Fatores de correção, método real, isolação,
+ * número de condutores carregados, harmônicas, proteção contra curto-circuito,
+ * energia passante, seccionamento automático e demais requisitos não são avaliados.
  */
 object ElectricalCalculator {
     data class Ampacity(val sectionMm2: Double, val currentA: Double)
+    // Referência indicativa cobre/PVC/B1/30 °C/sem agrupamento. Não usar como tabela normativa.
     val ampacityTable = listOf(
-        Ampacity(1.0, 11.0), Ampacity(1.5, 15.5), Ampacity(2.5, 21.0),
+        Ampacity(1.5, 15.5), Ampacity(2.5, 21.0),
         Ampacity(4.0, 28.0), Ampacity(6.0, 36.0), Ampacity(10.0, 50.0),
         Ampacity(16.0, 68.0), Ampacity(25.0, 89.0)
     )
@@ -155,22 +155,37 @@ object ElectricalCalculator {
         val voltage = if (supplyType == SupplyType.THREE_PHASE && !threePhase) nominalVoltage / sqrt(3.0) else nominalVoltage
         val divisor = if (threePhase) sqrt(3.0) * voltage * cosPhi else voltage * cosPhi
         val current = power * demand / divisor
-        val ampacity = ampacityTable.firstOrNull { it.currentA >= current } ?: ampacityTable.last()
+
+        val referenceExceeded = current > ampacityTable.last().currentA
+        val ampacityReference = ampacityTable.firstOrNull { it.currentA >= current } ?: ampacityTable.last()
+        // Seção mínima de referência para circuitos fixos em cobre: iluminação 1,5 mm²;
+        // demais usos de força/tomadas 2,5 mm². A classificação final depende da aplicação real.
+        val minimumSection = if (load.loadKind == LoadKind.LIGHTING) 1.5 else 2.5
+        val ampacitySection = max(ampacityReference.sectionMm2, minimumSection)
+        val ampacityIz = ampacityTable.firstOrNull { it.sectionMm2 == ampacitySection }?.currentA
+            ?: ampacityReference.currentA
+
         val length = load.cableLengthM
         val drop = if (length != null && length > 0.0) {
             ampacityTable.firstNotNullOfOrNull { section ->
+                if (section.sectionMm2 < minimumSection) return@firstNotNullOfOrNull null
                 val factor = if (threePhase) sqrt(3.0) else 2.0
                 val percent = factor * COPPER_RESISTIVITY * length * current * cosPhi /
                     (section.sectionMm2 * voltage) * 100.0
                 if (percent <= MAX_DROP_PERCENT) section to percent else null
             }
         } else null
-        val finalSection = max(ampacity.sectionMm2, drop?.first?.sectionMm2 ?: ampacity.sectionMm2)
-        val finalIz = ampacityTable.firstOrNull { it.sectionMm2 == finalSection }?.currentA ?: ampacity.currentA
-        val suggested = breakerRatings.firstOrNull { it + 1e-9 >= current && it <= finalIz }
+        val dropNotEvaluated = length == null || length <= 0.0 || drop == null
+        val finalSection = max(ampacitySection, drop?.first?.sectionMm2 ?: ampacitySection)
+        val finalIz = ampacityTable.firstOrNull { it.sectionMm2 == finalSection }?.currentA ?: ampacityIz
+        // Não emitir recomendação quando a corrente ultrapassa o limite da tabela de referência.
+        val suggested = if (referenceExceeded) null else breakerRatings.firstOrNull { it + 1e-9 >= current && it <= finalIz }
+
         return CircuitCalculation(
-            number, protection, load, emptyList(), power, current, ampacity.sectionMm2, ampacity.currentA,
-            drop?.first?.sectionMm2, drop?.second, finalSection, suggested, threePhase
+            number, protection, load, emptyList(), power, current, ampacitySection, ampacityIz,
+            drop?.first?.sectionMm2, drop?.second, finalSection, suggested, threePhase,
+            referenceLimitExceeded = referenceExceeded,
+            voltageDropNotEvaluated = dropNotEvaluated
         )
     }
 
