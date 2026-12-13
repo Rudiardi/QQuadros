@@ -19,7 +19,9 @@ class RailLayoutTest {
 
     @Test fun snap_to_nearest_rail_within_threshold() {
         val rail = BoardElement(type = ElementType.RAIL, x = 0f, y = 100f, moduleCount = 12)
-        val device = BoardElement(x = 0f, y = 92f, kind = DeviceKind.BREAKER_1P, poles = 1)
+        // Device height = 184px; centerY = y + 92. Rail centerY = 100 + 41 = 141.
+        // y=50 → device center = 142, |142-141| = 1 ≤ 42 → snap.
+        val device = BoardElement(x = 0f, y = 50f, kind = DeviceKind.BREAKER_1P, poles = 1)
         val snapped = RailLayout.snapTopY(device, listOf(rail), threshold = 42f)
         assertNotNull(snapped)
     }

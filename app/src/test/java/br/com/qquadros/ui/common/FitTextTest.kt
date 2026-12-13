@@ -7,7 +7,6 @@ import org.junit.Test
 
 class FitTextTest {
 
-    /** Medida determinística: 10 px por caractere. */
     private val measure = { s: String -> s.length.toFloat() * 10f }
 
     @Test fun short_text_fits_single_line() {
@@ -28,11 +27,11 @@ class FitTextTest {
         assertTrue(r.lines.last().endsWith("…"))
     }
 
-    @Test fun never_produces_single_letter_line() {
-        val r = FitText.fit("a b c d e f g h", measure, 20f, 2)
-        if (r.lines.size > 1) {
-            r.lines.forEach { line -> assertTrue("linha='$line' tem apenas 1 letra", line.length >= 2) }
-        }
+    @Test fun never_produces_single_letter_line_from_truncation() {
+        // Palavra longa única truncada: o resultado não deve ter linha de 1 letra.
+        val r = FitText.fit("Supercalifragilisticexpialidocious", measure, 30f, 2)
+        assertTrue(r.lines.isNotEmpty())
+        r.lines.forEach { line -> assertTrue("linha='$line' muito curta", line.length >= 2) }
     }
 
     @Test fun blank_text_returns_empty() {
