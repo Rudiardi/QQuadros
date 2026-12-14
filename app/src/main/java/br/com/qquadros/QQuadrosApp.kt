@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 class QQuadrosApp : Application() {
     val database: QQuadrosDatabase by lazy {
         Room.databaseBuilder(this, QQuadrosDatabase::class.java, QQuadrosDatabase.NAME)
-            .addMigrations(QQuadrosDatabase.MIGRATION_1_2)
+            .addMigrations(QQuadrosDatabase.MIGRATION_1_2, QQuadrosDatabase.MIGRATION_2_3)
             .build()
     }
     val repository: ProjectRepository by lazy { ProjectRepository(database) }
@@ -28,7 +28,6 @@ class QQuadrosApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        // Backfill único da lista leve de projetos (após migração Room 1→2).
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             ProjectSummaryBackfill.runOnce(this@QQuadrosApp, database)
         }

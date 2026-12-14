@@ -1,0 +1,20 @@
+{
+  "tableId": "ampacity_copper_pvc_b1",
+  "fonte": "Referência didática simplificada inspirada em NBR 5410/IEC 60364-5-52 — NÃO é tabela normativa. Cobre/PVC, método B1, 2 condutores carregados, 30 °C, sem agrupamento. Valores aproximados para pré-dimensionamento educacional.",
+  "validated": false,
+  "unidade": "A",
+  "columns": ["sectionMm2", "currentA"],
+  "rows": [
+    { "values": [1.5, 15.5] },
+    { "values": [2.5, 21.0] },
+    { "values": [4.0, 28.0] },
+    { "values": [6.0, 36.0] },
+    { "values": [10.0, 50.0] },
+    { "values": [16.0, 68.0] },
+    { "values": [25.0, 89.0] },
+    { "values": [35.0, 110.0] },
+    { "values": [50.0, 134.0] },
+    { "values": [70.0, 171.0] },
+    { "values": [95.0, 207.0] }
+  ]
+}

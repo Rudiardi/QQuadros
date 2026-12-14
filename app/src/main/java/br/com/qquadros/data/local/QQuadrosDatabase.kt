@@ -14,9 +14,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TemplateEntity::class,
         CustomDeviceEntity::class,
         ProjectNoteEntity::class,
-        ProjectPhotoEntity::class
+        ProjectPhotoEntity::class,
+        BomOverrideEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class QQuadrosDatabase : RoomDatabase() {
@@ -27,15 +28,11 @@ abstract class QQuadrosDatabase : RoomDatabase() {
     abstract fun customDeviceDao(): CustomDeviceDao
     abstract fun noteDao(): NoteDao
     abstract fun photoDao(): PhotoDao
+    abstract fun bomOverrideDao(): BomOverrideDao
 
     companion object {
         const val NAME = "qquadros.db"
 
-        /**
-         * Cria a tabela leve de resumos (sem sceneJson) e semeia a partir dos
-         * projetos existentes. A contagem de elementos é preenchida depois pelo
-         * backfill assíncrono único (ProjectSummaryBackfill).
-         */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -55,6 +52,25 @@ abstract class QQuadrosDatabase : RoomDatabase() {
                     """
                     INSERT INTO project_summaries (id, name, createdAt, updatedAt, pinned, lockState, elementCount)
                     SELECT id, name, createdAt, updatedAt, pinned, lockState, 0 FROM projects
+                    """.trimIndent()
+                )
+            }
+        }
+
+        /** Adiciona a tabela de sobrescritas de BOM. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS bom_overrides (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        projectId TEXT NOT NULL,
+                        lineKey TEXT NOT NULL,
+                        overrideQuantity REAL,
+                        overrideDescription TEXT,
+                        notes TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
                     """.trimIndent()
                 )
             }
