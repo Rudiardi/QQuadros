@@ -1,7 +1,6 @@
 package br.com.qquadros.domain.geometry
 
 import br.com.qquadros.domain.model.WirePoint
-import kotlin.jvm.JvmName
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -14,21 +13,11 @@ object Polyline {
     /** Comprimento total da polilinha (soma das distâncias entre vértices consecutivos). */
     fun length(points: List<Pair<Float, Float>>): Float {
         if (points.size < 2) return 0f
-        // fold com acumulador Float evita a ambiguidade de overload do sumOf
-        // entre os seletores Int e UInt quando a expressão retorna Float.
-        return points.zipWithNext().fold(0f) { total, (a, b) ->
-            total + hypot(
-                (b.first - a.first).toDouble(),
-                (b.second - a.second).toDouble()
-            ).toFloat()
-        }
+        return points.zipWithNext().sumOf { (a, b) ->
+            hypot((b.first - a.first).toDouble(), (b.second - a.second).toDouble())
+        }.toFloat()
     }
 
-    /**
-     * Mantém a mesma API Kotlin, mas usa um nome JVM distinto porque os tipos
-     * genéricos de List são apagados na assinatura do bytecode.
-     */
-    @JvmName("lengthWirePoints")
     fun length(points: List<WirePoint>): Float = length(points.map { it.toPair() })
 
     /**
@@ -82,7 +71,6 @@ object Polyline {
             val yMax = max(a.second, b.second)
             return yMax >= top && yMin <= bottom
         }
-        // Segmento diagonal: aproximação conservadora pela caixa envolvente.
         val xMin = min(a.first, b.first)
         val xMax = max(a.first, b.first)
         val yMin = min(a.second, b.second)
