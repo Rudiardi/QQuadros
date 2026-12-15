@@ -1,5 +1,6 @@
 package br.com.qquadros.domain.calc
 
+import br.com.qquadros.domain.model.CalculationWarning
 import br.com.qquadros.domain.model.Circuit
 import br.com.qquadros.domain.model.CircuitPhase
 import br.com.qquadros.domain.model.CircuitPowerUnit
@@ -14,7 +15,6 @@ import org.junit.Test
 
 class CircuitCalculationEngineExtTest {
 
-    /** Tabela sintética TEST_ONLY — não é dado normativo. */
     private val testAmpacity = listOf(
         1.5 to 15.0,
         2.5 to 20.0,
@@ -25,8 +25,8 @@ class CircuitCalculationEngineExtTest {
 
     @Test fun ib_calculated_correctly_monophase() {
         val circuit = Circuit(
-            description = "Iluminação",
-            power = 1380.0, // W
+            description = "Iluminacao",
+            power = 1380.0,
             powerUnit = CircuitPowerUnit.WATT,
             demandFactor = 1.0,
             powerFactor = 0.92,
@@ -38,9 +38,8 @@ class CircuitCalculationEngineExtTest {
         val result = CircuitCalculationEngineExt.calculateWithTable(
             circuit, voltage, ampacityTable = testAmpacity, protectionRatingA = 16.0
         )
-        // Ib = P / (V × cosφ) = 1380 / (127 × 0.92) ≈ 11.82 A
         assertEquals(11.82, result.base.designCurrentA, 0.5)
-        assertTrue("Ib should be positive", result.base.designCurrentA > 0)
+        assertTrue(result.base.designCurrentA > 0)
     }
 
     @Test fun iz_prime_equals_iz_with_default_factors() {
@@ -55,8 +54,7 @@ class CircuitCalculationEngineExtTest {
         val result = CircuitCalculationEngineExt.calculateWithTable(
             circuit, ampacityTable = testAmpacity, protectionRatingA = 10.0
         )
-        // Com Ca=1.0, Cg=1.0: Iz′ = Iz
-        assertTrue("Iz′=${result.izPrimeA} deve ser > 0", result.izPrimeA > 0)
+        assertTrue(result.izPrimeA > 0)
     }
 
     @Test fun verification_passed_when_ib_le_in_le_iz_prime() {
@@ -71,8 +69,7 @@ class CircuitCalculationEngineExtTest {
         val result = CircuitCalculationEngineExt.calculateWithTable(
             circuit, ampacityTable = testAmpacity, protectionRatingA = 6.0
         )
-        assertTrue("Ib ≤ In ≤ Iz′ deveria passar; Ib=${result.base.designCurrentA} In=6 Iz′=${result.izPrimeA}",
-            result.verificationPassed)
+        assertTrue(result.verificationPassed)
     }
 
     @Test fun verification_fails_when_in_above_iz_prime() {
@@ -85,7 +82,7 @@ class CircuitCalculationEngineExtTest {
             cableLengthM = 1.0
         )
         val result = CircuitCalculationEngineExt.calculateWithTable(
-            circuit, ampacityTable = testAmpacity, protectionRatingA = 100.0 // In > Iz′
+            circuit, ampacityTable = testAmpacity, protectionRatingA = 100.0
         )
         assertFalse(result.verificationPassed)
     }
@@ -102,8 +99,8 @@ class CircuitCalculationEngineExtTest {
         val result = CircuitCalculationEngineExt.calculateWithTable(
             circuit, ampacityTable = testAmpacity
         )
-        assertNotNull("shortCircuitKa deve ser calculado com length>0", result.shortCircuitKa)
-        assertTrue("Ik=${result.shortCircuitKa} deve ser > 0", (result.shortCircuitKa ?: 0) > 0)
+        assertNotNull(result.shortCircuitKa)
+        assertTrue((result.shortCircuitKa ?: 0) > 0)
     }
 
     @Test fun short_circuit_null_when_length_zero() {
@@ -139,7 +136,7 @@ class CircuitCalculationEngineExtTest {
     @Test fun current_above_table_warned() {
         val circuit = Circuit(
             description = "Carga gigante",
-            power = 50000.0, // Ib muito alto
+            power = 50000.0,
             powerUnit = CircuitPowerUnit.WATT,
             powerFactor = 1.0,
             phase = CircuitPhase.MONOPHASE_R,
@@ -148,6 +145,6 @@ class CircuitCalculationEngineExtTest {
         val result = CircuitCalculationEngineExt.calculateWithTable(
             circuit, ampacityTable = testAmpacity
         )
-        assertTrue(result.base.warnings.contains(br.com.qquadros.domain.model.CalculationWarning.CURRENT_ABOVE_REFERENCE_TABLE))
+        assertTrue(result.base.warnings.any { it == CalculationWarning.CURRENT_ABOVE_REFERENCE_TABLE })
     }
 }
