@@ -5,12 +5,8 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Operações sobre polilinhas (caminhos de fiação). Lógica pura para testes JVM.
- */
 object Polyline {
 
-    /** Comprimento total da polilinha (soma das distâncias entre vértices consecutivos). */
     fun length(points: List<Pair<Float, Float>>): Float {
         if (points.size < 2) return 0f
         return points.zipWithNext().sumOf { (a, b) ->
@@ -18,12 +14,9 @@ object Polyline {
         }.toFloat()
     }
 
+    @JvmName("lengthWirePoints")
     fun length(points: List<WirePoint>): Float = length(points.map { it.toPair() })
 
-    /**
-     * Ponto na posição [t] da polilinha (t em [0,1]). Percorre os segmentos
-     * proporcionalmente ao comprimento até atingir a fração desejada.
-     */
     fun pointAt(points: List<Pair<Float, Float>>, t: Float): Pair<Float, Float> {
         if (points.isEmpty()) return 0f to 0f
         if (points.size == 1) return points[0]
@@ -45,11 +38,6 @@ object Polyline {
         return points.last()
     }
 
-    /**
-     * Verifica se o segmento a-b intersecta a caixa axis-aligned (left,top,right,bottom).
-     * Usa teste de intervalo de sobreposição projetada — adequado para segmentos
-     * ortogonais (horizontais/verticais) típicos do roteamento de cabos.
-     */
     fun segmentHitsBox(
         a: Pair<Float, Float>,
         b: Pair<Float, Float>,
@@ -78,7 +66,6 @@ object Polyline {
         return xMax >= left && xMin <= right && yMax >= top && yMin <= bottom
     }
 
-    /** Remove pontos colineares consecutivos (simplificação de Douglas-Peucker simplificada). */
     fun simplify(points: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
         if (points.size <= 2) return points
         val result = mutableListOf(points.first())
