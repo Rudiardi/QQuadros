@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -19,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -28,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,6 +50,7 @@ fun SpecificationsListScreen(
     val report by vm.circuitReport.collectAsState()
     val bom by vm.bomLines.collectAsState()
     val scene by vm.boardScene.collectAsState()
+    val overrides by vm.bomOverrides.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
     Scaffold(
         topBar = {
@@ -74,11 +78,8 @@ fun SpecificationsListScreen(
             when (selectedTab) {
                 0 -> {
                     if (specs.isEmpty()) {
-                        Text(
-                            "Nenhum item. Toque em + para adicionar ou atualize a lista a partir do quadro.",
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("Nenhum item. Toque em + ou atualize a lista a partir do quadro.",
+                            modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(specs, key = { it.id }) { spec ->
@@ -99,19 +100,15 @@ fun SpecificationsListScreen(
                     }
                 }
                 1 -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item {
-                            Text("Alimentação: ${scene.supplyType.title} • ${scene.voltage} V", style = MaterialTheme.typography.labelLarge)
-                        }
+                    LazyColumn(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { Text("Alimentação: ${scene.supplyType.title} • ${scene.voltage} V", style = MaterialTheme.typography.labelLarge) }
                         items(report?.circuits.orEmpty(), key = { "${it.protection.id}-${it.load.id}" }) { circuit ->
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("Circuito ${circuit.number} — ${circuit.load.loadName.ifBlank { circuit.load.loadKind.title }}", style = MaterialTheme.typography.titleMedium)
                                     Text("${circuit.powerW} W • Fase ${circuit.load.phase.name} • IB ${fmt(circuit.designCurrentA)} A")
                                     Text("Disjuntor: ${circuit.protection.ratedCurrent} A • Seção: ${fmt(circuit.finalSectionMm2)} mm² • ΔV: ${circuit.voltageDropPercent?.let { fmt(it) + "%" } ?: "não informado"}")
+                                    Text("Iz indicativa: ${fmt(circuit.ampacityIzA)} A", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -125,23 +122,80 @@ fun SpecificationsListScreen(
                     }
                 }
                 else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item { Text("Quantidades estimadas a partir dos elementos e fios do canvas.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        items(bom, key = { "${it.description}-${it.detail}" }) { line ->
-                            Card(Modifier.fillMaxWidth()) {
-                                ListItem(
-                                    headlineContent = { Text(line.description) },
-                                    supportingContent = { Text(line.detail) },
-                                    trailingContent = { Text("${fmt(line.quantity)} ${line.unit}", color = MaterialTheme.colorScheme.primary) }
-                                )
-                            }
+                    // BOM v2: linhas do BomBuilder com overrides editáveis.
+                    LazyColumn(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            Text("Lista consolidada por tipo elétrico (curva, sensibilidade, seção). Cabos com margem de 10%.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        }
+                        items(bom, key = { it.lineKey }) { line ->
+                            val override = overrides[line.lineKey]
+                            val displayQty = override?.overrideQuantity ?: line.quantity
+                            val displayDesc = override?.overrideDescription ?: line.description
+                            BomLineCard(
+                                category = line.category,
+                                description = displayDesc,
+                                originalDescription = line.description,
+                                quantity = displayQty,
+                                originalQuantity = line.quantity,
+                                unit = line.unit,
+                                detail = line.detail,
+                                hasOverride = override != null,
+                                notes = override?.notes ?: "",
+                                onEditOverride = { newQty, newDesc, newNotes ->
+                                    vm.setBomOverride(line.lineKey, newQty, newDesc, newNotes)
+                                },
+                                onClearOverride = { vm.clearBomOverride(line.lineKey) }
+                            )
                         }
                         if (bom.isEmpty()) item { Text("Ainda não há materiais para consolidar.") }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BomLineCard(
+    category: String,
+    description: String,
+    originalDescription: String,
+    quantity: Double,
+    originalQuantity: Double,
+    unit: String,
+    detail: String,
+    hasOverride: Boolean,
+    notes: String,
+    onEditOverride: (Double?, String?, String) -> Unit,
+    onClearOverride: () -> Unit
+) {
+    var editing by remember { mutableStateOf(false) }
+    var editQty by remember { mutableStateOf(quantity.toString()) }
+    var editDesc by remember { mutableStateOf(description) }
+    var editNotes by remember { mutableStateOf(notes) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(description, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${fmt(quantity)} $unit", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                if (hasOverride) Text("sobrescrito", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+            }
+            if (hasOverride && notes.isNotBlank()) Text("Notas: $notes", style = MaterialTheme.typography.bodySmall)
+            Row {
+                TextButton(onClick = { editing = !editing }) { Text(if (editing) "Cancelar" else "Sobrescrever") }
+                if (hasOverride) TextButton(onClick = onClearOverride) { Text("Restaurar") }
+            }
+            if (editing) {
+                OutlinedTextField(value = editQty, onValueChange = { editQty = it }, label = { Text("Quantidade") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = editDesc, onValueChange = { editDesc = it }, label = { Text("Descrição") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = editNotes, onValueChange = { editNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = {
+                    onEditOverride(editQty.replace(",", ".").toDoubleOrNull(), editDesc.ifBlank { null }, editNotes)
+                    editing = false
+                }) { Text("Salvar override") }
             }
         }
     }
