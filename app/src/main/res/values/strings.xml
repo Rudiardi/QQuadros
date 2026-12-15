@@ -74,4 +74,14 @@
     <string name="components_count">%1$d componentes</string>
     <string name="open_project">Abrir projeto</string>
     <string name="updated_at">Atualizado em %1$s</string>
+    <!-- Etapa 4: BOM v2 -->
+    <string name="bom_category">Categoria</string>
+    <string name="bom_quantity">Quantidade</string>
+    <string name="bom_override">Sobrescrever</string>
+    <string name="bom_restore">Restaurar</string>
+    <string name="bom_overridden">sobrescrito</string>
+    <string name="bom_notes">Notas</string>
+    <string name="bom_description">Descrição</string>
+    <string name="bom_save_override">Salvar override</string>
+    <string name="iz_indicative">Iz indicativa: %1$s A</string>
 </resources>
