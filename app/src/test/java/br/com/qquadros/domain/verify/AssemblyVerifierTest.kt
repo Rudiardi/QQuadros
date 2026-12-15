@@ -21,7 +21,7 @@ class AssemblyVerifierTest {
         poles = 1, ratedCurrent = rated, tripCurve = TripCurve.C
     )
 
-    private fun load(x: Float = 80f, power: Int = 100, kind: LoadKind = LoadKind.LIGHTING) = BoardElement(
+    private fun load(x: Float = 80f, power: Int = 100, kind: LoadKind = LoadKind.OUTLETS) = BoardElement(
         type = ElementType.LOAD, x = x, y = 0f, loadPowerW = power, loadKind = kind,
         poles = 1, loadName = "Carga teste"
     )
@@ -36,7 +36,6 @@ class AssemblyVerifierTest {
     @Test fun load_without_protection_detected() {
         val b = breaker()
         val l = load()
-        // sem fio entre disjuntor e carga
         val s = scene(b, l)
         val result = AssemblyVerifier.verify(s)
         assertTrue(result.findings.any { it.rule == AssemblyRule.LOAD_WITHOUT_PROTECTION })
@@ -46,42 +45,67 @@ class AssemblyVerifierTest {
         val b = breaker()
         val l = load()
         val s = scene(b, l, wires = listOf(wire(b, l)))
-        val result = AssemblyVerifier.verify(s)
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.NO_SURGE_PROTECTION.id,
+            AssemblyRule.DEVICE_WITHOUT_WIRES.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id
+        ))
         assertFalse(result.findings.any { it.rule == AssemblyRule.LOAD_WITHOUT_PROTECTION })
     }
 
     @Test fun no_surge_protection_detected() {
         val s = scene(breaker(), load())
-        val result = AssemblyVerifier.verify(s)
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.DEVICE_WITHOUT_WIRES.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id
+        ))
         assertTrue(result.findings.any { it.rule == AssemblyRule.NO_SURGE_PROTECTION })
     }
 
     @Test fun surge_present_no_finding() {
         val spd = BoardElement(type = ElementType.DEVICE, kind = DeviceKind.DPS_1P, x = 200f, y = 0f)
         val s = scene(breaker(), load(), spd)
-        val result = AssemblyVerifier.verify(s)
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.DEVICE_WITHOUT_WIRES.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id
+        ))
         assertFalse(result.findings.any { it.rule == AssemblyRule.NO_SURGE_PROTECTION })
     }
 
     @Test fun device_without_wires_detected() {
         val b = breaker()
-        val s = scene(b) // disjuntor sem nenhum fio
-        val result = AssemblyVerifier.verify(s)
+        val s = scene(b, load())
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.NO_SURGE_PROTECTION.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id,
+            AssemblyRule.LOAD_WITHOUT_PROTECTION.id
+        ))
         assertTrue(result.findings.any { it.rule == AssemblyRule.DEVICE_WITHOUT_WIRES })
     }
 
     @Test fun ignored_rules_suppressed() {
-        val s = scene(breaker()) // sem DPS, sem fios
-        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(AssemblyRule.NO_SURGE_PROTECTION.id, AssemblyRule.DEVICE_WITHOUT_WIRES.id))
+        val s = scene(breaker())
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.NO_SURGE_PROTECTION.id,
+            AssemblyRule.DEVICE_WITHOUT_WIRES.id,
+            AssemblyRule.LOAD_WITHOUT_PROTECTION.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id,
+            AssemblyRule.DEVICE_OVERLAP_OR_OFF_RAIL.id
+        ))
         assertFalse(result.findings.any { it.rule == AssemblyRule.NO_SURGE_PROTECTION })
         assertFalse(result.findings.any { it.rule == AssemblyRule.DEVICE_WITHOUT_WIRES })
     }
 
     @Test fun device_overlap_detected() {
         val b1 = breaker(x = 0f)
-        val b2 = breaker(x = 10f) // sobrepoe b1 (1 modulo = 40px)
+        val b2 = breaker(x = 10f)
         val s = scene(b1, b2)
-        val result = AssemblyVerifier.verify(s)
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.NO_SURGE_PROTECTION.id,
+            AssemblyRule.DEVICE_WITHOUT_WIRES.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id,
+            AssemblyRule.LOAD_WITHOUT_PROTECTION.id
+        ))
         assertTrue(result.findings.any { it.rule == AssemblyRule.DEVICE_OVERLAP_OR_OFF_RAIL })
     }
 
@@ -89,22 +113,37 @@ class AssemblyVerifierTest {
         val b1 = breaker(x = 0f)
         val b2 = breaker(x = 200f)
         val s = scene(b1, b2)
-        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(AssemblyRule.DEVICE_WITHOUT_WIRES.id))
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.NO_SURGE_PROTECTION.id,
+            AssemblyRule.DEVICE_WITHOUT_WIRES.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id,
+            AssemblyRule.LOAD_WITHOUT_PROTECTION.id
+        ))
         assertFalse(result.findings.any { it.rule == AssemblyRule.DEVICE_OVERLAP_OR_OFF_RAIL })
     }
 
     @Test fun result_errors_and_warnings_separated() {
-        val s = scene(breaker()) // sem DPS (WARNING), sem fios (INFO)
-        val result = AssemblyVerifier.verify(s)
+        val s = scene(breaker())
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.LOAD_WITHOUT_PROTECTION.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id,
+            AssemblyRule.DEVICE_OVERLAP_OR_OFF_RAIL.id
+        ))
         assertTrue(result.warnings.any { it.rule == AssemblyRule.NO_SURGE_PROTECTION })
         assertTrue(result.infos.any { it.rule == AssemblyRule.DEVICE_WITHOUT_WIRES })
     }
 
     @Test fun passed_true_when_no_errors() {
+        // Usa OUTLETS: secao minima 2,5 mm2 -> Iz = 21A > disjuntor 16A -> sem erro.
+        // LIGHTING usaria 1,5 mm2 -> Iz = 15,5A < 16A -> PROTECTION_ABOVE_CABLE_CAPACITY.
         val b = breaker(rated = 16)
-        val l = load(power = 100)
+        val l = load(power = 100, kind = LoadKind.OUTLETS)
         val s = scene(b, l, wires = listOf(wire(b, l)))
-        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(AssemblyRule.NO_SURGE_PROTECTION.id, AssemblyRule.DEVICE_WITHOUT_WIRES.id, AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id))
-        assertTrue(result.passed)
+        val result = AssemblyVerifier.verify(s, ignoredRules = setOf(
+            AssemblyRule.NO_SURGE_PROTECTION.id,
+            AssemblyRule.DEVICE_WITHOUT_WIRES.id,
+            AssemblyRule.OUTLET_OR_SHOWER_WITHOUT_RCD.id
+        ))
+        assertTrue("Errors: ${result.errors.map { it.rule.name }}", result.passed)
     }
 }
