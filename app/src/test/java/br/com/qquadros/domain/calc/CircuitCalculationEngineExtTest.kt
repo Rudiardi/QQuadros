@@ -39,7 +39,7 @@ class CircuitCalculationEngineExtTest {
             circuit, voltage, ampacityTable = testAmpacity, protectionRatingA = 16.0
         )
         assertEquals(11.82, result.base.designCurrentA, 0.5)
-        assertTrue(result.base.designCurrentA > 0)
+        assertTrue(result.base.designCurrentA > 0.0)
     }
 
     @Test fun iz_prime_equals_iz_with_default_factors() {
@@ -54,7 +54,7 @@ class CircuitCalculationEngineExtTest {
         val result = CircuitCalculationEngineExt.calculateWithTable(
             circuit, ampacityTable = testAmpacity, protectionRatingA = 10.0
         )
-        assertTrue(result.izPrimeA > 0)
+        assertTrue(result.izPrimeA > 0.0)
     }
 
     @Test fun verification_passed_when_ib_le_in_le_iz_prime() {
@@ -100,7 +100,7 @@ class CircuitCalculationEngineExtTest {
             circuit, ampacityTable = testAmpacity
         )
         assertNotNull(result.shortCircuitKa)
-        assertTrue((result.shortCircuitKa ?: 0) > 0)
+        assertTrue(result.shortCircuitKa != null && result.shortCircuitKa > 0.0)
     }
 
     @Test fun short_circuit_null_when_length_zero() {
