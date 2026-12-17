@@ -4,6 +4,7 @@ import br.com.qquadros.domain.model.BoardScene
 import br.com.qquadros.domain.model.SceneCodec
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.nio.charset.StandardCharsets
 import java.util.Base64
 
 /**
@@ -49,45 +50,39 @@ object SceneShare {
      * Cada QR cabe ~800 chars de payload util.
      */
     fun splitForQr(payload: String, maxPayloadPerQr: Int = 800): List<String> {
-        if (payload.length <= maxPayloadPerQr) {
-            return listOf("QQ1|1|1|${Base64.getEncoder().encodeToString(payload.toByteArray())}")
+        require(maxPayloadPerQr > 0) { "maxPayloadPerQr deve ser maior que zero" }
+        val encoded = Base64.getEncoder().encodeToString(payload.toByteArray(StandardCharsets.UTF_8))
+        if (encoded.length <= maxPayloadPerQr) return listOf("QQ1|1|1|$encoded")
+        val total = (encoded.length + maxPayloadPerQr - 1) / maxPayloadPerQr
+        return (0 until total).map { index ->
+            val start = index * maxPayloadPerQr
+            val end = minOf(start + maxPayloadPerQr, encoded.length)
+            "QQ1|$total|${index + 1}|${encoded.substring(start, end)}"
         }
-        val total = (payload.length + maxPayloadPerQr - 1) / maxPayloadPerQr
-        val parts = mutableListOf<String>()
-        for (i in 0 until total) {
-            val start = i * maxPayloadPerQr
-            val end = minOf(start + maxPayloadPerQr, payload.length)
-            val chunk = payload.substring(start, end)
-            val encoded = Base64.getEncoder().encodeToString(chunk.toByteArray())
-            parts.add("QQ1|$total|${i + 1}|$encoded")
-        }
-        return parts
     }
 
-    /** Reconstroi o payload a partir das partes QR. Retorna null se incompleto ou invalido. */
+    /** Reconstroi o payload; retorna null se houver parte ausente, duplicada ou invalida. */
     fun reassembleFromQr(parts: List<String>): String? {
         if (parts.isEmpty()) return null
-        val parsed = parts.mapNotNull { parseQrPart(it) }
-        if (parsed.isEmpty()) return null
-        val total = parsed[0].first
-        if (parsed.size != total) return null
-        // Ordenar por numero da parte
-        val sorted = parsed.sortedBy { it.second }
-        val base64 = sorted.joinToString("") { it.third }
+        val parsed = parts.map { parseQrPart(it) ?: return null }
+        val total = parsed.first().first
+        if (total <= 0 || parsed.size != total || parsed.any { it.first != total }) return null
+        val byNumber = parsed.associateBy { it.second }
+        if (byNumber.size != total || (1..total).any { it !in byNumber }) return null
+        val base64 = (1..total).joinToString("") { byNumber.getValue(it).third }
         return runCatching {
-            String(Base64.getDecoder().decode(base64))
+            String(Base64.getDecoder().decode(base64), StandardCharsets.UTF_8)
         }.getOrNull()
     }
 
     private fun parseQrPart(raw: String): Triple<Int, Int, String>? {
-        val parts = raw.split("|")
-        if (parts.size != 4) return null
-        if (parts[0] != "QQ1") return null
-        val total = parts[1].toIntOrNull() ?: return null
-        val partNum = parts[2].toIntOrNull() ?: return null
-        return Triple(total, partNum, parts[3])
+        val fields = raw.split("|", limit = 4)
+        if (fields.size != 4 || fields[0] != "QQ1") return null
+        val total = fields[1].toIntOrNull()?.takeIf { it > 0 } ?: return null
+        val partNum = fields[2].toIntOrNull()?.takeIf { it in 1..total } ?: return null
+        if (fields[3].isEmpty()) return null
+        return Triple(total, partNum, fields[3])
     }
-
     /** Verifica se uma string escaneada e uma parte QR do QQuadros. */
     fun isQqPart(raw: String): Boolean = raw.startsWith("QQ1|")
 }
