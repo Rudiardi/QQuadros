@@ -71,22 +71,162 @@ class Board3DView(context: Context) : View(context) {
             ElementType.DEVICE->device(c,e,x,y,w,d)
         }
     }
+    /** Modelos frontais por família: cada aparelho tem geometria e comandos próprios. */
     private fun device(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float){
         val cat=e.kind?.category
-        val body=when(cat){DeviceCategory.SURGE->0xFFB83F48.toInt();DeviceCategory.RESIDUAL->0xFFE8EBEE.toInt();DeviceCategory.CONTACTORS->0xFFB8C1C8.toInt();DeviceCategory.METERS,DeviceCategory.INDICATORS->0xFFD7DDE2.toInt();else->0xFFE7EAED.toInt()}
-        val z=.36f;val h=if(cat==DeviceCategory.CONTACTORS).95f else .72f
-        box(c,x,y,z,w,d,h,body)
-        box(c,x+.055f,y+.28f,z+h,w-.11f,d-.56f,.035f,if(cat==DeviceCategory.SURGE)0xFFCA4B52.toInt() else 0xFFF7F8F9.toInt())
-        val poles=e.poles.coerceIn(1,8).coerceAtMost(max(1,(w/.62f).toInt()));val pitch=w/poles
-        repeat(poles){i->val cx=x+pitch*(i+.5f);terminal(c,cx,y+.13f,z+h+.08f,min(.13f,pitch*.22f));terminal(c,cx,y+d-.13f,z+h+.08f,min(.13f,pitch*.22f))}
-        when(cat){
-            DeviceCategory.SURGE->{repeat(poles){i->val cx=x+pitch*(i+.5f);box(c,cx-pitch*.34f,y+.95f,z+h+.05f,pitch*.68f,d-1.9f,.13f,0xFFFFD9D9.toInt());box(c,cx-pitch*.22f,y+1.45f,z+h+.19f,pitch*.44f,.62f,.06f,0xFF30383F.toInt());dot(c,cx,y+1.76f,.08f,.04f,0xFF38A66A.toInt())};txt(c,"DPS  U"+e.upVoltage+"V",x+w/2,y+d-.38f,z+h+.1f,.13f,Color.WHITE)}
-            DeviceCategory.RESIDUAL->{toggle(c,x+w*.5f,y+d*.48f,z+h+.08f,min(.42f,pitch*.48f),.76f);dot(c,x+w*.23f,y+d*.76f,.15f,.05f,0xFF1976B9.toInt());txt(c,"T",x+w*.23f,y+d*.76f,z+h+.13f,.11f,Color.WHITE);txt(c,e.ratedCurrent.toString()+"A  "+e.sensitivityMa+"mA",x+w*.68f,y+d*.78f,z+h+.1f,.10f)}
-            DeviceCategory.CONTACTORS->{txt(c,e.kind?.title?:"CONTATOR",x+w/2,y+.62f,z+h+.09f,.13f);box(c,x+w*.25f,y+1.35f,z+h+.06f,w*.5f,d*.48f,.16f,0xFF46535D.toInt());box(c,x+w*.34f,y+1.58f,z+h+.23f,w*.32f,.34f,.05f,0xFFE5E9EC.toInt())}
-            DeviceCategory.METERS,DeviceCategory.INDICATORS->{box(c,x+.13f,y+.95f,z+h+.05f,w-.26f,min(1.15f,d*.28f),.07f,0xFF263D42.toInt());box(c,x+.2f,y+1.02f,z+h+.13f,w-.4f,min(1.01f,d*.25f),.02f,0xFFBBD0B9.toInt());txt(c,e.ratedCurrent.toString()+" A",x+w/2,y+1.52f,z+h+.16f,.15f,0xFF1C342B.toInt())}
-            else->{txt(c,e.kind?.title?:"DISPOSITIVO",x+w/2,y+.70f,z+h+.09f,.12f);repeat(poles){i->toggle(c,x+pitch*(i+.5f),y+d*.49f,z+h+.08f,min(.34f,pitch*.38f),.88f)};txt(c,e.tripCurve.name.take(1)+e.ratedCurrent+"A",x+w/2,y+d-.48f,z+h+.09f,.13f)}
+        val z=.36f
+        val h=when(cat){DeviceCategory.CONTACTORS->1.02f;DeviceCategory.METERS,DeviceCategory.INDICATORS->.88f;else->.78f}
+        val body=when(cat){
+            DeviceCategory.SURGE->0xFFB83F48.toInt()
+            DeviceCategory.RESIDUAL->0xFFE7EAED.toInt()
+            DeviceCategory.CONTACTORS->0xFFB8C1C8.toInt()
+            DeviceCategory.METERS,DeviceCategory.INDICATORS->0xFFD7DDE2.toInt()
+            else->0xFFE7EAED.toInt()
         }
-        if(e.label.isNotBlank())txt(c,e.label.take(16),x+w/2,y+d-.18f,z+h+.1f,.095f,0xFF52606B.toInt())
+        box(c,x,y,z,w,d,h,body)
+        // Moldura frontal e pequenos chanfros dão volume sem transformar tudo em um bloco genérico.
+        box(c,x+.045f,y+.10f,z+h,w-.09f,d-.20f,.035f,shade(body,.88f))
+        val poles=e.poles.coerceIn(1,8).coerceAtMost(max(1,(w/.62f).toInt()))
+        val pitch=w/poles
+        repeat(poles){i->
+            val cx=x+pitch*(i+.5f)
+            terminal(c,cx,y+.12f,z+h+.09f,min(.14f,pitch*.23f))
+            terminal(c,cx,y+d-.12f,z+h+.09f,min(.14f,pitch*.23f))
+            // Cabeça do parafuso visível em cada borne.
+            dot(c,cx,y+.12f,.035f,z+h+.115f,0xFF39444C.toInt())
+            dot(c,cx,y+d-.12f,.035f,z+h+.115f,0xFF39444C.toInt())
+        }
+        when {
+            e.kind?.name?.startsWith("DPS_")==true -> drawDps3d(c,e,x,y,w,d,z,h,poles,pitch)
+            e.kind?.name?.startsWith("RCD_")==true || e.kind?.name?.startsWith("RCBO_")==true || e.kind?.name?.startsWith("AFDD_")==true -> drawResidual3d(c,e,x,y,w,d,z,h,poles,pitch)
+            e.kind?.name?.startsWith("SWITCH_DISC_")==true -> drawSwitch3d(c,e,x,y,w,d,z,h,poles,pitch)
+            cat==DeviceCategory.CONTACTORS -> drawContactor3d(c,e,x,y,w,d,z,h,poles,pitch)
+            cat==DeviceCategory.METERS || e.kind==DeviceKind.VOLTMETER || e.kind==DeviceKind.AMMETER -> drawMeter3d(c,e,x,y,w,d,z,h)
+            cat==DeviceCategory.INDICATORS -> drawIndicator3d(c,e,x,y,w,d,z,h)
+            cat==DeviceCategory.CONTROLS -> drawControl3d(c,e,x,y,w,d,z,h)
+            else -> drawBreaker3d(c,e,x,y,w,d,z,h,poles,pitch)
+        }
+        if(e.label.isNotBlank()) txt(c,e.label.take(16),x+w/2,y+d-.16f,z+h+.16f,.095f,0xFF43515C.toInt())
+    }
+
+    private fun drawBreaker3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float,poles:Int,pitch:Float){
+        val top=z+h+.045f
+        box(c,x+.10f,y+.28f,top,w-.20f,.55f,.045f,0xFFF8F9FA.toInt())
+        txt(c,e.kind?.title?.replace("Disjuntor ","")?:"MCB",x+w/2,y+.55f,top+.07f,.105f)
+        repeat(poles){i->
+            val cx=x+pitch*(i+.5f)
+            // Alavanca individual por polo, com base escura e face cinza.
+            box(c,cx-pitch*.25f,y+d*.34f,top+.02f,pitch*.50f,d*.34f,.09f,0xFF303940.toInt())
+            box(c,cx-pitch*.17f,y+d*.37f,top+.115f,pitch*.34f,d*.25f,.075f,0xFF9AA4AB.toInt())
+            box(c,cx-pitch*.13f,y+d*.43f,top+.19f,pitch*.26f,d*.13f,.035f,0xFFE1E5E8.toInt())
+            txt(c,if(poles==1) "I" else (i+1).toString(),cx,y+d*.53f,top+.24f,.085f)
+        }
+        box(c,x+.12f,y+d*.76f,top,w-.24f,.36f,.045f,0xFFE8ECEF.toInt())
+        txt(c,e.tripCurve.name.take(1)+e.ratedCurrent+"A",x+w/2,y+d*.91f,top+.07f,.12f)
+    }
+
+    private fun drawResidual3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float,poles:Int,pitch:Float){
+        val top=z+h+.05f
+        box(c,x+.09f,y+.25f,top,w-.18f,.42f,.05f,0xFFF9FAFB.toInt())
+        txt(c,e.kind?.title?.replace("Disjuntor ","")?:"DR",x+w/2,y+.49f,top+.08f,.105f)
+        repeat(poles){i->
+            val cx=x+pitch*(i+.5f)
+            box(c,cx-pitch*.22f,y+d*.35f,top+.02f,pitch*.44f,d*.30f,.08f,0xFF303940.toInt())
+            box(c,cx-pitch*.15f,y+d*.39f,top+.11f,pitch*.30f,d*.21f,.055f,0xFFADB6BD.toInt())
+        }
+        // Botão de teste amarelo e janela de estado são característicos do DR.
+        dot(c,x+w*.78f,y+d*.72f,.105f,top+.08f,0xFFFFC928.toInt())
+        box(c,x+w*.12f,y+d*.70f,top+.04f,w*.30f,.22f,.035f,0xFF243D43.toInt())
+        txt(c,e.ratedCurrent.toString()+"A",x+w*.27f,y+d*.78f,top+.09f,.09f)
+        txt(c,"IΔn "+e.sensitivityMa+"mA",x+w*.54f,y+d*.92f,top+.08f,.09f)
+        txt(c,"T",x+w*.78f,y+d*.72f,top+.19f,.075f,0xFF3A4147.toInt())
+    }
+
+    private fun drawDps3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float,poles:Int,pitch:Float){
+        val top=z+h+.04f
+        repeat(poles){i->
+            val cx=x+pitch*(i+.5f)
+            val cartridgeW=pitch*.76f
+            box(c,cx-cartridgeW/2,y+.62f,top,cartridgeW,d-1.02f,.13f,0xFFFFD7D9.toInt())
+            box(c,cx-cartridgeW*.36f,y+d*.34f,top+.14f,cartridgeW*.72f,.78f,.06f,0xFF303940.toInt())
+            box(c,cx-cartridgeW*.25f,y+d*.38f,top+.21f,cartridgeW*.50f,.48f,.035f,0xFF59656D.toInt())
+            dot(c,cx,y+d*.43f,.075f,top+.26f,0xFF39A66A.toInt())
+            txt(c,if(poles==1) "U<" else "L"+(i+1),cx,y+d*.66f,top+.19f,.075f)
+        }
+        txt(c,"DPS",x+w/2,y+.38f,top+.08f,.12f,Color.WHITE)
+        txt(c,"U "+e.upVoltage+"V",x+w/2,y+d-.24f,top+.08f,.09f,Color.WHITE)
+    }
+
+    private fun drawSwitch3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float,poles:Int,pitch:Float){
+        val top=z+h+.05f
+        box(c,x+.10f,y+.30f,top,w-.20f,.45f,.05f,0xFFF7F8F9.toInt())
+        txt(c,"SECCIONADOR",x+w/2,y+.55f,top+.08f,.09f)
+        repeat(poles){i->
+            val cx=x+pitch*(i+.5f)
+            box(c,cx-pitch*.25f,y+d*.35f,top+.02f,pitch*.50f,d*.36f,.09f,0xFF35414A.toInt())
+            box(c,cx-pitch*.15f,y+d*.40f,top+.12f,pitch*.30f,d*.24f,.06f,0xFFB6C0C7.toInt())
+            box(c,cx-pitch*.10f,y+d*.45f,top+.19f,pitch*.20f,d*.16f,.04f,0xFFE6EAED.toInt())
+        }
+        txt(c,e.ratedCurrent.toString()+"A",x+w/2,y+d-.32f,top+.08f,.11f)
+    }
+
+    private fun drawContactor3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float,poles:Int,pitch:Float){
+        val top=z+h+.05f
+        // Contator: núcleo central, bobina frontal e contatos principais por polo.
+        box(c,x+w*.22f,y+.36f,top,w*.56f,.56f,.08f,0xFF34434F.toInt())
+        box(c,x+w*.30f,y+.44f,top+.09f,w*.40f,.36f,.05f,0xFFCBD2D7.toInt())
+        txt(c,"A1 / A2",x+w/2,y+.28f,top+.08f,.085f)
+        repeat(poles){i->
+            val cx=x+pitch*(i+.5f)
+            box(c,cx-pitch*.30f,y+d*.36f,top+.02f,pitch*.60f,.58f,.07f,0xFF29343D.toInt())
+            txt(c,(i+1).toString(),cx,y+d*.52f,top+.11f,.10f,Color.WHITE)
+            box(c,cx-pitch*.25f,y+d*.68f,top+.02f,pitch*.50f,.38f,.06f,0xFFE7EBEE.toInt())
+        }
+        box(c,x+w*.20f,y+d*.78f,top+.02f,w*.60f,.34f,.06f,0xFF45535E.toInt())
+        txt(c,e.kind?.title?.replace("Contator ","")?:"CONTATOR",x+w/2,y+d*.91f,top+.10f,.085f,Color.WHITE)
+    }
+
+    private fun drawMeter3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float){
+        val top=z+h+.05f
+        box(c,x+.10f,y+.34f,top,w-.20f,d*.40f,.07f,0xFF263D42.toInt())
+        box(c,x+.16f,y+.42f,top+.08f,w-.32f,d*.32f,.035f,0xFFBBD0B9.toInt())
+        val display=when{e.kind?.name?.contains("VOLT")==true||e.kind==DeviceKind.VOLTMETER->"230.0 V";e.kind?.name?.contains("AMM")==true||e.kind==DeviceKind.AMMETER->"016.0 A";e.kind==DeviceKind.PHASE_RELAY->"L1 L2 L3";e.kind?.name?.contains("GUARDMOTOR")==true->"MOTOR";e.kind==DeviceKind.TIMER->"00:30";else->"888.88"}
+        txt(c,display,x+w/2,y+d*.59f,top+.14f,.13f,0xFF1D342C.toInt())
+        txt(c,e.kind?.title?.take(18)?:"MEDIDOR",x+w/2,y+.22f,top+.08f,.09f)
+        repeat(2){i->dot(c,x+w*(.38f+i*.24f),y+d*.84f,.065f,top+.08f,0xFF65717A.toInt())}
+    }
+
+    private fun drawIndicator3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float){
+        val top=z+h+.05f
+        val colors=when(e.kind){
+            DeviceKind.INDICATOR_BLUE->listOf(0xFF1688D4.toInt());DeviceKind.INDICATOR_RED->listOf(0xFFD93442.toInt());
+            DeviceKind.INDICATOR_GREEN->listOf(0xFF2C9A57.toInt());DeviceKind.INDICATOR_WHITE->listOf(0xFFF7F7F0.toInt());
+            DeviceKind.INDICATOR_YELLOW->listOf(0xFFFFC928.toInt());DeviceKind.INDICATOR_2_RG->listOf(0xFF2C9A57.toInt(),0xFFD93442.toInt());
+            DeviceKind.INDICATOR_3PH,DeviceKind.INDICATOR_3->listOf(0xFFD93442.toInt(),0xFFFFC928.toInt(),0xFF2C9A57.toInt());
+            else->listOf(0xFFD93442.toInt(),0xFF2C9A57.toInt(),0xFF1688D4.toInt())
+        }
+        val count=if(e.kind?.name?.startsWith("INDICATOR_3")==true)3 else if(e.kind?.name?.startsWith("INDICATOR_2")==true)2 else e.indicatorCount.coerceIn(1,3)
+        val step=w/(count+1)
+        repeat(count){i->
+            val cx=x+step*(i+1)
+            dot(c,cx,y+d*.52f,.27f,top+.03f,0xFF303A42.toInt())
+            dot(c,cx,y+d*.52f,.205f,top+.12f,colors[i%colors.size])
+            dot(c,cx-.055f,y+d*.52f-.07f,.055f,top+.17f,0xAAFFFFFF.toInt())
+        }
+        txt(c,e.kind?.title?.take(18)?:"SINALIZADOR",x+w/2,y+d-.22f,top+.08f,.085f)
+    }
+
+    private fun drawControl3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float){
+        val top=z+h+.05f
+        val name=e.kind?.name.orEmpty()
+        box(c,x+.10f,y+.28f,top,w-.20f,d-.56f,.06f,0xFFF7F8F9.toInt())
+        when{
+            name.contains("TIMER")-> {dot(c,x+w/2,y+d*.50f,.32f,top+.09f,0xFF5A31F4.toInt());txt(c,"T",x+w/2,y+d*.50f,top+.17f,.16f)}
+            name.contains("RELAY")-> {box(c,x+w*.22f,y+d*.34f,top+.08f,w*.56f,d*.30f,.07f,0xFF5A31F4.toInt());txt(c,"A1  A2",x+w/2,y+d*.50f,top+.17f,.09f)}
+            name.contains("SELECTOR")-> {dot(c,x+w/2,y+d*.50f,.30f,top+.08f,0xFF34465A.toInt());box(c,x+w*.48f,y+d*.28f,top+.16f,.08f,d*.24f,.08f,0xFF26343F.toInt())}
+            else->{dot(c,x+w/2,y+d*.50f,.29f,top+.08f,0xFF34465A.toInt());txt(c,if(name.endsWith("_NC"))"NF" else "NA",x+w/2,y+d*.50f,top+.17f,.10f)}
+        }
+        txt(c,e.kind?.title?.take(18)?:"COMANDO",x+w/2,y+d-.18f,top+.08f,.075f)
     }
     private fun toggle(c:Canvas,x:Float,y:Float,z:Float,w:Float,d:Float){box(c,x-w/2,y-d/2,z,w,d,.12f,0xFF30383F.toInt());box(c,x-w*.34f,y-d*.36f,z+.12f,w*.68f,d*.30f,.055f,0xFF87929A.toInt())}
     private fun busbar(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float){
