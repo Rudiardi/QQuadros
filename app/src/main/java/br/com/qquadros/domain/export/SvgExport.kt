@@ -77,7 +77,7 @@ object SvgExport {
         return sb.toString()
     }
 
-    private fun fmt(v: Float): String = String.format(java.util.Locale.US, "%.2f", v)
+    private fun fmt(v: Number): String = String.format(java.util.Locale.US, "%.2f", v.toDouble())
     private fun escapeXml(s: String): String =
         s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }
