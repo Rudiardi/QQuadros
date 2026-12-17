@@ -22,10 +22,8 @@ object DxfExport {
         val allElements = scene.elements
 
         // Calcular bounds para inverter Y
-        val minX = allElements.minOf { it.x }
-        val maxX = allElements.maxOf { it.x + BoardGeometry.widthOf(it) }
-        val minY = allElements.minOf { it.y }
-        val maxY = allElements.maxOf { it.y + BoardGeometry.heightOf(it) }
+        val minX = allElements.minOfOrNull { it.x } ?: 0f
+        val maxY = allElements.maxOfOrNull { it.y + BoardGeometry.heightOf(it) } ?: 0f
         val mmPerPx = Units.DIN_MODULE_MM / BoardGeometry.MODULE_PX
 
         fun pxToMmX(px: Float): Double = ((px - minX) * mmPerPx).toDouble()
@@ -43,7 +41,7 @@ object DxfExport {
             val x1 = pxToMmX(e.x)
             val y1 = pxToMmY(e.y)
             val x2 = x1 + w
-            val y2 = y1 + h
+            val y2 = y1 - h
             sb.appendLine("0")
             sb.appendLine("LWPOLYLINE")
             sb.appendLine("8")
@@ -67,8 +65,8 @@ object DxfExport {
         for (wire in scene.wires) {
             val from = byId[wire.fromId] ?: continue
             val to = byId[wire.toId] ?: continue
-            val a = BoardGeometry.terminalPointLocal(from, wire.fromContactIndex)
-            val b = BoardGeometry.terminalPointLocal(to, wire.toContactIndex)
+            val a = BoardGeometry.terminalPoint(from, wire.fromContactIndex)
+            val b = BoardGeometry.terminalPoint(to, wire.toContactIndex)
             sb.appendLine("0")
             sb.appendLine("LINE")
             sb.appendLine("8")
