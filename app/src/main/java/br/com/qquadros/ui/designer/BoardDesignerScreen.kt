@@ -52,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -222,7 +223,7 @@ fun BoardDesignerScreen(
                     show3D = true
                 }
             },
-            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp)
+            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp).then(if (context.resources.configuration.screenWidthDp < 400) Modifier.offset(y = 34.dp) else Modifier)
         ) {
             Text(if (show3D) "← Voltar ao 2D" else "3D • Inspecionar")
         }
