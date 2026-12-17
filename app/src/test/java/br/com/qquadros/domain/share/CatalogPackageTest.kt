@@ -50,7 +50,10 @@ class CatalogPackageTest {
     }
 
     @Test fun parse_empty_entries_returns_error() {
-        val json = validJson.replace("[{\"name\": \"Disjuntor X\", \"brand\": \"MarcaA\", \"model\": \"X-16\", \"modules\": 1, \"ratedCurrent\": 16}]", "[]")
+        val json = validJson.replace(
+            Regex("\"entries\"\\s*:\\s*\\[.*?\\]", RegexOption.DOT_MATCHES_ALL),
+            "\"entries\": []"
+        )
         val result = CatalogPackage.parse(json)
         assertTrue(result.error!!.contains("Nenhuma"))
     }
