@@ -36,7 +36,7 @@ class SvgExportTest {
     }
 
     @Test fun svg_label_escaped() {
-        val b = BoardElement(type = ElementType.DEVICE, kind = DeviceKind.BREAKER_1P, x = 0f, y = 0f, poles = 1, label = "<test>&"")
+        val b = BoardElement(type = ElementType.DEVICE, kind = DeviceKind.BREAKER_1P, x = 0f, y = 0f, poles = 1, label = "<test>&\"")
         val s = BoardScene(elements = listOf(b))
         val svg = SvgExport.export(s)
         assertTrue(svg.contains("&lt;test&gt;&amp;&quot;"))
