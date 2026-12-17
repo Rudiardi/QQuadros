@@ -33,8 +33,12 @@ object WireTagsCsv {
             val tag = if (wire.tagEnabled && wire.tag.isNotBlank()) wire.tag
                 else if (wire.tagEnabled) { val c = nextCode; nextCode = WireTags.nextCode(existingTags + c); c }
                 else "-"
-            val fromLabel = from?.label?.ifBlank { from.kind?.title ?: "-" } ?: "-"
-            val toLabel = to?.label?.ifBlank { to.kind?.title ?: "-" } ?: "-"
+            val fromLabel = from?.let {
+                it.label.ifBlank { it.loadName.ifBlank { it.kind?.title ?: "-" } }
+            } ?: "-"
+            val toLabel = to?.let {
+                it.label.ifBlank { it.loadName.ifBlank { it.kind?.title ?: "-" } }
+            } ?: "-"
             row(
                 tag,
                 wire.color,
