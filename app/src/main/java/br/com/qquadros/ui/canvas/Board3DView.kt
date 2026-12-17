@@ -64,10 +64,11 @@ class Board3DView(context: Context) : View(context) {
     private fun element(c:Canvas,e:BoardElement){
         val x=e.x/BoardGeometry.MODULE_PX;val y=e.y/BoardGeometry.MODULE_PX;val w=max(1,e.modules).toFloat();val d=depth(e)
         when(e.type){
-            ElementType.RAIL->{box(c,x,y+d*.42f,.12f,w,.16f,.16f,0xFFB8C2CA.toInt());var a=x+.2f;while(a<x+w-.08f){dot(c,a,y+d*.5f,.035f,.30f,0xFF58656F.toInt());a+=.42f}}
+            ElementType.RAIL->drawDinRail3d(c,x,y,w,d)
             ElementType.BUSBAR,ElementType.DISTRIBUTION_BLOCK->busbar(c,e,x,y,w,d)
             ElementType.MARKING,ElementType.TEXT_LABEL->{box(c,x,y,.36f,w,d,.12f,if(e.type==ElementType.MARKING)0xFFFFE9B4.toInt() else color(e.color,0xFFF7F9FC.toInt()));txt(c,e.label.ifBlank{"IDENTIFICAÇÃO"},x+w/2,y+d/2,.50f,.15f)}
-            ElementType.LOAD,ElementType.SOURCE,ElementType.CUSTOM_DEVICE->{val col=if(e.type==ElementType.SOURCE)0xFF344D62.toInt() else 0xFF62798D.toInt();box(c,x,y,.38f,w,d,.72f,col);txt(c,e.label.ifBlank{if(e.type==ElementType.SOURCE)"ALIMENTAÇÃO" else "CARGA"},x+w/2,y+d/2,1.13f,.15f,Color.WHITE);terminal(c,x+w*.3f,y+.12f,1.15f,.12f);terminal(c,x+w*.7f,y+d-.12f,1.15f,.12f)}
+            ElementType.SOURCE->drawUtilitySource3d(c,e,x,y,w,d)
+            ElementType.LOAD,ElementType.CUSTOM_DEVICE->{box(c,x,y,.38f,w,d,.72f,0xFF62798D.toInt());box(c,x+.10f,y+.12f,.39f,w-.20f,d-.24f,.08f,0xFF8195A5.toInt());txt(c,e.label.ifBlank{"CARGA"},x+w/2,y+d/2,1.13f,.15f,Color.WHITE);terminal(c,x+w*.3f,y+.12f,1.15f,.12f);terminal(c,x+w*.7f,y+d-.12f,1.15f,.12f)}
             ElementType.DEVICE->device(c,e,x,y,w,d)
         }
     }
@@ -90,11 +91,8 @@ class Board3DView(context: Context) : View(context) {
         val pitch=w/poles
         repeat(poles){i->
             val cx=x+pitch*(i+.5f)
-            terminal(c,cx,y+.12f,z+h+.09f,min(.14f,pitch*.23f))
-            terminal(c,cx,y+d-.12f,z+h+.09f,min(.14f,pitch*.23f))
-            // Cabeça do parafuso visível em cada borne.
-            dot(c,cx,y+.12f,.035f,z+h+.115f,0xFF39444C.toInt())
-            dot(c,cx,y+d-.12f,.035f,z+h+.115f,0xFF39444C.toInt())
+            terminalWell3d(c,cx,y+.12f,z+h+.025f,min(.34f,pitch*.78f),.22f)
+            terminalWell3d(c,cx,y+d-.12f,z+h+.025f,min(.34f,pitch*.78f),.22f)
         }
         when {
             e.kind?.name?.startsWith("DPS_")==true -> drawDps3d(c,e,x,y,w,d,z,h,poles,pitch)
@@ -109,20 +107,76 @@ class Board3DView(context: Context) : View(context) {
         if(e.label.isNotBlank()) txt(c,e.label.take(16),x+w/2,y+d-.16f,z+h+.16f,.095f,0xFF43515C.toInt())
     }
 
+
+    /** Perfil DIN 35 mm com alma metálica, abas dobradas e canal de fixação. */
+    private fun drawDinRail3d(c:Canvas,x:Float,y:Float,w:Float,d:Float){
+        val yy=y+d*.42f
+        box(c,x,yy,.10f,w,.18f,.11f,0xFF7E8B95.toInt())
+        box(c,x+.03f,yy+.025f,.215f,w-.06f,.13f,.045f,0xFFCBD3D9.toInt())
+        box(c,x,yy-.015f,.20f,w,.045f,.16f,0xFFAEB9C1.toInt())
+        box(c,x,yy+.145f,.20f,w,.045f,.16f,0xFF9DAAB4.toInt())
+        box(c,x+.02f,yy+.015f,.36f,w-.04f,.035f,.035f,0xFFE0E5E9.toInt())
+        var sx=x+.32f
+        while(sx<x+w-.18f){
+            box(c,sx,yy+.055f,.405f,.18f,.055f,.012f,0xFF53616B.toInt())
+            dot(c,sx+.09f,yy+.082f,.022f,.425f,0xFFE9EEF1.toInt())
+            sx+=.72f
+        }
+        txt(c,"TRILHO DIN 35 mm",x+w/2,yy+.095f,.445f,.085f,0xFF34424D.toInt())
+    }
+
+    /** Entrada de alimentação com isoladores, bornes e condutores identificados. */
+    private fun drawUtilitySource3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float){
+        val z=.38f
+        val count=if(e.sourceSupplyType==SupplyType.MONOPHASE)2 else 4
+        val labels=if(count==2) listOf("L","N") else listOf("L1","L2","L3","N")
+        val colors=if(count==2) listOf(0xFF8B4A2B.toInt(),0xFF1678C8.toInt()) else listOf(0xFF8B4A2B.toInt(),0xFF252B31.toInt(),0xFF858D94.toInt(),0xFF1678C8.toInt())
+        box(c,x,y,z,w,d,.82f,0xFF344B5D.toInt())
+        box(c,x+.08f,y+.10f,z+.82f,w-.16f,d-.20f,.10f,0xFF506879.toInt())
+        box(c,x+.14f,y+.18f,z+.93f,w-.28f,d-.36f,.045f,0xFF263B4A.toInt())
+        txt(c,e.label.ifBlank{"ENTRADA • CONCESSIONÁRIA"},x+w/2,y+d*.78f,z+1.02f,.105f,Color.WHITE)
+        val cell=w/count
+        repeat(count){i->
+            val cx=x+cell*(i+.5f)
+            box(c,cx-cell*.34f,y+.22f,z+1.00f,cell*.68f,.38f,.08f,0xFF25323B.toInt())
+            dot(c,cx,y+.40f,.16f,z+1.13f,0xFFE5E9EC.toInt())
+            dot(c,cx,y+.40f,.105f,z+1.20f,0xFF9AA8B2.toInt())
+            box(c,cx-cell*.25f,y+.32f,z+1.25f,cell*.50f,.16f,.12f,0xFFC3CDD4.toInt())
+            val p0=project(V(cx,y-.35f,z+1.72f))
+            val p1=project(V(cx,y-.08f,z+1.55f))
+            val p2=project(V(cx,y+.10f,z+1.38f))
+            val path=Path().apply{moveTo(p0.x,p0.y);cubicTo(p0.x,p0.y-.12f,p1.x,p1.y,p2.x,p2.y)}
+            s.color=colors[i];s.strokeWidth=.13f;c.drawPath(path,s)
+            dot(c,cx,y+.40f,.055f,z+1.39f,0xFFDAE0E4.toInt())
+            txt(c,labels[i],cx,y+.72f,z+1.06f,.09f,Color.WHITE)
+        }
+        box(c,x+.12f,y+d-.30f,z+.12f,w-.24f,.12f,.42f,0xFF405666.toInt())
+        txt(c,"REDE DE ENTRADA",x+w/2,y+d-.22f,z+.58f,.09f,Color.WHITE)
+    }
+
+    /** Borne rebaixado com inserto e parafuso: não representa um furo passante. */
+    private fun terminalWell3d(c:Canvas,x:Float,y:Float,z:Float,w:Float,d:Float){
+        box(c,x-w/2,y-d/2,z,w,d,.035f,0xFF34414A.toInt())
+        box(c,x-w*.38f,y-d*.34f,z+.036f,w*.76f,d*.68f,.022f,0xFF202A31.toInt())
+        dot(c,x,y,.075f,z+.065f,0xFFB9C3CA.toInt())
+        box(c,x-.045f,y-.012f,z+.087f,.09f,.024f,.008f,0xFF46535C.toInt())
+    }
+
     private fun drawBreaker3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float,poles:Int,pitch:Float){
         val top=z+h+.045f
-        box(c,x+.10f,y+.28f,top,w-.20f,.55f,.045f,0xFFF8F9FA.toInt())
-        txt(c,e.kind?.title?.replace("Disjuntor ","")?:"MCB",x+w/2,y+.55f,top+.07f,.105f)
+        // Frente fechado em peça única, sem janelas vazadas nas extremidades.
+        box(c,x+.055f,y+.22f,top,w-.11f,d-.44f,.075f,0xFFF7F8F9.toInt())
+        box(c,x+.11f,y+.30f,top+.08f,w-.22f,.48f,.045f,0xFFE9EDF0.toInt())
+        txt(c,e.kind?.title?.replace("Disjuntor ","")?:"MCB",x+w/2,y+.53f,top+.15f,.105f)
         repeat(poles){i->
             val cx=x+pitch*(i+.5f)
-            // Alavanca individual por polo, com base escura e face cinza.
-            box(c,cx-pitch*.25f,y+d*.34f,top+.02f,pitch*.50f,d*.34f,.09f,0xFF303940.toInt())
-            box(c,cx-pitch*.17f,y+d*.37f,top+.115f,pitch*.34f,d*.25f,.075f,0xFF9AA4AB.toInt())
-            box(c,cx-pitch*.13f,y+d*.43f,top+.19f,pitch*.26f,d*.13f,.035f,0xFFE1E5E8.toInt())
-            txt(c,if(poles==1) "I" else (i+1).toString(),cx,y+d*.53f,top+.24f,.085f)
+            box(c,cx-pitch*.29f,y+d*.34f,top+.10f,pitch*.58f,d*.34f,.075f,0xFF28323A.toInt())
+            box(c,cx-pitch*.21f,y+d*.37f,top+.18f,pitch*.42f,d*.27f,.065f,0xFF77838C.toInt())
+            box(c,cx-pitch*.15f,y+d*.40f,top+.245f,pitch*.30f,d*.21f,.075f,0xFFCBD2D7.toInt())
+            txt(c,if(poles==1) "I" else (i+1).toString(),cx,y+d*.52f,top+.33f,.085f)
         }
-        box(c,x+.12f,y+d*.76f,top,w-.24f,.36f,.045f,0xFFE8ECEF.toInt())
-        txt(c,e.tripCurve.name.take(1)+e.ratedCurrent+"A",x+w/2,y+d*.91f,top+.07f,.12f)
+        box(c,x+.10f,y+d*.73f,top+.08f,w-.20f,.40f,.055f,0xFFE3E8EC.toInt())
+        txt(c,e.tripCurve.name.take(1)+e.ratedCurrent+"A",x+w/2,y+d*.88f,top+.16f,.12f)
     }
 
     private fun drawResidual3d(c:Canvas,e:BoardElement,x:Float,y:Float,w:Float,d:Float,z:Float,h:Float,poles:Int,pitch:Float){
