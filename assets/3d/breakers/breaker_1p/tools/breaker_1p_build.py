@@ -8,9 +8,10 @@ Convenções da biblioteca QDC Master / QQuadros:
   - Origem: plano traseiro simétrico (y=0 no centro), nível do topo do trilho DIN
     35 mm (z=0), centrado em X.
   - Corpo: 17,6 x 72,8 x 80,2 mm (L x P x A), z -3,0..+77,2.
-    Dimensões de referência extraídas dos modelos N3-1C/2C/3C (IGES) e folhas
-    de cota Steck/Cetti: altura 80,2 (79 corpo), profundidade 72,8 (73),
-    largura por módulo 17,7.
+  - FORMATO REAL: o corpo é a EXTRUSÃO do perfil lateral (plano Y-Z) — zona dos
+    bornes recuada, face central saliente e rampas de transição — como nos MCB
+    reais (folha de cota SSJ1 / N3-1C / Steck-Cetti). NÃO é uma caixa retangular.
+    Cantos superiores/inferiores chanfrados por cunhas booleanas (visto frontal).
 Executado headless: blender --background --python breaker_1p_build.py
 """
 import bmesh
@@ -132,6 +133,42 @@ def mod_mat(obj, mat):
     obj.data.materials.append(mat)
 
 
+def mkprism(name, pts, c0, c1, plane, mat):
+    """Extruda um perfil 2D fechado. plane='YZ': pts=(y,z), extrusao em X (c0..c1).
+    plane='XZ': pts=(x,z), extrusao em Y (c0..c1). Usado para o perfil lateral real
+    do disjuntor (escadinhas dos bornes) e cunhas de chanfro."""
+    mesh = bpy.data.meshes.new(name + "_m")
+    bm = bmesh.new()
+    n = len(pts)
+    for c in (c0, c1):
+        for p in pts:
+            if plane == "YZ":
+                bm.verts.new((c, p[0], p[1]))
+            else:
+                bm.verts.new((p[0], c, p[1]))
+    bm.verts.ensure_lookup_table()
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([bm.verts[i], bm.verts[j], bm.verts[n + j], bm.verts[n + i]])
+    bm.faces.new([bm.verts[i] for i in range(n)])
+    bm.faces.new([bm.verts[n + i] for i in reversed(range(n))])
+    bm.normal_update()
+    cs = [v.co for v in bm.verts]
+    center = mathutils.Vector((sum(v.x for v in cs) / len(cs),
+                               sum(v.y for v in cs) / len(cs),
+                               sum(v.z for v in cs) / len(cs)))
+    for face in bm.faces:
+        if (face.calc_center_median() - center).dot(face.normal) < 0:
+            face.normal_flip()
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    mod_mat(obj, mat)
+    return obj
+
+
 # ---------- materiais ----------
 def new_mat(name, color, rough=0.5, metal=0.0, emission=None, strength=0.0):
     m = bpy.data.materials.new(name)
@@ -228,11 +265,34 @@ root = bpy.data.objects.new("breaker_1p", None)
 root.empty_display_size = M(20)
 bpy.context.collection.objects.link(root)
 
-# ---------- geometria principal (dimensoes reais N3-1C / Steck) ----------
-W, D, H = 17.6, 72.8, 80.2
-XR, YR, ZR = W / 2, D / 2, H / 2  # 8.8, 36.4, 40.1
-ztop, zbot = 77.2, -3.0  # z: topo do trilho = 0
-body = mkbox("corpo", (-M(XR), -M(YR), M(zbot)), (M(XR), M(YR), M(ztop)), mat_body)
+# ---------- geometria principal -------------------------------------------
+# Perfil LATERAL real (plano Y-Z), conforme desenho SSJ1: o corpo nao e uma
+# caixa retangular. Zona dos bornes (topo e base) recuada, face central
+# saliente (alavanca/etiqueta) e rampas de transicao ~45 graus.
+#   (y, z) em mm; frente = +Y (36.4); z: topo do trilho DIN = 0
+PROF = [
+    (-36.4, -3.0),   # fundo-tras
+    (29.5, -3.0),    # face do borne inferior (recuada 6.9 mm)
+    (29.5, 8.0),
+    (36.4, 15.0),    # rampa inferior -> face central saliente
+    (36.4, 62.0),    # face central (alavanca, etiqueta, ON/OFF)
+    (26.5, 70.0),    # rampa superior -> face do borne superior (recuada 9.9 mm)
+    (26.5, 77.2),
+    (-36.4, 77.2),   # topo-tras
+]
+XR = 8.8
+body = mkprism("corpo", [(M(y), M(z)) for y, z in PROF],
+               -M(XR), M(XR), "YZ", mat_body)
+
+# Chanfros dos cantos no visto frontal (cunhas extrudadas em Y, cortadas
+# por boolean): cantos superiores grandes, inferiores pequenos.
+WEDGE_Y = (-40.0, 40.0)
+wedge_defs = {
+    "canto_sup_d": [(3.4, 77.4), (9.2, 77.4), (9.2, 71.6)],
+    "canto_sup_e": [(-9.2, 77.4), (-3.4, 77.4), (-3.4, 71.6)],
+    "canto_inf_d": [(9.2, -3.4), (9.2, 0.8), (5.0, -3.4)],
+    "canto_inf_e": [(-9.2, -3.4), (-9.2, 0.8), (-5.0, -3.4)],
+}
 
 tools = []
 def tool(name, mn, mx):
@@ -242,21 +302,22 @@ def tool(name, mn, mx):
     tools.append(t)
     return t
 
-# bolsões frontais dos bornes (recessos): 10 mm de altura cada
-tool("topo", (-M(XR), M(32.5), M(62.7)), (M(XR), M(36.9), M(72.7)))
-tool("base", (-M(XR), M(32.5), M(-1.6)), (M(XR), M(36.9), M(8.4)))
-# janela da alavanca: 15 x 18,5 mm, rebaixo ~3 mm
-tool("janela", (-M(7.5), M(33.4), M(30.7)), (M(7.5), M(36.9), M(49.2)))
-# cavidades de entrada de cabo (face superior/inferior): 8,5 x 13 mm
-tool("cav_sup", (-M(4.25), M(22.0), M(68.2)), (M(4.25), M(35.0), M(77.7)))
-tool("cav_inf", (-M(4.25), M(-35.0), M(-3.7)), (M(4.25), M(-22.0), M(3.0)))
+# bolsões frontais dos bornes (recessos nas faces recuadas do perfil):
+tool("topo", (-M(7.9), M(21.6), M(70.4)), (M(7.9), M(26.9), M(76.6)))
+tool("base", (-M(7.9), M(24.6), M(-1.6)), (M(7.9), M(29.9), M(7.6)))
+# janela da alavanca: 15 x 18,5 mm, rebaixo ~3 mm (face central saliente)
+tool("janela", (-M(7.5), M(33.4), M(36.5)), (M(7.5), M(36.9), M(55.0)))
+# cavidades de entrada de cabo (face superior/inferior): 6,8 x 10,5 mm
+tool("cav_sup", (-M(3.4), M(15.5), M(68.2)), (M(3.4), M(26.0), M(77.7)))
+tool("cav_inf", (-M(3.4), M(-26.0), M(-3.7)), (M(3.4), M(-15.5), M(3.0)))
 # ranhura traseira p/ aba do trilho (7,5 mm abaixo do topo do trilho)
 tool("ranhura", (-M(XR), M(-36.4), M(-7.5)), (M(XR), M(-32.7), M(0.0)))
-# poços circulares ao redor dos parafusos (como no modelo real de referência)
-tools.append(mkcyl("poco_sup_t", (0, M(34.35), M(67.7)), M(5.6), M(5.1), axis="Y", seg=32, mat=mat_dark))
-tools[-1].hide_render = True
-tools.append(mkcyl("poco_inf_t", (0, M(34.35), M(3.4)), M(5.6), M(5.1), axis="Y", seg=32, mat=mat_dark))
-tools[-1].hide_render = True
+# cunhas de chanfro dos cantos (visto frontal)
+for wname, wpts in wedge_defs.items():
+    w = mkprism(wname + "_t", [(M(a), M(b)) for a, b in wpts],
+                M(WEDGE_Y[0]), M(WEDGE_Y[1]), "XZ", mat_dark)
+    w.hide_render = True
+    tools.append(w)
 
 for i, t in enumerate(tools):
     bo = body.modifiers.new(f"bool_{i}", "BOOLEAN")
@@ -281,39 +342,40 @@ bv.limit_method = "ANGLE"
 bv.angle_limit = DEG(38)
 
 # ---------- interior da janela + cavidades ----------
-mkbox("janela_fundo", (-M(7.6), M(33.45), M(31.1)), (M(7.6), M(34.25), M(48.8)), mat_dark)
-mkbox("cav_sup_fundo", (-M(4.1), M(22.4), M(68.5)), (M(4.1), M(34.6), M(76.9)), mat_dark)
-mkbox("cav_inf_fundo", (-M(4.1), M(-34.6), M(-2.9)), (M(4.1), M(-22.4), M(2.7)), mat_dark)
-# fundo circular dos poços de parafuso
-mkcyl("poco_sup_fundo", (0, M(32.0), M(67.7)), M(5.7), M(0.8), axis="Y", seg=32, mat=mat_dark)
-mkcyl("poco_inf_fundo", (0, M(32.0), M(3.4)), M(5.7), M(0.8), axis="Y", seg=32, mat=mat_dark)
+mkbox("janela_fundo", (-M(7.6), M(33.45), M(37.0)), (M(7.6), M(34.25), M(54.4)), mat_dark)
+mkbox("cav_sup_fundo", (-M(3.3), M(16.0), M(68.5)), (M(3.3), M(25.6), M(76.9)), mat_dark)
+mkbox("cav_inf_fundo", (-M(3.3), M(-25.6), M(-2.9)), (M(3.3), M(-16.0), M(2.7)), mat_dark)
 
-# gaiolas de latão (banda de 4 mm na borda do recesso + 0,4 mm saliente na face)
-for sgn, zf, y0, y1 in [(1, 72.7, 21.9, 33.9), (-1, -1.6, -33.9, -21.9)]:
-    lo, hi = sorted((zf - 4.0 * sgn, zf + 0.4 * sgn))
-    mkbox("gaiola_a", (M(-4.2), M(y0), M(lo)), (M(4.2), M(y0 + 1.1), M(hi)), mat_brass)
-    mkbox("gaiola_b", (M(-4.2), M(y1 - 1.1), M(lo)), (M(4.2), M(y1), M(hi)), mat_brass)
-    mkbox("gaiola_c", (M(-4.2), M(y0 + 1.1), M(lo)), (M(-3.2), M(y1 - 1.1), M(hi if sgn > 0 else lo)), mat_brass)
-    mkbox("gaiola_d", (M(3.2), M(y0 + 1.1), M(lo)), (M(4.2), M(y1 - 1.1), M(hi if sgn > 0 else lo)), mat_brass)
-    nz_lo, nz_hi = (zf - sgn * 8.0, zf - sgn * 3.9) if sgn > 0 else (zf + sgn * -3.9, zf + sgn * -8.0)
-    mkbox("nucleo_escuro", (M(-3.2), M(y0 + 1.1), M(min(nz_lo, nz_hi))), (M(3.2), M(y1 - 1.1), M(max(nz_lo, nz_hi))), mat_dark)
+# ---------- bornes: moldura de latão, bloco terminal e piso ----------
+# faces recuadas do perfil: borne superior face y=26.5 (zc=73.5),
+# borne inferior face y=29.5 (zc=3.0)
+for face, zc in [(26.5, 73.5), (29.5, 3.0)]:
+    yfa, yfb = M(face - 0.10), M(face + 0.25)  # moldura saliente da face recuada
+    mkbox("gaiola_h1", (M(-7.9), yfa, M(zc - 3.3)), (M(7.9), yfb, M(zc - 2.4)), mat_brass)
+    mkbox("gaiola_h2", (M(-7.9), yfa, M(zc + 2.4)), (M(7.9), yfb, M(zc + 3.3)), mat_brass)
+    mkbox("gaiola_v1", (M(-7.9), yfa, M(zc - 3.3)), (M(-6.9), yfb, M(zc + 3.3)), mat_brass)
+    mkbox("gaiola_v2", (M(6.9), yfa, M(zc - 3.3)), (M(7.9), yfb, M(zc + 3.3)), mat_brass)
+    # bloco terminal de latão no fundo do recesso
+    mkbox("bloco_latao", (M(-3.3), M(face - 4.2), M(zc - 2.4)), (M(3.3), M(face - 2.4), M(zc + 2.4)), mat_brass)
+    # piso escuro do recesso
+    mkbox("recesso_piso", (M(-7.95), M(face - 4.7), M(zc - 3.1)), (M(7.95), M(face - 4.3), M(zc + 3.1)), mat_dark)
 
 # ---------- alavanca ----------
 # criada em coordenadas LOCAIS centradas na origem do objeto (pivô = centro da alavanca)
 lever = mkbox("alavanca", (-M(6.5), -M(1.5), -M(8.4)), (M(6.5), M(1.5), M(8.4)), mat_lever, bevel=0.9)
-lever.location = (0, M(35.9), M(39.95))  # centro da janela (rebaixo)
+lever.location = (0, M(35.9), M(45.75))  # centro da janela (rebaixo)
 lever.rotation_euler.x = DEG(-18)
 lever.parent = root
 
 # ---------- parafusos ----------
-for name, zc in [("parafuso_sup", 67.7), ("parafuso_inf", 3.4)]:
+for name, face, zc in [("parafuso_sup", 26.5, 73.5), ("parafuso_inf", 29.5, 3.0)]:
     g = bpy.data.objects.new(name + "_grp", None)
     bpy.context.collection.objects.link(g)
     g.parent = root
-    s = mkcyl(name, (0, M(33.9), M(zc)), M(2.9), M(1.2), axis="Y", seg=32, mat=mat_zinc)
+    s = mkcyl(name, (0, M(face - 1.6), M(zc)), M(2.9), M(1.2), axis="Y", seg=32, mat=mat_zinc)
     s.parent = g
-    mkbox(name + "_pz1", (-M(2.0), M(34.55), M(zc - 0.45)), (M(2.0), M(34.85), M(zc + 0.45)), mat_zinc).parent = g
-    mkbox(name + "_pz2", (-M(0.45), M(34.55), M(zc - 2.0)), (M(0.45), M(34.85), M(zc + 2.0)), mat_zinc).parent = g
+    mkbox(name + "_pz1", (-M(2.0), M(face - 1.1), M(zc - 0.45)), (M(2.0), M(face - 0.8), M(zc + 0.45)), mat_zinc).parent = g
+    mkbox(name + "_pz2", (-M(0.45), M(face - 1.1), M(zc - 2.0)), (M(0.45), M(face - 0.8), M(zc + 2.0)), mat_zinc).parent = g
 
 # ---------- grampo traseiro (clip DIN) ----------
 gclip = bpy.data.objects.new("grampo_din", None)
@@ -332,8 +394,8 @@ for sgn in (1, -1):
     furo.parent = root
 
 # ---------- indicador de contatos (verde = ligado) com moldura escura ----------
-mkbox("indicador_moldura", (M(-1.8), M(36.20), M(26.4)), (M(1.8), M(36.34), M(29.5)), mat_dark).parent = root
-ind = mkbox("indicador", (M(-1.3), M(36.34), M(26.9)), (M(1.3), M(36.58), M(29.0)), mat_green)
+mkbox("indicador_moldura", (M(-1.8), M(36.20), M(31.0)), (M(1.8), M(36.34), M(34.1)), mat_dark).parent = root
+ind = mkbox("indicador", (M(-1.3), M(36.34), M(31.5)), (M(1.3), M(36.58), M(33.6)), mat_green)
 ind.parent = root
 
 # vincos de aderencia da alavanca (geometria chanfrada, 3 relevos)
@@ -342,8 +404,8 @@ for k, zv in enumerate((-2.6, 0.0, 2.6)):
     v.parent = lever
 
 # ---------- decalques de serigrafia ----------
-mkdecal("ser_placa", "front", (0, M(36.4), M(17.9)), M(15), M(16), (60, 60, 900, 956), mat_decal, M(0.06)).parent = root
-mkdecal("ser_on", "front", (0, M(36.4), M(52.0)), M(12), M(2.8), (1000, 1100, 1672, 1257), mat_decal, M(0.06)).parent = root
+mkdecal("ser_placa", "front", (0, M(36.4), M(23.0)), M(15), M(15), (60, 60, 900, 956), mat_decal, M(0.06)).parent = root
+mkdecal("ser_on", "front", (0, M(36.4), M(58.5)), M(12), M(2.8), (1000, 1100, 1672, 1257), mat_decal, M(0.06)).parent = root
 mkdecal("ser_marca1", "top", (M(6.75), M(13.5), M(77.2)), M(3), M(3), (1000, 1520, 1168, 1688), mat_decal, M(0.06)).parent = root
 mkdecal("ser_marca2", "bottom", (M(6.75), M(-13.5), M(-3.0)), M(3), M(3), (1000, 1720, 1168, 1888), mat_decal, M(0.06)).parent = root
 # decalque da alavanca: criado em espaço LOCAL da alavanca (plana +Y local), acompanha a rotação
