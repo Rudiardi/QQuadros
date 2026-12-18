@@ -15,17 +15,16 @@
       "name": "Disjuntor miniatura 1P (DIN 43880)",
       "category": "breakers",
       "path": "breakers/breaker_1p/",
-      "assets": {
+      "source_of_truth": {
+        "build": "tools/breaker_1p_build.py",
+        "texture": "tools/breaker_1p_texture.py",
+        "render": "tools/breaker_1p_render.py"
+      },
+      "build_outputs": {
         "glb": "breaker_1p.glb",
         "blend": "breaker_1p.blend",
         "atlas": "breaker_1p_atlas.png",
-        "previews": [
-          "previews/preview_hero.jpg",
-          "previews/preview_front.jpg",
-          "previews/preview_rear.jpg",
-          "previews/preview_lever.jpg",
-          "previews/preview_pocket.jpg"
-        ]
+        "previews": ["preview_hero.png", "preview_front.png", "preview_rear.png", "preview_lever.png", "preview_pocket.png"]
       },
       "module_width_mm": 17.5,
       "dimensions_mm": { "width": 18.0, "depth": 90.3, "height": 71.9 },

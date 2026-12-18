@@ -26,24 +26,24 @@ assets/3d/
   breakers/
     breaker_1p/        <- disjuntor monopolar (1P)
       breaker_1p.md    <- especificacao do modelo
-      breaker_1p.glb   <- runtime (glTF binario)
-      breaker_1p.blend <- fonte Blender
-      breaker_1p_atlas.png <- serigrafia (2048x2048)
-      previews/        <- renders de aprovacao
-      tools/           <- scripts parametricos de build/render
-  tools/
-    decode_b64.py      <- decodifica ativos .b64
+      tools/           <- scripts parametricos de build/render (fonte da verdade)
 ```
 
-## Ativos binarios (.b64)
+## Binarios gerados (nao versionados)
 
-Para garantir transferencia byte-exata pelo GitHub API, os binarios (.glb, .blend,
-.png, .jpg) sao armazenados como texto base64 com sufixo `.b64`. Para restaura-los:
+Os binarios (`.glb`, `.blend`, atlas PNG e previews) sao **saidas de build**:
+reproduzidos byte a byte pelos scripts parametricos versionados em `tools/`.
+Isso mantem o repositorio leve e auditavel (revisao por diff de codigo). Para
+gerar localmente:
 
 ```bash
-python3 tools/decode_b64.py breakers/breaker_1p/breaker_1p.glb.b64
-# -> breakers/breaker_1p/breaker_1p.glb
+python3 tools/breaker_1p_texture.py                      # -> breaker_1p_atlas.png
+blender --background --python tools/breaker_1p_build.py  # -> .glb + .blend
+blender --background --python tools/breaker_1p_render.py -- hero  # previews
 ```
+
+Se depois for desejavel versionar os binarios, use Git LFS (recomendado) ou
+armazene-os como `.b64` com `tools/decode_b64.py`.
 
 ## Pipeline de build
 
