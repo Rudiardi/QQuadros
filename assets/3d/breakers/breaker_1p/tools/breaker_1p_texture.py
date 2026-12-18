@@ -3,10 +3,10 @@
 
 Atlas 2048x2048 RGBA (fundo transparente), marcas em cinza-escuro #1c1c1c.
 Regioes (coordenadas PIL, origem topo-esquerda):
-  - rating_plate : x  60..900 , y   60..1964  (15 x 29 mm -> 840x1904 px)
+  - rating_plate : x  60..900 , y   60..956   (15 x 16 mm -> 840x896 px)
   - lever_marks  : x 1000..1784, y  60..1012  (14 x 17 mm -> 784x952 px)
   - on           : x 1000..1672, y 1100..1257  (12 x 2.8 mm -> 672x157 px)
-  - off          : x 1000..1672, y 1300..1457  (12 x 2.8 mm -> 672x157 px)
+  - off          : x 1000..1672, y 1300..1457  (12 x 2.8 mm -> 672x157 px, reserva)
   - mark_1       : x 1000..1168, y 1520..1688  (3 x 3 mm)
   - mark_2       : x 1000..1168, y 1720..1888  (3 x 3 mm)
 Escala base 56 px/mm. Fonte: DejaVuSans / DejaVuSans-Bold.
@@ -26,18 +26,18 @@ def F(size, bold=False):
 img = Image.new("RGBA", (ATLAS, ATLAS), (0, 0, 0, 0))
 d = ImageDraw.Draw(img)
 
-# ---------- rating plate (15 x 29 mm) ----------
+# ---------- rating plate (15 x 16 mm) ----------
 x0, y0 = 60, 60
 w = 840
+PH = 896  # 16 mm
 # rows: (texto, topo_mm, base_mm, fonte[, modo])
 rows = [
-    ("C16", 0.6, 4.4, F(230, True)),
-    ("230/400V~", 6.4, 8.4, F(105)),
-    ("50Hz", 9.8, 11.4, F(90)),
-    ("6000", 12.8, 15.6, F(155, True), "box"),
-    ("IEC/EN 60898-1", 17.2, 19.0, F(88)),
-    ("1P  IP20", 20.4, 22.2, F(95)),
-    ("AC 50/60Hz", 23.4, 25.0, F(85)),
+    ("C16", 0.4, 3.8, F(200, True)),
+    ("230/400V~", 4.6, 6.4, F(88)),
+    ("50Hz", 6.9, 8.2, F(72)),
+    ("6000", 9.0, 11.0, F(125, True), "box"),
+    ("IEC/EN 60898-1", 11.8, 13.0, F(66)),
+    ("1P  IP20", 13.6, 15.0, F(78)),
 ]
 for row in rows:
     text, a, b, font = row[0], row[1], row[2], row[3]
@@ -47,14 +47,14 @@ for row in rows:
     if mode == "box":
         tw = d.textlength(text, font=font)
         bx = x0 + (w - tw) / 2
-        d.rectangle([bx - 18, py - 14, bx + tw + 18, py + ph + 10], outline=DARK, width=10)
-        d.text((bx, py - 8), text, font=font, fill=DARK)
+        d.rectangle([bx - 16, py - 12, bx + tw + 16, py + ph + 8], outline=DARK, width=8)
+        d.text((bx, py - 6), text, font=font, fill=DARK)
     else:
         tw = d.textlength(text, font=font)
         d.text((x0 + (w - tw) / 2, py), text, font=font, fill=DARK)
 
 # filete lateral estilo guia tecnica
-d.line([(x0 - 20, y0 + 10), (x0 - 20, y0 + 1904 - 10)], fill=DARK, width=6)
+d.line([(x0 - 20, y0 + 10), (x0 - 20, y0 + PH - 10)], fill=DARK, width=6)
 
 # ---------- lever marks (14 x 17 mm): I topo / O base ----------
 lx, ly, lw, lh = 1000, 60, 784, 952

@@ -26,9 +26,10 @@
         "atlas": "breaker_1p_atlas.png",
         "previews": ["preview_hero.png", "preview_front.png", "preview_rear.png", "preview_lever.png", "preview_pocket.png"]
       },
-      "module_width_mm": 17.5,
-      "dimensions_mm": { "width": 18.0, "depth": 90.3, "height": 71.9 },
-      "triangles": 2024,
+      "module_width_mm": 17.6,
+      "dimensions_mm": { "width": 18.1, "depth": 73.8, "height": 92.8 },
+      "dimensions_note": "corpo 17.6x72.8x80.2; envelope inclui clip DIN (desce 15.5 mm atras do trilho)",
+      "triangles": 2194,
       "materials": [
         "serigrafia_baked",
         "plastico_corpo_branco",
@@ -39,7 +40,7 @@
         "aco_zincado"
       ],
       "standard": "IEC/EN 60898-1",
-      "status": "pending-approval"
+      "status": "approved"
     }
   ]
 }

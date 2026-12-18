@@ -8,7 +8,7 @@ import sys
 OUT = "/home/z/QQuadros3d"
 BLEND = OUT + "/breaker_1p.blend"
 
-view = sys.argv[-1]  # hero | front | rear | lever | quick
+view = sys.argv[-1]  # hero | front | rear | lever | pocket | quick
 RES = 128 if view == "quick" else 880
 SAMPLES = 6 if view == "quick" else 40
 
@@ -74,13 +74,14 @@ con.track_axis = "TRACK_NEGATIVE_Z"
 con.up_axis = "UP_Y"
 con.target = target
 
+# alvos calibrados para o corpo 17.6 x 72.8 x 80.2 (centro z ~37 mm)
 views = {
-    "hero": dict(cam=(0.098, 0.132, 0.058), tgt=(0, 0.025, 0.006)),
-    "front": dict(cam=(0.0, 0.155, 0.012), tgt=(0, 0.0, 0.012)),
-    "rear": dict(cam=(-0.08, -0.132, 0.065), tgt=(0, 0.0, 0.0)),
-    "lever": dict(cam=(0.02, 0.085, 0.035), tgt=(0, 0.030, 0.019)),
-    "pocket": dict(cam=(0.012, 0.062, 0.020), tgt=(0.0, 0.030, 0.040)),
-    "quick": dict(cam=(0.098, 0.132, 0.058), tgt=(0, 0.025, 0.006)),
+    "hero": dict(cam=(0.098, 0.150, 0.070), tgt=(0, 0.025, 0.037)),
+    "front": dict(cam=(0.0, 0.175, 0.037), tgt=(0, 0.0, 0.037)),
+    "rear": dict(cam=(-0.08, -0.150, 0.075), tgt=(0, 0.0, 0.037)),
+    "lever": dict(cam=(0.02, 0.100, 0.060), tgt=(0, 0.034, 0.037)),
+    "pocket": dict(cam=(0.012, 0.075, 0.062), tgt=(0.0, 0.032, 0.065)),
+    "quick": dict(cam=(0.098, 0.150, 0.070), tgt=(0, 0.025, 0.037)),
 }
 v = views.get(view, views["hero"])
 cam.location = v["cam"]
