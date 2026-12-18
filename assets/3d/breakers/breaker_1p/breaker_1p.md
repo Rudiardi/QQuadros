@@ -3,7 +3,7 @@
 Disjuntor miniatura unipolar conforme DIN 43880 / IEC 60898-1. Geometria original
 (bmesh no Blender 4.2), sem simplificacoes ou modelos genericos. Proporcoes
 calibradas contra modelos reais de referencia (IGES N3-1C e folhas de cota
-Steck/Cetti): corpo 17,6 x 72,8 x 80,2 mm.
+Steck/Cetti): corpo 17,6 x 72,8 x 80,2 mm, pocoes circulares de borne.
 
 ## Dimensoes
 
@@ -14,19 +14,19 @@ Steck/Cetti): corpo 17,6 x 72,8 x 80,2 mm.
 | Altura do corpo | 80,2 mm (face frontal: -3,0 a +77,2 mm do topo do trilho) |
 | Envelope total (GLB) | 18,1 x 73,8 x 92,8 mm (inclui clip DIN, que desce 15,5 mm atras do trilho) |
 | Recorte frontal | 45 mm |
-| Triangulos (GLB) | 2.194 |
+| Triangulos (GLB) | 3.314 |
 
 Bounding box exportado: **18.1 x 73.8 x 92.8 mm** (verificado por leitura dos
-accessors do GLB). Limite Android: <= 15.000 tris (2.194 = 15% do limite).
+accessors do GLB). Limite Android: <= 15.000 tris (3.314 = 22% do limite).
 
 ## Layout frontal (posicoes reais)
 
-- Bolsao de borne superior: z 62,7..72,7 (parafuso fenda cruzada z 67,7)
+- Bolsao de borne superior: z 62,7..72,7 com poco circular 11,2 mm (parafuso fenda cruzada z 67,7)
 - Texto `ON` acima da janela: z 52,0
 - Janela da alavanca: 15 x 18,5 mm, z 30,7..49,2 (alavanca pivotada -18 graus)
 - Indicador de falta verde com moldura: z 26,4..29,5
 - Placa de caracteristicas 15 x 16 mm: centro z 17,9
-- Bolsao de borne inferior: z -1,6..8,4 (parafuso z 3,4)
+- Bolsao de borne inferior: z -1,6..8,4 com poco circular 11,2 mm (parafuso z 3,4)
 
 ## Geometria
 
@@ -60,8 +60,8 @@ accessors do GLB). Limite Android: <= 15.000 tris (2.194 = 15% do limite).
 
 | Arquivo | Tamanho |
 | --- | --- |
-| `breaker_1p.glb` | 201.188 bytes |
-| `breaker_1p.blend` | 849.408 bytes |
+| `breaker_1p.glb` | 255.244 bytes |
+| `breaker_1p.blend` | 866.964 bytes |
 | `breaker_1p_atlas.png` | atlas 2048x2048 |
 | `previews/*.png` | 5 renders (hero / front / rear / lever / pocket) |
 
