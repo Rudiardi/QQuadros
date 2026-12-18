@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Renderiza previews de aprovação do breaker_1p (Cycles CPU)."""
+"""Renderiza previews de aprovacao do breaker_1p (Cycles CPU)."""
 import bpy
 import math
 import sys
@@ -36,7 +36,7 @@ bg = world.node_tree.nodes["Background"]
 bg.inputs[0].default_value = (0.92, 0.93, 0.95, 1.0)
 bg.inputs[1].default_value = 0.03
 
-# ---- alvo de câmera/luzes ----
+# ---- alvo de camara/luzes ----
 target = bpy.data.objects.new("target", None)
 bpy.context.collection.objects.link(target)
 target.location = (0, 0, 0.01)
@@ -56,13 +56,16 @@ def area(name, loc, size, pw, color=(1, 1, 1)):
     con.target = target
     return l
 
-area("key", (0.09, 0.10, 0.14), 0.06, 0.45, (1.0, 0.99, 0.96))
-area("fill", (-0.11, 0.07, 0.05), 0.10, 0.12, (0.9, 0.95, 1.0))
-area("rim", (0.0, -0.12, 0.08), 0.05, 0.20)
+key = area("key", (0.09, 0.10, 0.14), 0.06, 0.38, (1.0, 0.99, 0.96))
+fill = area("fill", (-0.11, 0.07, 0.05), 0.10, 0.12, (0.9, 0.95, 1.0))
+rim = area("rim", (0.0, -0.12, 0.08), 0.05, 0.20)
 if view == "rear":
-    area("backfill", (-0.09, -0.11, 0.10), 0.06, 0.11)
+    key.data.energy = 0.14
+    fill.data.energy = 0.10
+    rim.data.energy = 0.30
+    area("backfill", (-0.09, -0.11, 0.10), 0.06, 0.05)
 
-# ---- câmera ----
+# ---- camara ----
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.lens = 48 if view not in ("lever", "pocket") else 85
 cam.data.clip_start = 0.001
@@ -74,20 +77,19 @@ con.track_axis = "TRACK_NEGATIVE_Z"
 con.up_axis = "UP_Y"
 con.target = target
 
-# alvos calibrados para o corpo 17.6 x 72.8 x 80.2 (centro z ~37 mm)
 views = {
-    "hero": dict(cam=(0.098, 0.150, 0.070), tgt=(0, 0.025, 0.037)),
+    "hero": dict(cam=(0.075, 0.155, 0.068), tgt=(0, 0.020, 0.037)),
     "front": dict(cam=(0.0, 0.175, 0.037), tgt=(0, 0.0, 0.037)),
     "rear": dict(cam=(-0.08, -0.150, 0.075), tgt=(0, 0.0, 0.037)),
-    "lever": dict(cam=(0.02, 0.100, 0.060), tgt=(0, 0.034, 0.037)),
-    "pocket": dict(cam=(0.012, 0.075, 0.062), tgt=(0.0, 0.032, 0.065)),
-    "quick": dict(cam=(0.098, 0.150, 0.070), tgt=(0, 0.025, 0.037)),
+    "lever": dict(cam=(0.02, 0.100, 0.058), tgt=(0, 0.034, 0.046)),
+    "pocket": dict(cam=(0.004, 0.110, 0.0765), tgt=(0.0, 0.024, 0.0735)),
+    "quick": dict(cam=(0.075, 0.155, 0.068), tgt=(0, 0.020, 0.037)),
 }
 v = views.get(view, views["hero"])
 cam.location = v["cam"]
 target.location = v["tgt"]
 
-# ---- sombra suave no chão (plano sombra-catcher) ----
+# ---- sombra suave no chao (plano sombra-catcher) ----
 if view in ("hero", "front", "rear"):
     fm = bpy.data.objects.new("floor", bpy.data.meshes.new("floor"))
     import bmesh

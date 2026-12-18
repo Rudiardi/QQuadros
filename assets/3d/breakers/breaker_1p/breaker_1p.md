@@ -1,94 +1,87 @@
-# breaker_1p — Disjuntor Miniatura 1P
+# breaker_1p — Disjuntor Miniatura 1P (v2)
 
 Disjuntor miniatura unipolar conforme DIN 43880 / IEC 60898-1. Geometria original
-(bmesh no Blender 4.2), sem simplificacoes ou modelos genericos. Proporcoes
-calibradas contra modelos reais de referencia (IGES N3-1C, folha de cota SSJ1
-e Steck/Cetti): corpo 17,6 x 72,8 x 80,2 mm com PERFIL LATERAL REAL em
-escadinhas — nao e uma caixa retangular.
+(bmesh no Blender 4.2), sem simplificacoes ou modelos genericos. **v2 = reconstrucao
+completa do zero** apos rejeicao da v1: corpo com perfil lateral em escada (bornes
+recuados + face central saliente + rampas 45 graus) e bevel forte que arredonda
+todas as arestas, eliminando o aspecto de caixa retangular.
 
 ## Dimensoes
 
 | Medida | Valor |
 | --- | --- |
 | Largura do corpo | 17,6 mm (modulo DIN 17,5 mm nominal) |
-| Profundidade do corpo | 72,8 mm |
-| Altura do corpo | 80,2 mm (face frontal: -3,0 a +77,2 mm do topo do trilho) |
-| Envelope total (GLB) | 18,1 x 73,8 x 92,8 mm (inclui clip DIN, que desce 15,5 mm atras do trilho) |
-| Recorte frontal | 45 mm |
-| Triangulos (GLB) | 2.586 |
-
-Bounding box exportado: **18.1 x 73.8 x 92.8 mm** (verificado por leitura dos
-accessors do GLB). Limite Android: <= 15.000 tris (2.586 = 17% do limite).
+| Profundidade do corpo | 72,9 mm (y -36,5 a +36,4) |
+| Altura do corpo | 80,2 mm (z -3,0 a +77,2 do topo do trilho) |
+| Envelope total (GLB) | 17,6 x 73,5 x 92,7 mm (inclui clip DIN, que desce 15,5 mm atras do trilho) |
+| Triangulos (GLB) | 872 (6% do limite Android de 15.000) |
+| GLB | 225.600 bytes |
+| Materiais | 6 |
 
 ## Perfil lateral (formato real)
 
-O corpo e a EXTRUSAO do perfil lateral (plano Y-Z), como nos MCB reais:
+O corpo e a EXTRUSAO do perfil lateral real (plano Y-Z), como nos MCB reais —
+nao e uma caixa retangular:
 
-- Face do borne superior recuada 9,9 mm (y = 26,5) entre z 70,0 e 77,2;
-- Rampa de transicao superior ~45 graus (z 62,0 a 70,0);
-- Face central saliente (y = 36,4) entre z 15,0 e 62,0 (alavanca, etiqueta, ON);
-- Rampa de transicao inferior (z 8,0 a 15,0);
-- Face do borne inferior recuada 6,9 mm (y = 29,5) entre z -3,0 e 8,0;
-- Cantos superiores chanfrados ~5 mm no visto frontal (cunhas booleanas);
-- Cantos inferiores chanfrados ~3 mm.
+- Face do borne superior recuada 9,6 mm (y = 26,8) entre z 69,8 e 77,2;
+- Rampa de transicao superior a 45 graus (z 62,6 a 69,8);
+- Face central saliente (y = 36,4) entre z 14,6 e 62,6 (alavanca, ON/OFF, etiqueta);
+- Rampa de transicao inferior a 45 graus (z 7,4 a 14,6);
+- Face do borne inferior recuada 6,6 mm (y = 29,8) entre z -3,0 e 7,4;
+- Todas as arestas arredondadas por bevel 1,2 mm / 3 segmentos (cantos frontais,
+  rampas e rebaixos ficam suaves, como no produto injetado real).
 
 ## Layout frontal (posicoes reais)
 
-- Bolsao de borne superior: z 70,4..76,6 na face recuada (moldura de latao 8 mm,
-  parafuso fenda cruzada z 73,5, bloco terminal de latao no fundo)
-- Texto `ON` acima da janela: z 58,5
-- Janela da alavanca: 15 x 18,5 mm, z 36,5..55,0 (alavanca pivotada -18 graus)
-- Indicador de falta verde com moldura: z 31,0..34,1
-- Placa de caracteristicas 15 x 15 mm: centro z 23,0
-- Bolsao de borne inferior: z -1,6..7,6 na face recuada (parafuso z 3,0)
-- Cavidades de entrada de cabo nas faces superior/inferior (6,8 x 10,5 mm)
+- Bolsao de borne superior: abertura 11,8 x 5,0 mm (z 71,0..76,0) na face recuada,
+  com piso, tunel de cabo escuro visivel, grampo de latao e parafuso fenda cruzada
+  em aco zincado (z 74,0);
+- Texto `ON` acima da janela: z 57,2..60,0;
+- Janela da alavanca: 13,8 x 18,0 mm, z 36,8..54,8, rebaixo 3,0 mm
+  (alavanca pivotada -18 graus, vincos de aderencia em geometria 3D);
+- Texto `OFF` abaixo da janela: z 33,8..36,6;
+- Placa de caracteristicas (C16 / 230/400V / 50Hz / 6000 / IEC 60898-1 / 1P IP20):
+  13,4 x 15,0 mm, centro z 21,0;
+- Bolsao de borne inferior: abertura z -1,0..4,4 na face recuada (parafuso z 1,7);
+- Marcas de terminal nas faces superior/inferior;
+- Furos laterais de acessorio (2,5 mm, z 55,0).
 
 ## Geometria
 
-- Corpo branco = extrusao do perfil lateral real (escadinhas dos bornes),
-  com chanfros de canto e recessos frontais de borne.
-- Alavanca basculante com vincos de aderencia em **geometria 3D** (nao desenhados
-  no atlas), pivotada em origem propria (`I` / `O` reais, rotacao correta).
-- Bornes de latao superior (1) e inferior (2): moldura no plano da face recuada,
-  bloco terminal e parafuso fenda cruzada em aco zincado.
-- Janela indicadora de falta (verde), trava DIN em aco zincado.
-- Cavidades de entrada de cabo nas faces superior/inferior (6,8 x 10,5 mm).
+- Corpo branco = prisma do perfil lateral escada + 4 booleans EXACT (2 bolsões de
+  borne, janela da alavanca, ranhura do trilho) + bevel 1,2 mm.
+- Alavanca cinza-escuro com vincos de aderencia em geometria 3D, pivotada em
+  origem propria (serigrafia I/O acompanha a rotacao).
+- Bornes: piso com abertura do tunel de cabo (visivel ao fundo, escuro),
+  grampo de latao na base e parafuso fenda cruzada rebaixado em aco zincado.
+- Clip DIN conectado ao corpo por pescoco moldado (barra + bico + nervuras).
 
-## Materiais (7)
+## Materiais (6)
 
 | Material | Uso |
 | --- | --- |
-| `plastico_corpo_branco` | carcaca |
-| `plastico_alavanca_cinza_escuro` | alavanca |
-| `plastico_interno_preto` | internals / recessos |
-| `serigrafia_baked` | decal do atlas (alpha-blend) |
-| `latao_borne` | terminais |
-| `indicador_verde` | janela de falta |
-| `aco_zincado` | trava DIN |
+| plastico_corpo_branco | corpo, clip DIN |
+| plastico_alavanca_cinza_escuro | alavanca e vincos |
+| plastico_interno_preto | fundos, tuneis de cabo, ranhuras |
+| latao_borne | grampos dos bornes |
+| aco_zincado | parafusos |
+| serigrafia_baked | decalques (placa, ON/OFF, I/O, marcas) |
 
-## Serigrafia (atlas 2048x2048, 56 px/mm)
+## Serigrafia
 
-- Placa de caracteristicas (15 x 15 mm): `C16`, `230/400V~`, `50Hz`, `6000`
-  (caixa), `IEC/EN 60898-1`, `1P IP20`.
-- Marcas da alavanca: `I` / `O`.
-- Marcacao `ON` acima da janela. Numeracao de bornes: `1` / `2`.
+Atlas 2048x2048 RGBA (56 px/mm), decalques alpha-blend. Gerado por
+`tools/breaker_1p_texture.py` (fonte DejaVu Sans).
 
-## Assets
+## Parametrizacao (DIN 43880)
 
-| Arquivo | Tamanho |
-| --- | --- |
-| `breaker_1p.glb` | 223.104 bytes |
-| `breaker_1p.blend` | 849.408 bytes |
-| `breaker_1p_atlas.png` | atlas 2048x2048 |
-| `previews/*.png` | 5 renders (hero / front / rear / lever / pocket) |
+O build usa `PROF` (perfil lateral) e posicoes relativas; o mesmo script
+parametrizado em `MODULES` dara origem aos modelos 2P (35 mm), 3P (52,5 mm) e
+4P (70 mm).
 
-## Rebuild
+## Arquivos
 
-```bash
-python3 tools/breaker_1p_texture.py                     # atlas
-blender --background --python tools/breaker_1p_build.py # geometria + export
-blender --background --python tools/breaker_1p_render.py -- hero
-```
-
-A base e parametrica: os proximos disjuntores (2P/3P/4P) reutilizam este script
-alterando `MODULES` (35,4 / 53,1 / 70,8 mm de largura conforme folhas de cota).
+- `breaker_1p.glb` — produto final (Android/glTF)
+- `breaker_1p.blend` — cena Blender (texturas empacotadas)
+- `breaker_1p_atlas.png` — atlas de serigrafia
+- `preview_hero/front/rear/lever/pocket.png` — vistas de aprovacao
+- `tools/breaker_1p_build.py` — **fonte da verdade** (reproduz .blend e .glb)

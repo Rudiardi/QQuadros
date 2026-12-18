@@ -24,23 +24,33 @@
         "glb": "breaker_1p.glb",
         "blend": "breaker_1p.blend",
         "atlas": "breaker_1p_atlas.png",
-        "previews": ["preview_hero.png", "preview_front.png", "preview_rear.png", "preview_lever.png", "preview_pocket.png"]
+        "previews": [
+          "preview_hero.png",
+          "preview_front.png",
+          "preview_rear.png",
+          "preview_lever.png",
+          "preview_pocket.png"
+        ]
       },
       "module_width_mm": 17.6,
-      "dimensions_mm": { "width": 18.1, "depth": 73.8, "height": 92.8 },
-      "dimensions_note": "corpo 17.6x72.8x80.2 com perfil lateral real (bornes recuados); envelope inclui clip DIN",
-      "triangles": 2586,
+      "dimensions_mm": {
+        "width": 17.6,
+        "depth": 73.5,
+        "height": 92.7
+      },
+      "triangles": 872,
       "materials": [
         "serigrafia_baked",
         "plastico_corpo_branco",
         "plastico_alavanca_cinza_escuro",
         "plastico_interno_preto",
         "latao_borne",
-        "indicador_verde",
         "aco_zincado"
       ],
       "standard": "IEC/EN 60898-1",
-      "status": "pending-approval"
+      "status": "pending-approval",
+      "dimensions_note": "corpo 17.6x72.9x80.2; envelope inclui clip DIN (desce 15.5 mm atras do trilho, conectado por pescoco)",
+      "profile": "perfil lateral escada: bornes recuados (sup 9.6 mm, inf 6.6 mm), face central saliente, rampas 45 graus"
     }
   ]
 }
