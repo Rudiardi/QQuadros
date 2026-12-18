@@ -1,0 +1,46 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Rudiardi/QQuadros/main/assets/3d/schema/library.schema.json",
+  "library": "QDC Master 3D",
+  "version": "0.1.0",
+  "description": "Biblioteca de modelos 3D originais para o QDC Master (quadros de distribuicao). Geometria autoral orientada a DIN 43880 / IEC 60898, otimizada para renderizacao em Android.",
+  "units": "meters (glTF)",
+  "axis_convention": "origem no topo do trilho DIN, plano traseiro; +X largura, +Y profundidade, +Z altura",
+  "limits": {
+    "max_triangles_per_model": 15000,
+    "texture_atlas": "2048x2048 RGBA PNG, 56 px/mm"
+  },
+  "models": [
+    {
+      "id": "breaker_1p",
+      "name": "Disjuntor miniatura 1P (DIN 43880)",
+      "category": "breakers",
+      "path": "breakers/breaker_1p/",
+      "assets": {
+        "glb": "breaker_1p.glb",
+        "blend": "breaker_1p.blend",
+        "atlas": "breaker_1p_atlas.png",
+        "previews": [
+          "previews/preview_hero.jpg",
+          "previews/preview_front.jpg",
+          "previews/preview_rear.jpg",
+          "previews/preview_lever.jpg",
+          "previews/preview_pocket.jpg"
+        ]
+      },
+      "module_width_mm": 17.5,
+      "dimensions_mm": { "width": 18.0, "depth": 90.3, "height": 71.9 },
+      "triangles": 2024,
+      "materials": [
+        "serigrafia_baked",
+        "plastico_corpo_branco",
+        "plastico_alavanca_cinza_escuro",
+        "plastico_interno_preto",
+        "latao_borne",
+        "indicador_verde",
+        "aco_zincado"
+      ],
+      "standard": "IEC/EN 60898-1",
+      "status": "pending-approval"
+    }
+  ]
+}
