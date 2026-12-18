@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Renderiza previews de aprovacao do breaker_1p (Cycles CPU)."""
+"""Renderiza previews de aprovação do breaker_1p (Cycles CPU).
+
+Views: hero (1200px) | front (1200px) | side | rear | lever | pocket | quick.
+"""
 import bpy
 import math
 import sys
@@ -8,8 +11,8 @@ import sys
 OUT = "/home/z/QQuadros3d"
 BLEND = OUT + "/breaker_1p.blend"
 
-view = sys.argv[-1]  # hero | front | rear | lever | pocket | quick
-RES = 128 if view == "quick" else 880
+view = sys.argv[-1]  # hero | front | rear | lever | pocket | side | quick
+RES = 128 if view == "quick" else (1200 if view in ("hero", "front") else 880)
 SAMPLES = 6 if view == "quick" else 40
 
 bpy.ops.wm.open_mainfile(filepath=BLEND)
@@ -36,7 +39,7 @@ bg = world.node_tree.nodes["Background"]
 bg.inputs[0].default_value = (0.92, 0.93, 0.95, 1.0)
 bg.inputs[1].default_value = 0.03
 
-# ---- alvo de camara/luzes ----
+# ---- alvo de câmera/luzes ----
 target = bpy.data.objects.new("target", None)
 bpy.context.collection.objects.link(target)
 target.location = (0, 0, 0.01)
@@ -64,8 +67,10 @@ if view == "rear":
     fill.data.energy = 0.10
     rim.data.energy = 0.30
     area("backfill", (-0.09, -0.11, 0.10), 0.06, 0.05)
+if view == "side":
+    key.data.energy = 0.30
 
-# ---- camara ----
+# ---- câmera ----
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.lens = 48 if view not in ("lever", "pocket") else 85
 cam.data.clip_start = 0.001
@@ -83,18 +88,19 @@ views = {
     "rear": dict(cam=(-0.08, -0.150, 0.075), tgt=(0, 0.0, 0.037)),
     "lever": dict(cam=(0.02, 0.100, 0.058), tgt=(0, 0.034, 0.046)),
     "pocket": dict(cam=(0.004, 0.110, 0.0765), tgt=(0.0, 0.024, 0.0735)),
+    "side": dict(cam=(0.165, 0.030, 0.045), tgt=(0, 0.015, 0.037)),
     "quick": dict(cam=(0.075, 0.155, 0.068), tgt=(0, 0.020, 0.037)),
 }
 v = views.get(view, views["hero"])
 cam.location = v["cam"]
 target.location = v["tgt"]
 
-# ---- sombra suave no chao (plano sombra-catcher) ----
+# ---- sombra suave no chão (plano sombra-catcher) ----
 if view in ("hero", "front", "rear"):
     fm = bpy.data.objects.new("floor", bpy.data.meshes.new("floor"))
     import bmesh
     bm = bmesh.new()
-    vs = [bm.verts.new(p) for p in [(-0.3, -0.3, -0.052), (0.3, -0.3, -0.052), (0.3, 0.3, -0.052), (-0.3, 0.3, -0.052)]]
+    vs = [bm.verts.new(p) for p in [(-0.3, -0.3, -0.0165), (0.3, -0.3, -0.0165), (0.3, 0.3, -0.0165), (-0.3, 0.3, -0.0165)]]
     bm.faces.new(vs)
     bm.to_mesh(fm.data)
     bm.free()
