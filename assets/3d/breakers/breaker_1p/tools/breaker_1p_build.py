@@ -252,6 +252,11 @@ tool("cav_sup", (-M(4.25), M(22.0), M(68.2)), (M(4.25), M(35.0), M(77.7)))
 tool("cav_inf", (-M(4.25), M(-35.0), M(-3.7)), (M(4.25), M(-22.0), M(3.0)))
 # ranhura traseira p/ aba do trilho (7,5 mm abaixo do topo do trilho)
 tool("ranhura", (-M(XR), M(-36.4), M(-7.5)), (M(XR), M(-32.7), M(0.0)))
+# poços circulares ao redor dos parafusos (como no modelo real de referência)
+tools.append(mkcyl("poco_sup_t", (0, M(34.35), M(67.7)), M(5.6), M(5.1), axis="Y", seg=32, mat=mat_dark))
+tools[-1].hide_render = True
+tools.append(mkcyl("poco_inf_t", (0, M(34.35), M(3.4)), M(5.6), M(5.1), axis="Y", seg=32, mat=mat_dark))
+tools[-1].hide_render = True
 
 for i, t in enumerate(tools):
     bo = body.modifiers.new(f"bool_{i}", "BOOLEAN")
@@ -270,7 +275,7 @@ for t in tools:
 tools.clear()
 
 bv = body.modifiers.new("bevel", "BEVEL")
-bv.width = M(0.4)
+bv.width = M(0.6)
 bv.segments = 2
 bv.limit_method = "ANGLE"
 bv.angle_limit = DEG(38)
@@ -279,6 +284,9 @@ bv.angle_limit = DEG(38)
 mkbox("janela_fundo", (-M(7.6), M(33.45), M(31.1)), (M(7.6), M(34.25), M(48.8)), mat_dark)
 mkbox("cav_sup_fundo", (-M(4.1), M(22.4), M(68.5)), (M(4.1), M(34.6), M(76.9)), mat_dark)
 mkbox("cav_inf_fundo", (-M(4.1), M(-34.6), M(-2.9)), (M(4.1), M(-22.4), M(2.7)), mat_dark)
+# fundo circular dos poços de parafuso
+mkcyl("poco_sup_fundo", (0, M(32.0), M(67.7)), M(5.7), M(0.8), axis="Y", seg=32, mat=mat_dark)
+mkcyl("poco_inf_fundo", (0, M(32.0), M(3.4)), M(5.7), M(0.8), axis="Y", seg=32, mat=mat_dark)
 
 # gaiolas de latão (banda de 4 mm na borda do recesso + 0,4 mm saliente na face)
 for sgn, zf, y0, y1 in [(1, 72.7, 21.9, 33.9), (-1, -1.6, -33.9, -21.9)]:
@@ -292,7 +300,7 @@ for sgn, zf, y0, y1 in [(1, 72.7, 21.9, 33.9), (-1, -1.6, -33.9, -21.9)]:
 
 # ---------- alavanca ----------
 # criada em coordenadas LOCAIS centradas na origem do objeto (pivô = centro da alavanca)
-lever = mkbox("alavanca", (-M(6.5), -M(1.5), -M(8.4)), (M(6.5), M(1.5), M(8.4)), mat_lever, bevel=0.6)
+lever = mkbox("alavanca", (-M(6.5), -M(1.5), -M(8.4)), (M(6.5), M(1.5), M(8.4)), mat_lever, bevel=0.9)
 lever.location = (0, M(35.9), M(39.95))  # centro da janela (rebaixo)
 lever.rotation_euler.x = DEG(-18)
 lever.parent = root
