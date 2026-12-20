@@ -351,7 +351,6 @@ class BoardGlbSceneRenderer(
 
     init {
         isOpaque = false
-        setBackgroundColor(Color.TRANSPARENT)
     }
 
     override fun onAttachedToWindow() {
