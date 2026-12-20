@@ -9,12 +9,15 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.widget.FrameLayout
+import br.com.qquadros.ui.designer.BoardGlbSceneRenderer
+import br.com.qquadros.ui.designer.BoardGlbCameraState
 import br.com.qquadros.domain.geometry.BoardGeometry
 import br.com.qquadros.domain.model.*
 import kotlin.math.*
 
 /** Vista 3D de inspeção, gerada da mesma cena do editor e sem escrita no modelo. */
-class Board3DView(context: Context) : View(context) {
+class Board3DCanvasView(context: Context) : View(context) {
     var scene: BoardScene = BoardScene()
         set(value) { field = value.toMutable(); fit = true; invalidate() }
     private data class V(val x: Float,val y: Float,val z: Float)
@@ -29,7 +32,7 @@ class Board3DView(context: Context) : View(context) {
     })
     override fun onSizeChanged(w:Int,h:Int,ow:Int,oh:Int){super.onSizeChanged(w,h,ow,oh);fit=true}
     override fun onDraw(c:Canvas){
-        super.onDraw(c);c.drawColor(0xFFF0F3F7.toInt());if(width==0||height==0)return
+        super.onDraw(c);if(width==0||height==0)return
         val (lo,hi)=bounds()
         if(fit){base=min(width/(max(8f,hi.x-lo.x)*1.5f+max(8f,hi.y-lo.y)*.75f),height/(max(8f,hi.y-lo.y)*1.2f+8f)).coerceIn(5f,90f)*.88f;ox=width*.5f;oy=height*.56f;fit=false}
         val save=c.save();c.translate(ox+panX,oy+panY);c.scale(base*zoom,base*zoom)
@@ -39,6 +42,27 @@ class Board3DView(context: Context) : View(context) {
         wires(c)
         c.restoreToCount(save);hud(c)
     }
+    private fun isGlbBacked(e: BoardElement): Boolean {
+        val kind = e.kind ?: return false
+        return when (kind.category) {
+            DeviceCategory.BREAKERS -> kind.name.startsWith("BREAKER_") && e.poles in 1..4
+            DeviceCategory.SURGE -> e.poles in 1..4
+            DeviceCategory.RESIDUAL -> e.poles in 2..4
+            else -> false
+        }
+    }
+
+    fun glbCameraState(): BoardGlbCameraState {
+        if (fit && width > 0 && height > 0) {
+            val (lo, hi) = bounds()
+            base = min(width/(max(8f,hi.x-lo.x)*1.5f+max(8f,hi.y-lo.y)*.75f),height/(max(8f,hi.y-lo.y)*1.2f+8f)).coerceIn(5f,90f)*.88f
+            ox = width*.5f
+            oy = height*.56f
+            fit = false
+        }
+        return BoardGlbCameraState(width, height, yaw, pitch, zoom, panX, panY, base)
+    }
+
     private fun bounds():Pair<V,V>{
         if(scene.elements.isEmpty())return V(-4f,-3f,0f) to V(8f,8f,0f)
         val a=scene.elements.minOf{it.x/BoardGeometry.MODULE_PX}-1.4f;val b=scene.elements.minOf{it.y/BoardGeometry.MODULE_PX}-1.4f
@@ -69,7 +93,7 @@ class Board3DView(context: Context) : View(context) {
             ElementType.MARKING,ElementType.TEXT_LABEL->{box(c,x,y,.36f,w,d,.12f,if(e.type==ElementType.MARKING)0xFFFFE9B4.toInt() else color(e.color,0xFFF7F9FC.toInt()));txt(c,e.label.ifBlank{"IDENTIFICAÇÃO"},x+w/2,y+d/2,.50f,.15f)}
             ElementType.SOURCE->drawUtilitySource3d(c,e,x,y,w,d)
             ElementType.LOAD,ElementType.CUSTOM_DEVICE->{box(c,x,y,.38f,w,d,.72f,0xFF62798D.toInt());box(c,x+.10f,y+.12f,.39f,w-.20f,d-.24f,.08f,0xFF8195A5.toInt());txt(c,e.label.ifBlank{"CARGA"},x+w/2,y+d/2,1.13f,.15f,Color.WHITE);terminal(c,x+w*.3f,y+.12f,1.15f,.12f);terminal(c,x+w*.7f,y+d-.12f,1.15f,.12f)}
-            ElementType.DEVICE->device(c,e,x,y,w,d)
+            ElementType.DEVICE->if (!isGlbBacked(e)) device(c,e,x,y,w,d)
         }
     }
     /** Modelos frontais por família: cada aparelho tem geometria e comandos próprios. */
@@ -309,4 +333,28 @@ class Board3DView(context: Context) : View(context) {
     private fun depth(e:BoardElement)=when(e.type){ElementType.RAIL->.42f;ElementType.BUSBAR,ElementType.DISTRIBUTION_BLOCK->.85f;ElementType.MARKING,ElementType.TEXT_LABEL->.72f;ElementType.LOAD,ElementType.SOURCE->3.2f;else->4.6f}
     private fun color(v:String,fallback:Int)=runCatching{Color.parseColor(v)}.getOrDefault(fallback)
     private fun shade(v:Int,f:Float)=Color.rgb((Color.red(v)*f).toInt().coerceIn(0,255),(Color.green(v)*f).toInt().coerceIn(0,255),(Color.blue(v)*f).toInt().coerceIn(0,255))
+}
+
+
+/**
+ * Composição 3D do quadro: mantém o desenho de base, trilhos, barramentos,
+ * ligações e anotações, mas substitui os aparelhos suportados pelos GLBs reais.
+ */
+class Board3DView(context: Context) : FrameLayout(context) {
+    private val canvasView = Board3DCanvasView(context)
+    private val glbView = BoardGlbSceneRenderer(context) { canvasView.glbCameraState() }
+
+    var scene: BoardScene = BoardScene()
+        set(value) {
+            if (field == value) return
+            field = value.toMutable()
+            canvasView.scene = field.toMutable()
+            glbView.scene = field.toMutable()
+        }
+
+    init {
+        setBackgroundColor(0xFFF0F3F7.toInt())
+        addView(glbView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(canvasView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
 }
