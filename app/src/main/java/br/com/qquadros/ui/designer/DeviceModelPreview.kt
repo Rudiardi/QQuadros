@@ -57,15 +57,21 @@ object DeviceModelAssets {
     fun assetPath(element: BoardElement): String? {
         if (element.type != ElementType.DEVICE) return null
         val kind = element.kind ?: return null
+        val onePlusNeutral = kind.name.endsWith("1PN")
         return when (kind.category) {
             DeviceCategory.BREAKERS -> {
                 if (!kind.name.startsWith("BREAKER_")) return null
-                "models/disjuntor_ralv_${element.poles.coerceIn(1, 4)}p.glb"
+                val poles = if (onePlusNeutral) 2 else element.poles.coerceIn(1, 4)
+                "models/disjuntor_ralv_${poles}p.glb"
             }
-            DeviceCategory.SURGE ->
-                "models/dps_ralv_${element.poles.coerceIn(1, 4)}p.glb"
-            DeviceCategory.RESIDUAL ->
-                "models/dr_ralv_${element.poles.coerceIn(2, 4)}p.glb"
+            DeviceCategory.SURGE -> {
+                val poles = if (onePlusNeutral) 2 else element.poles.coerceIn(1, 4)
+                "models/dps_ralv_${poles}p.glb"
+            }
+            DeviceCategory.RESIDUAL -> {
+                val poles = if (onePlusNeutral) 2 else element.poles.coerceIn(2, 4)
+                "models/dr_ralv_${poles}p.glb"
+            }
             else -> null
         }
     }
