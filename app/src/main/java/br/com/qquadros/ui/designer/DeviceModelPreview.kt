@@ -404,8 +404,19 @@ class BoardGlbSceneRenderer(
                     try {
                         val asset = loader.createAsset(ByteBuffer.wrap(bytes)) ?: return@forEach
                         applyBoardTransform(viewer, asset, item.element)
-                        resources.asyncBeginLoad(asset)
+                        // Cada GLB precisa terminar o carregamento de materiais/texturas
+                        // antes de iniciar o próximo; asyncBeginLoad repetido no mesmo
+                        // ResourceLoader deixava instâncias sem recursos e invisíveis.
+                        resources.loadResources(asset)
                         asset.releaseSourceData()
+                        var count = asset.popRenderables(readyEntities)
+                        while (count > 0) {
+                            viewer.scene.addEntities(readyEntities.copyOf(count))
+                            count = asset.popRenderables(readyEntities)
+                        }
+                        if (asset.lightEntities.isNotEmpty()) {
+                            viewer.scene.addEntities(asset.lightEntities)
+                        }
                         loadedAssets += asset
                     } catch (error: Exception) {
                         Log.e("QQuadros3D", "Erro ao montar ${item.path} no quadro", error)
