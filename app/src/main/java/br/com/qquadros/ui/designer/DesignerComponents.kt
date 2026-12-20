@@ -213,7 +213,8 @@ fun PropertiesDialog(
     editSourceSupplyType: br.com.qquadros.domain.model.SupplyType,
     onEditSourceSupplyType: (br.com.qquadros.domain.model.SupplyType) -> Unit,
     onApply: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onPreviewModel: (() -> Unit)? = null
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -302,6 +303,14 @@ fun PropertiesDialog(
                     }
                 }
                 androidx.compose.material3.OutlinedTextField(value = editColor, onValueChange = onEditColor, label = { Text("Cor (hex)") }, singleLine = true)
+                if (onPreviewModel != null && DeviceModelAssets.assetPath(element) != null) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = onPreviewModel,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Visualizar modelo 3D real")
+                    }
+                }
                 Text("1 módulo = 17,5 mm • largura: ${element.modules} módulo(s)", style = MaterialTheme.typography.bodySmall)
             }
         },

@@ -25,8 +25,8 @@ android {
         applicationId = "br.com.qquadros"
         minSdk = 28
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.1.39"
+        versionCode = 30
+        versionName = "0.1.40"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -127,6 +127,9 @@ dependencies {
 
     // ExifInterface
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+
+    // Renderização real de modelos GLB com Filament.
+    implementation("com.google.android.filament:filament-utils-android:1.69.2")
 
     // Testes JVM do domínio (cálculos sem dependência Android)
     testImplementation("junit:junit:4.13.2")

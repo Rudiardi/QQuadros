@@ -118,6 +118,7 @@ fun BoardDesignerScreen(
     val showActionMenu by vm.showActionMenu.collectAsState()
     var showWireFabMenu by remember { mutableStateOf(false) }
     var show3D by remember { mutableStateOf(false) }
+    var modelPreview by remember { mutableStateOf<Pair<String, String>?>(null) }
     var inspectionScene by remember { mutableStateOf<BoardScene?>(null) }
     var showReorganizeWiringConfirm by remember { mutableStateOf(false) }
 
@@ -430,6 +431,13 @@ fun BoardDesignerScreen(
             editModuleCount = editModuleCount, onEditModuleCount = { editModuleCount = it.filter(Char::isDigit).take(2) },
             editSourceVoltage = editSourceVoltage, onEditSourceVoltage = { editSourceVoltage = it.filter(Char::isDigit).take(4) },
             editSourceSupplyType = editSourceSupplyType, onEditSourceSupplyType = { editSourceSupplyType = it },
+            onPreviewModel = {
+                val baseElement = selected!!
+                val previewElement = baseElement.copy(poles = editPoles.toIntOrNull() ?: baseElement.poles)
+                DeviceModelAssets.assetPath(previewElement)?.let { path ->
+                    modelPreview = path to (previewElement.kind?.title ?: "Componente")
+                }
+            },
             onApply = {
                 vm.updateSelectedElement { e ->
                     e.label = editLabel
@@ -455,6 +463,14 @@ fun BoardDesignerScreen(
                 vm.showProperties.value = false
             },
             onDismiss = { vm.showProperties.value = false }
+        )
+    }
+
+    modelPreview?.let { preview ->
+        DeviceModelPreviewDialog(
+            assetPath = preview.first,
+            title = preview.second,
+            onDismiss = { modelPreview = null }
         )
     }
 
