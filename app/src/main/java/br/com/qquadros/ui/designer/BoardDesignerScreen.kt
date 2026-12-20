@@ -68,6 +68,7 @@ import br.com.qquadros.domain.model.SpdClass
 import br.com.qquadros.domain.model.TripCurve
 import br.com.qquadros.domain.model.VoltageSystem
 import br.com.qquadros.ui.canvas.BoardCanvasView
+import br.com.qquadros.ui.canvas.Board3DView
 import br.com.qquadros.ui.canvas.CanvasSnapshots
 import br.com.qquadros.util.ExportUtils
 import kotlinx.coroutines.Dispatchers
@@ -206,8 +207,17 @@ fun BoardDesignerScreen(
         )
 
         if (show3D) {
-            BoardGlbInspectionScreen(
-                scene = inspectionScene ?: vm.currentScene()
+            AndroidView(
+                factory = { ctx ->
+                    Board3DView(ctx).apply {
+                        scene = (inspectionScene ?: vm.currentScene()).toMutable()
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                update = { view ->
+                    val current = inspectionScene ?: vm.currentScene()
+                    view.scene = current.toMutable()
+                }
             )
         }
 
