@@ -338,7 +338,6 @@ class BoardGlbSceneRenderer(
                     }
                     if (asset.lightEntities.isNotEmpty()) viewer.scene.addEntities(asset.lightEntities)
                 }
-                assetLoader?.gc()
                 updateCamera(viewer)
                 viewer.render(frameTimeNanos)
             } catch (error: Exception) {
