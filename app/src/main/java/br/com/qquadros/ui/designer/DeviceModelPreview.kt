@@ -133,10 +133,9 @@ private class GlbModelPreviewView(
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         loadThread?.interrupt()
         loadThread = null
-        modelViewer?.let { viewer ->
-            runCatching { viewer.destroy() }
-                .onFailure { Log.w("QQuadros3D", "Falha ao liberar visualizador", it) }
-        }
+        // ModelViewer não expõe destroy(). A própria implementação do Filament
+        // registra um listener no TextureView e libera engine, renderer, asset e
+        // demais recursos nativos quando a TextureView é destacada da janela.
         modelViewer = null
         super.onDetachedFromWindow()
     }
