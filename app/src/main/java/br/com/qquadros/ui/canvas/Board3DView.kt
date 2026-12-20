@@ -42,15 +42,8 @@ class Board3DCanvasView(context: Context) : View(context) {
         wires(c)
         c.restoreToCount(save);hud(c)
     }
-    private fun isGlbBacked(e: BoardElement): Boolean {
-        val kind = e.kind ?: return false
-        return when (kind.category) {
-            DeviceCategory.BREAKERS -> kind.name.startsWith("BREAKER_") && e.poles in 1..4
-            DeviceCategory.SURGE -> e.poles in 1..4
-            DeviceCategory.RESIDUAL -> e.poles in 2..4
-            else -> false
-        }
-    }
+    private fun isGlbBacked(e: BoardElement): Boolean =
+        br.com.qquadros.ui.designer.DeviceModelAssets.assetPath(e) != null
 
     fun glbCameraState(): BoardGlbCameraState {
         if (fit && width > 0 && height > 0) {
